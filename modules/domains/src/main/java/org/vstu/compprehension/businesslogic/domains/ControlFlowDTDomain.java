@@ -538,7 +538,6 @@ public class ControlFlowDTDomain extends DecisionTreeReasoningDomain {
         return questionRequest.toBuilder()
                 .stepsMin(2)
                 .stepsMax(23)
-                .questionVersion(QUESTION_VERSION)
                 .build();
     }
 
