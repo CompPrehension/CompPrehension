@@ -76,18 +76,25 @@ public class ControlFlowDTDomain extends DecisionTreeReasoningDomain {
     }
 
     /**
-     * Ситуация вопроса с трассой засчитанных ответов. Начало трассы берётся из сохранённого решения,
-     * если оно построено по началу этих ответов, остальные ответы заново проходят граф проверки.
+     * Ситуация вопроса с трассой засчитанных ответов. Начало трассы берётся из сохранённого состояния решения,
+     * если ответы последнего верного взаимодействия — начало засчитанных; остальные ответы заново проходят граф проверки.
      */
-    DomainModel prepareSituationModel(QuestionContentData q, List<? extends AnswerData> accepted) {
+    DomainModel prepareSituationModel(QuestionData question, List<? extends AnswerData> accepted) {
+        QuestionContentData q = question.getContent();
+        List<BackendFactData> state = question.getStateFacts();
         List<Integer> answerIds = collectAnswerIds(accepted);
-        List<Integer> solvedIds = readSolutionAnswerIds(q.getSolutionFacts());
-        boolean solutionFits = !solvedIds.isEmpty() && solvedIds.size() <= answerIds.size()
-                && answerIds.subList(0, solvedIds.size()).equals(solvedIds);
-        DomainModel situation = solutionFits
-                ? situationFromFacts(withSolution(q.getStatementFacts(), q.getSolutionFacts()))
+        Optional<List<AnswerData>> saved = question.latestCorrectInteraction()
+                .filter(interaction -> state != null)
+                .map(QuestionInteractionData::getAnswers)
+                .filter(answers -> {
+                    List<Integer> savedIds = collectAnswerIds(answers);
+                    return savedIds.size() <= answerIds.size() && answerIds.subList(0, savedIds.size()).equals(savedIds);
+                });
+        DomainModel situation = saved.isPresent()
+                ? situationFromFacts(withState(q.getStatementFacts(), state))
                 : situationFromFacts(q.getStatementFacts());
-        for (AnswerData answer : accepted.subList(solutionFits ? solvedIds.size() : 0, accepted.size())) {
+        int restored = saved.map(List::size).orElse(0);
+        for (AnswerData answer : accepted.subList(restored, accepted.size())) {
             bindCheckVariables(situation, answer);
             DecisionTreeTrace trace = DecisionTreeReasoner.solve(domainSolvingModel.decisionTree(CHECK_TREE), learningSituation(situation));
             if (!DecisionTreeReasonerBackend.Interface.isCorrectAnswer(trace)) {
@@ -146,21 +153,18 @@ public class ControlFlowDTDomain extends DecisionTreeReasoningDomain {
         }
     }
 
-    /** Факты условия, в которых объекты решения заменены их состоянием из решения. */
-    private static List<BackendFactData> withSolution(List<BackendFactData> statement, List<BackendFactData> solution) {
-        List<BackendFactData> solutionObjects = solution.stream()
-                .filter(fact -> !fact.getSubject().equals("solution"))
-                .toList();
-        Set<String> replaced = solutionObjects.stream().map(BackendFactData::getSubject).collect(Collectors.toSet());
+    /** Факты условия, в которых объекты решения заменены их сохранённым состоянием. */
+    private static List<BackendFactData> withState(List<BackendFactData> statement, List<BackendFactData> state) {
+        Set<String> replaced = state.stream().map(BackendFactData::getSubject).collect(Collectors.toSet());
         List<BackendFactData> facts = new ArrayList<>(statement.stream()
                 .filter(fact -> !replaced.contains(fact.getSubject()))
                 .toList());
-        facts.addAll(solutionObjects);
+        facts.addAll(state);
         return facts;
     }
 
-    /** Решение после засчитанных ответов: объекты решения ситуации целиком и answerId этих ответов. */
-    private static List<BackendFactData> toSolutionFacts(DomainModel situation, List<? extends AnswerData> accepted) {
+    /** Состояние решения: объекты решения ситуации целиком. */
+    private static List<BackendFactData> toStateFacts(DomainModel situation) {
         // Входные переменные проверки относятся к одному шагу и в решение не входят.
         situation.getVariables().remove("P");
         situation.getVariables().remove("A");
@@ -169,23 +173,9 @@ public class ControlFlowDTDomain extends DecisionTreeReasoningDomain {
                 .filter(object -> SOLUTION_CLASSES.stream().anyMatch(object::isInstanceOf))
                 .map(ObjectDef::getName)
                 .collect(Collectors.toSet());
-        List<BackendFactData> facts = new ArrayList<>(JenaBackend.modelToFacts(
-                        DomainRDFWriter.saveDomain(situation, RDF_BASE, Set.of()), RDF_BASE).stream()
+        return JenaBackend.modelToFacts(DomainRDFWriter.saveDomain(situation, RDF_BASE, Set.of()), RDF_BASE).stream()
                 .filter(fact -> solutionObjects.contains(fact.getSubject()))
-                .toList());
-        facts.add(new BackendFactData("", "solution", "acceptedAnswerIds", "xsd:string",
-                collectAnswerIds(accepted).stream().map(String::valueOf).collect(Collectors.joining(","))));
-        return facts;
-    }
-
-    /** Прочитать из сохранённого решения answerId ответов, по которым оно построено; пусто, если решения нет. */
-    private static List<Integer> readSolutionAnswerIds(List<BackendFactData> solution) {
-        return solution.stream()
-                .filter(fact -> fact.getSubject().equals("solution") && fact.getVerb().equals("acceptedAnswerIds"))
-                .findFirst()
-                .filter(fact -> !fact.getObject().isEmpty())
-                .map(fact -> Arrays.stream(fact.getObject().split(",")).map(Integer::valueOf).toList())
-                .orElse(List.of());
+                .toList();
     }
 
     /** answerId переданных ответов в том же порядке. */
@@ -346,9 +336,11 @@ public class ControlFlowDTDomain extends DecisionTreeReasoningDomain {
                                                                     @NotNull Language language) {
             var result = DecisionTreeReasonerBackend.Interface.super.interpretJudgeOutput(judgedQuestion, backendOutput, language);
             if (result.isAnswerCorrect) {
+                DomainModel situation = backendOutput.situation().getDomainModel();
                 result.explanation = DecisionTreeReasonerBackend.collectExplanationsFromTrace(
-                        Explanation.Type.HINT, backendOutput.results(), backendOutput.situation().getDomainModel(),
-                        getDomain(), language);
+                        Explanation.Type.HINT, backendOutput.results(), situation, getDomain(), language);
+                completeTraceAfterLastStudentStep(judgedQuestion.getContent(), situation);
+                result.stateFacts = toStateFacts(situation);
             }
             return result;
         }
@@ -368,17 +360,9 @@ public class ControlFlowDTDomain extends DecisionTreeReasoningDomain {
             if (!Objects.equals(question.getContent().getMetadata().getVersion(), QUESTION_VERSION)) {
                 throw new UnsupportedOperationException("Unsupported version of CtrlFlow question");
             }
-            DomainModel situation = prepareSituationModel(question.getContent(), responses.subList(0, responses.size() - 1));
+            DomainModel situation = prepareSituationModel(question, responses.subList(0, responses.size() - 1));
             bindCheckVariables(situation, responses.getLast());
             return new DecisionTreeReasonerBackend.Input(situation, domainSolvingModel.decisionTree(CHECK_TREE), domainSolvingModel);
-        }
-
-        @Override
-        public List<BackendFactData> updateSolutionAfterJudge(QuestionData question, List<? extends AnswerData> responses,
-                                                              DecisionTreeReasonerBackend.Output backendOutput) {
-            DomainModel situation = backendOutput.situation().getDomainModel();
-            completeTraceAfterLastStudentStep(question.getContent(), situation);
-            return toSolutionFacts(situation, responses);
         }
 
         @Override
@@ -562,7 +546,7 @@ public class ControlFlowDTDomain extends DecisionTreeReasoningDomain {
 
     @Override
     public CorrectAnswer getAnyNextCorrectAnswer(QuestionData q, Language language) {
-        DomainModel situation = prepareSituationModel(q.getContent(), q.findLatestCorrectAnswers());
+        DomainModel situation = prepareSituationModel(q, q.findLatestCorrectAnswers());
         var learningSituation = prepareFindCorrectSituation(situation);
         DecisionTreeTrace trace = solveFindCorrect(learningSituation, q.getContent());
         // Найденный шаг студента становится новым P; после него граф мог добавить прозрачный вход в конструкцию.
@@ -644,7 +628,7 @@ public class ControlFlowDTDomain extends DecisionTreeReasoningDomain {
     @NotNull
     @Override
     public List<HyperText> getFullSolutionTrace(@NotNull QuestionData question, @NotNull Language language) {
-        DomainModel situation = prepareSituationModel(question.getContent(), question.findLatestCorrectAnswers());
+        DomainModel situation = prepareSituationModel(question, question.findLatestCorrectAnswers());
         Map<String, Integer> repeats = new HashMap<>();
         List<HyperText> trace = new ArrayList<>();
         for (ObjectDef act : collectStudentActs(question.getContent(), situation)) {

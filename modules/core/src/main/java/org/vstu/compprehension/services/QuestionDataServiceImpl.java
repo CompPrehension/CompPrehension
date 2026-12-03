@@ -145,9 +145,10 @@ class QuestionDataServiceImpl implements QuestionDataService {
         return interactionDataRepository.resolveAnswers(questionId, answers);
     }
 
-    /** Записать взаимодействие студента с вопросом. */
-    public QuestionInteractionData recordInteraction(NewInteractionData interaction) {
-        return interactionDataRepository.record(interaction);
+    /** Записать взаимодействие студента с вопросом и состояние решения после него. */
+    public QuestionInteractionData recordInteraction(@NotNull NewInteractionData interaction,
+                                                     @Nullable List<BackendFactData> stateFacts) {
+        return interactionDataRepository.record(interaction, stateFacts);
     }
 
     /** Выставить оценку за уже записанное взаимодействие. */
@@ -189,9 +190,5 @@ class QuestionDataServiceImpl implements QuestionDataService {
                                               @Nullable QuestionRequestLogData questionRequestLog,
                                               @Nullable Long exerciseAttemptId) {
         return questionDataRepository.save(question, questionRequestLog, exerciseAttemptId);
-    }
-
-    public void saveSolutionFacts(long questionId, @NotNull List<BackendFactData> solutionFacts) {
-        questionDataRepository.saveSolutionFacts(questionId, solutionFacts);
     }
 }

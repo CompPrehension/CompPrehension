@@ -285,8 +285,8 @@ public interface Domain {
          */
         public boolean isAnswerCorrect;
         /**
-         * Решение вопроса, которое засчитанный ответ изменил; null — решение не меняется.
+         * Состояние решения после засчитанного ответа; null — домен состояние не сохраняет.
          */
-        public @Nullable List<BackendFactData> updatedSolutionFacts;
+        public @Nullable List<BackendFactData> stateFacts;
     }
 }

@@ -30,7 +30,8 @@ class MapperContractTest {
             .ignore("CourseRoleAssignmentMapper", "role")
             .ignore("DomainDtoMapperImpl", "tags", "concepts", "laws", "skills")
             .ignore("FeedbackDtoMapperImpl", "correctAnswers")
-            .ignore("QuestionEntityMapperImpl", "id", "createdAt", "interactions")
+            // Состояние решения записывается только вместе с взаимодействием.
+            .ignore("QuestionEntityMapperImpl", "id", "createdAt", "interactions", "stateFacts")
             .ignore("QuestionMapperImpl", "id")
             .unordered("QuestionMapperImpl", "interactions")
             .ignore("QuestionMetadataEntityMapper",

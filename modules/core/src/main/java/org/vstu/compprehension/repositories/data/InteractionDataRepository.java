@@ -2,10 +2,12 @@ package org.vstu.compprehension.repositories.data;
 
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 import org.vstu.compprehension.data.question.AnswerData;
 import org.vstu.compprehension.data.question.AnswerObjectData;
+import org.vstu.compprehension.data.question.BackendFactData;
 import org.vstu.compprehension.data.question.NewInteractionData;
 import org.vstu.compprehension.data.question.NewInteractionAnswerData;
 import org.vstu.compprehension.data.question.QuestionInteractionData;
@@ -62,7 +64,8 @@ public class InteractionDataRepository {
     }
 
     @Transactional
-    public @NotNull QuestionInteractionData record(@NotNull NewInteractionData data) {
+    public @NotNull QuestionInteractionData record(@NotNull NewInteractionData data,
+                                                   @Nullable List<BackendFactData> stateFacts) {
         var question = findQuestion(data.questionId());
         var answerObjects = answerObjectsByAnswerId(question, data.questionId());
 
@@ -107,7 +110,12 @@ public class InteractionDataRepository {
         // чтобы перенести уже данные ответы в своё взаимодействие.
         interactionRepository.flush();
 
-        return questionInteractionMapper.map(interaction);
+        var recorded = questionInteractionMapper.map(interaction);
+        // Верное взаимодействие заменяет состояние вопроса своим, даже пустым: прежнее относится к другим ответам.
+        if (recorded.isCorrect() && (stateFacts != null || question.getStateFacts() != null)) {
+            questionRepository.updateStateFacts(data.questionId(), stateFacts);
+        }
+        return recorded;
     }
 
     @Transactional

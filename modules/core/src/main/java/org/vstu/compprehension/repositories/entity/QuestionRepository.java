@@ -1,5 +1,6 @@
 package org.vstu.compprehension.repositories.entity;
 
+import org.jetbrains.annotations.Nullable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -31,12 +32,11 @@ public interface QuestionRepository extends JpaRepository<QuestionEntity, Long> 
             """)
     Optional<QuestionEntity> findByIdFetchingAnswerObjects(@Param("questionId") long questionId);
 
-    /**
-     * Записать решение вопроса
-     */
-    @Modifying
-    @Query("update QuestionEntity q set q.solutionFacts = :solutionFacts where q.id = :questionId")
-    void updateSolutionFacts(@Param("questionId") long questionId, @Param("solutionFacts") List<BackendFactData> solutionFacts);
+    // Без очистки вопрос, загруженный в этой транзакции раньше, при перечитывании вернётся со старым состоянием.
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update QuestionEntity q set q.stateFacts = :stateFacts where q.id = :questionId")
+    void updateStateFacts(@Param("questionId") long questionId,
+                          @Param("stateFacts") @Nullable List<BackendFactData> stateFacts);
 
     @Query("select q.domainId from QuestionEntity q where q.id = :questionId")
     Optional<String> findDomainId(@Param("questionId") long questionId);

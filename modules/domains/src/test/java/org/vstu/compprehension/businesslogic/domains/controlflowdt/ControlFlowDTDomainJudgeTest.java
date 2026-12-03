@@ -16,7 +16,6 @@ import org.vstu.compprehension.businesslogic.domains.Domain;
 import org.vstu.compprehension.businesslogic.domains.DomainFixtures;
 import org.vstu.compprehension.businesslogic.domains.controlflowdt.ControlFlowDtDomainFixture.BankQuestion;
 import org.vstu.compprehension.data.question.AnswerObjectData;
-import org.vstu.compprehension.data.question.BackendFactData;
 import org.vstu.compprehension.data.question.QuestionData;
 import org.vstu.compprehension.data.question.AnswerData;
 import org.vstu.compprehension.data.question.ViolationData;
@@ -63,7 +62,6 @@ class ControlFlowDTDomainJudgeTest {
     private static final String CALL_RETURN_SKILL = "call_return_matches_activation";
     private static final String BODY_ON_CALL_SKILL = "function_body_runs_on_call";
     private static final String NOT_RESUMED_SKILL = "function_not_resumed_after_exit";
-    private static final String SOLUTION_KEY_VERB = "acceptedAnswerIds";
     private static final String TRACE_ACT = "<span class=\"trace-act\" data-action=\"%s\">";
     private static final String CONDITION_OF_FACT = "if_structure_action_first_cond_ast8";
     private static final String THEN_BODY_OF_IF_ELIF = "block_structure_action_first_ast39";
@@ -341,19 +339,16 @@ class ControlFlowDTDomainJudgeTest {
         assertThrows(UnsupportedOperationException.class, () -> judge(question, List.of(action(question, SEQUENCE.action(0)))));
     }
 
-    // ---- сохранённое решение ----
+    // ---- сохранённое состояние решения ----
 
     /** Преждевременный return отклоняется, а следующий верный шаг продолжает ту же трассу. */
     @ParameterizedTest
     @CsvSource({"3,false", "3,true", "5,false", "5,true"})
-    void prematureReturnDoesNotCorruptFunctionTrace(int acceptedSteps, boolean savedSolution) {
+    void prematureReturnDoesNotCorruptFunctionTrace(int acceptedSteps, boolean savedState) {
         // Arrange.
         var question = bankQuestion(RECURSION_RANGE_SUM);
         var accepted = trace(question, RECURSION_RANGE_SUM, acceptedSteps);
-        if (savedSolution) {
-            question = withSolution(question, judge(question, accepted).updatedSolutionFacts);
-        }
-        question = withCorrectSteps(question, accepted, RECURSION_RANGE_SUM);
+        question = savedState ? withJudgedSteps(question, accepted) : withCorrectSteps(question, accepted, RECURSION_RANGE_SUM);
         var given = withMistake(question, RECURSION_RANGE_SUM, acceptedSteps, "block_structure_action_next_ast47");
 
         // Act.
@@ -366,13 +361,12 @@ class ControlFlowDTDomainJudgeTest {
         assertFalse(rejected.isAnswerCorrect);
         assertTrue(lawNames(rejected.violations).contains("inner_construct_finished_before_next"));
         assertFalse(rejected.explanation.toHyperText(Language.RUSSIAN).getText().isBlank());
-        assertNull(rejected.updatedSolutionFacts);
+        assertNull(rejected.stateFacts);
         assertEquals(acceptedSteps, afterMistake.findLatestCorrectAnswers().size());
         assertEquals(acceptedSteps + 1, displayedTrace.size());
         assertTrue(displayedTrace.getLast().startsWith("<span class=\"warning\">"));
         assertTrue(continued.isAnswerCorrect);
-        assertEquals(answerIds(trace(question, RECURSION_RANGE_SUM, acceptedSteps + 1)),
-                solutionKey(continued.updatedSolutionFacts));
+        assertNotNull(continued.stateFacts);
     }
 
     /** Сбой графа не превращается в засчитанный ответ без нарушений. */
@@ -406,13 +400,12 @@ class ControlFlowDTDomainJudgeTest {
         if (withLine) {
             assertTrue(failure.getMessage().contains("[line=42]"));
         }
-        assertTrue(question.getContent().getSolutionFacts().isEmpty());
         assertTrue(question.getInteractions().isEmpty());
     }
 
-    /** Засчитанный ответ сохраняет решение с ответами, по которым оно построено; незасчитанный решение не меняет. */
+    /** Засчитанный ответ сохраняет состояние решения, незасчитанный — нет. */
     @Test
-    void acceptedAnswerUpdatesSolutionAndRejectedDoesNot() {
+    void acceptedAnswerSavesStateAndRejectedDoesNot() {
         // Arrange.
         var question = bankQuestion(IF_THEN);
         var accepted = trace(question, IF_THEN, 2);
@@ -422,15 +415,14 @@ class ControlFlowDTDomainJudgeTest {
         var wrong = judge(question, withMistake(question, IF_THEN, 1, IF_THEN.action(3)));
 
         // Assert.
-        assertNotNull(correct.updatedSolutionFacts);
-        assertEquals(answerIds(accepted), solutionKey(correct.updatedSolutionFacts));
-        assertNull(wrong.updatedSolutionFacts);
+        assertNotNull(correct.stateFacts);
+        assertNull(wrong.stateFacts);
     }
 
-    /** Решение, сохранённое после каждого шага, ведёт к тем же оценкам, что и восстановление трассы по ответам. */
+    /** Состояние, сохранённое после каждого шага, ведёт к тем же оценкам, что и восстановление трассы по ответам. */
     @ParameterizedTest
     @MethodSource("bank")
-    void savedSolutionContinuesTraceLikeReplay(BankQuestion bankQuestion) {
+    void savedStateContinuesTraceLikeReplay(BankQuestion bankQuestion) {
         // Arrange.
         var fresh = bankQuestion(bankQuestion);
         var question = fresh;
@@ -446,27 +438,25 @@ class ControlFlowDTDomainJudgeTest {
             // Assert.
             assertTrue(saved.isAnswerCorrect, bankQuestion.file() + " на шаге " + step);
             assertEquals(replayed.domainSkills, saved.domainSkills, bankQuestion.file() + " на шаге " + step);
-            assertEquals(replayed.updatedSolutionFacts.size(), saved.updatedSolutionFacts.size(),
+            assertEquals(replayed.stateFacts.size(), saved.stateFacts.size(),
                     bankQuestion.file() + " на шаге " + step);
-            question = withSolution(question, saved.updatedSolutionFacts);
+            question = withAccepted(question, given, saved);
         }
     }
 
-    /** Решение, построенное по другим ответам, не используется: трасса восстанавливается по присланным ответам. */
+    /** Состояние, построенное по другим ответам, не используется: трасса восстанавливается по присланным ответам. */
     @Test
-    void solutionOfOtherAnswersIsNotUsed() {
+    void stateOfOtherAnswersIsNotUsed() {
         // Arrange.
         var question = bankQuestion(WHILE_ONE_ITERATION);
-        var later = judge(question, trace(question, WHILE_ONE_ITERATION, 5)).updatedSolutionFacts;
-        var withLaterSolution = withSolution(question, later);
+        var withLaterState = withJudgedSteps(question, trace(question, WHILE_ONE_ITERATION, 5));
 
         // Act.
-        var result = judge(withLaterSolution, trace(question, WHILE_ONE_ITERATION, 3));
+        var result = judge(withLaterState, trace(question, WHILE_ONE_ITERATION, 3));
 
         // Assert.
         assertTrue(result.isAnswerCorrect);
         assertEquals(WHILE_ONE_ITERATION.steps() - 3, result.IterationsLeft);
-        assertEquals(answerIds(trace(question, WHILE_ONE_ITERATION, 3)), solutionKey(result.updatedSolutionFacts));
     }
 
     // ---- getAnyNextCorrectAnswer ----
@@ -717,20 +707,19 @@ class ControlFlowDTDomainJudgeTest {
         // Arrange.
         var question = bankQuestion(RECURSION_FACTORIAL_PARTIAL);
         var given = new ArrayList<AnswerObjectData>();
-        Domain.InterpretSentenceResult result = null;
 
         for (int step = 0; step < RECURSION_FACTORIAL_PARTIAL.steps(); step++) {
             given.add(action(question, RECURSION_FACTORIAL_PARTIAL.action(step)));
 
             // Act.
-            result = judge(question, given);
+            var result = judge(question, given);
 
             // Assert.
             assertTrue(result.isAnswerCorrect, "на шаге " + step);
             assertEquals(RECURSION_FACTORIAL_PARTIAL.steps() - given.size(), result.IterationsLeft);
+            question = withAccepted(question, given, result);
         }
-        var solved = withSolution(withCorrectSteps(question, given, RECURSION_FACTORIAL_PARTIAL), result.updatedSolutionFacts);
-        var trace = texts(domain().getFullSolutionTrace(solved, Language.RUSSIAN));
+        var trace = texts(domain().getFullSolutionTrace(question, Language.RUSSIAN));
 
         // Assert.
         // 4 шага из условия, 5 ответов студента и 3 шага, выполненных тренажёром.
@@ -749,18 +738,6 @@ class ControlFlowDTDomainJudgeTest {
         var given = new ArrayList<>(trace(question, bankQuestion, correctSteps));
         given.add(action(question, wrongAction));
         return given;
-    }
-
-    private static List<Integer> answerIds(List<AnswerObjectData> answers) {
-        return answers.stream().map(AnswerObjectData::getAnswerId).toList();
-    }
-
-    private static List<Integer> solutionKey(List<BackendFactData> solution) {
-        return solution.stream()
-                .filter(fact -> fact.getVerb().equals(SOLUTION_KEY_VERB))
-                .findFirst()
-                .map(fact -> Stream.of(fact.getObject().split(",")).map(Integer::valueOf).toList())
-                .orElseThrow();
     }
 
     private static List<String> texts(List<HyperText> trace) {
@@ -788,7 +765,20 @@ class ControlFlowDTDomainJudgeTest {
         return DomainFixtures.withCorrectSteps(question, given, bankQuestion.steps());
     }
 
-    private static QuestionData withSolution(QuestionData question, List<BackendFactData> solutionFacts) {
-        return question.withContent(question.getContent().toBuilder().solutionFacts(solutionFacts).build());
+    /** Вопрос после засчитанного ответа: верное взаимодействие с этими ответами и сохранённым состоянием решения. */
+    private static QuestionData withAccepted(QuestionData question, List<AnswerObjectData> given, Domain.InterpretSentenceResult judged) {
+        var accepted = interaction(question.getInteractions().size() + 1L, List.copyOf(given), List.of(), judged.IterationsLeft);
+        return question.withInteraction(accepted, judged.stateFacts);
+    }
+
+    /** Вопрос, в котором ответы засчитаны по одному, как в тренажёре. */
+    private static QuestionData withJudgedSteps(QuestionData question, List<AnswerObjectData> given) {
+        var result = question;
+        for (int step = 1; step <= given.size(); step++) {
+            var judged = judge(result, given.subList(0, step));
+            assertTrue(judged.isAnswerCorrect, "на шаге " + step);
+            result = withAccepted(result, given.subList(0, step), judged);
+        }
+        return result;
     }
 }

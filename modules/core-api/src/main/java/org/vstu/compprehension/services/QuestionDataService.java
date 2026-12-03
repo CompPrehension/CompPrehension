@@ -24,7 +24,8 @@ public interface QuestionDataService {
 
      List<AnswerData> resolveAnswers(long questionId, List<SubmittedAnswerData> answers);
 
-     QuestionInteractionData recordInteraction(NewInteractionData interaction);
+     QuestionInteractionData recordInteraction(@NotNull NewInteractionData interaction,
+                                               @Nullable List<BackendFactData> stateFacts);
 
      void gradeInteraction(long interactionId, float grade);
 
@@ -35,6 +36,4 @@ public interface QuestionDataService {
      Optional<Long> findQuestionOwnerUserId(Long questionId);
 
      @NotNull QuestionData saveQuestion(@NotNull QuestionData question, @Nullable QuestionRequestLogData questionRequestLog, @Nullable Long exerciseAttemptId);
-
-     void saveSolutionFacts(long questionId, @NotNull List<BackendFactData> solutionFacts);
 }

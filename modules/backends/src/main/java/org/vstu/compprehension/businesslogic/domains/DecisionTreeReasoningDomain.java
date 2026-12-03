@@ -47,12 +47,7 @@ public abstract class DecisionTreeReasoningDomain extends DomainBase {
         var backend = new DecisionTreeReasonerBackend();
         var backendInterface = getBackendInterface();
         var output = backend.judge(backendInterface.prepareBackendInfoForJudge(question, responses, tags));
-        var result = backendInterface.interpretJudgeOutput(question, output, language);
-        // Незасчитанный ответ не продвигает решение, даже если рассуждение изменило модель ситуации.
-        if (result.isAnswerCorrect) {
-            result.updatedSolutionFacts = backendInterface.updateSolutionAfterJudge(question, responses, output);
-        }
-        return result;
+        return backendInterface.interpretJudgeOutput(question, output, language);
     }
 
     public Optional<DomainTermDictionary> getTermDictionary() {
