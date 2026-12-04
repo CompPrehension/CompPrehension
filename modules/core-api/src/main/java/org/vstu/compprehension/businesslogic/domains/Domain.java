@@ -284,5 +284,9 @@ public interface Domain {
          * Supplementary can generate new violations even on correct variant.
          */
         public boolean isAnswerCorrect;
+        /**
+         * Состояние решения после засчитанного ответа; null — домен состояние не сохраняет.
+         */
+        public @Nullable List<BackendFactData> stateFacts;
     }
 }

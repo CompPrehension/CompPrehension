@@ -7,6 +7,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.vstu.compprehension.data.question.AnswerData;
+import org.vstu.compprehension.data.question.BackendFactData;
 import org.vstu.compprehension.data.question.GeneratedQuestionData;
 import org.vstu.compprehension.data.question.NewSupplementaryStepData;
 import org.vstu.compprehension.data.question.QuestionContentData;
@@ -145,8 +146,12 @@ class QuestionDataServiceImpl implements QuestionDataService {
     }
 
     /** Записать взаимодействие студента с вопросом. */
-    public QuestionInteractionData recordInteraction(NewInteractionData interaction) {
+    public @NotNull QuestionInteractionData recordInteraction(@NotNull NewInteractionData interaction) {
         return interactionDataRepository.record(interaction);
+    }
+
+    public void updateStateFacts(long questionId, @Nullable List<BackendFactData> stateFacts) {
+        questionDataRepository.updateStateFacts(questionId, stateFacts);
     }
 
     /** Выставить оценку за уже записанное взаимодействие. */

@@ -120,7 +120,8 @@ class ExerciseAttemptFrontendServiceImpl implements ExerciseAttemptFrontendServi
         val violations = judgeResult.violations.stream()
                 .map(v -> new AnswerFeedbackData.Law(v.getLawName(), domain.needSupplementaryQuestion(v.getLawName(), v.getInteractionType())))
                 .toList();
-        Collection<Explanation> explanationSource = judgeResult.explanation.getRawMessage().isEmpty() ? judgeResult.explanation.getChildren() : List.of(judgeResult.explanation);
+        Collection<Explanation> explanationSource = judgeResult.isAnswerCorrect ? List.of()
+                : judgeResult.explanation.getRawMessage().isEmpty() ? judgeResult.explanation.getChildren() : List.of(judgeResult.explanation);
         val errors = explanationSource.stream().map(e -> Pair.of(
                 violations.stream().filter(v -> e.getDomainLawNames().contains(v.name())).toList(),
                 e.toHyperText(locale).getText())).toList();
@@ -196,7 +197,6 @@ class ExerciseAttemptFrontendServiceImpl implements ExerciseAttemptFrontendServi
         var currentUser = userService.getCurrentUser();
         var language = currentUser.language();
         val correctAnswer = domain.getAnyNextCorrectAnswer(question, language);
-        muteDeniedExplanations(correctAnswer.explanation, context);
 
         // Подсказка достраивает уже данные студентом ответы, а не начинает решение
         // заново: ответы последнего верного взаимодействия переезжают в это.
@@ -224,7 +224,10 @@ class ExerciseAttemptFrontendServiceImpl implements ExerciseAttemptFrontendServi
 
         // build feedback message
         val locale = questionLanguage(context);
-        val messages = correctAnswer.explanation.getChildren().stream()
+        val explanation = correctAnswer.explanation.isEmpty() && judgeResult.isAnswerCorrect
+                ? judgeResult.explanation : correctAnswer.explanation;
+        muteDeniedExplanations(explanation, context);
+        val messages = explanation.getChildren().stream()
                 .map(e -> AnswerFeedbackData.Message.success(e.toHyperText(locale).getText(),
                         e.getDomainLawNames().stream().map(law -> new AnswerFeedbackData.Law(law, false)).toList()))
                 .toList();
@@ -256,6 +259,14 @@ class ExerciseAttemptFrontendServiceImpl implements ExerciseAttemptFrontendServi
                 orEmpty(judgeResult.violations),
                 orEmpty(judgeResult.correctlyAppliedLaws),
                 judgeResult.IterationsLeft));
+        val previousStateFacts = question.getStateFacts();
+        val stateFacts = judgeResult.stateFacts;
+        val updatedQuestion = question.withInteraction(recorded, stateFacts);
+        // Стратегия может перечитать вопрос, поэтому состояние нужно записать до её вызова.
+        if (recorded.isCorrect() && (stateFacts != null || previousStateFacts != null)
+                && !Objects.equals(previousStateFacts, stateFacts)) {
+            questionService.updateStateFacts(question.getId(), stateFacts);
+        }
 
         val decision = context == null
                 ? new StrategyDecision(1f, Decision.CONTINUE)
@@ -266,7 +277,7 @@ class ExerciseAttemptFrontendServiceImpl implements ExerciseAttemptFrontendServi
             exerciseAttemptService.ensureAttemptStatus(context.attemptId(), decision.decision());
         }
 
-        return new GradedInteraction(question.withInteraction(recorded), recorded, decision);
+        return new GradedInteraction(updatedQuestion, recorded, decision);
     }
 
     private static <T> @NotNull List<T> orEmpty(@Nullable List<T> values) {

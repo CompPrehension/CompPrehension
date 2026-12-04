@@ -102,4 +102,8 @@ public class QuestionEntity {
     @Column(name = "solution_facts", nullable = false)
     @Basic(fetch = FetchType.LAZY)
     private List<BackendFactData> solutionFacts = new ArrayList<>();
+
+    @Type(JsonType.class)
+    @Column(name = "state_facts", columnDefinition = "json")
+    private @Nullable List<BackendFactData> stateFacts;
 }

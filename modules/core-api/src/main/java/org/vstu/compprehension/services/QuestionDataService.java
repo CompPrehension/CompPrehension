@@ -24,7 +24,9 @@ public interface QuestionDataService {
 
      List<AnswerData> resolveAnswers(long questionId, List<SubmittedAnswerData> answers);
 
-     QuestionInteractionData recordInteraction(NewInteractionData interaction);
+     @NotNull QuestionInteractionData recordInteraction(@NotNull NewInteractionData interaction);
+
+     void updateStateFacts(long questionId, @Nullable List<BackendFactData> stateFacts);
 
      void gradeInteraction(long interactionId, float grade);
 
