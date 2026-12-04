@@ -145,10 +145,13 @@ class QuestionDataServiceImpl implements QuestionDataService {
         return interactionDataRepository.resolveAnswers(questionId, answers);
     }
 
-    /** Записать взаимодействие студента с вопросом и состояние решения после него. */
-    public QuestionInteractionData recordInteraction(@NotNull NewInteractionData interaction,
-                                                     @Nullable List<BackendFactData> stateFacts) {
-        return interactionDataRepository.record(interaction, stateFacts);
+    /** Записать взаимодействие студента с вопросом. */
+    public @NotNull QuestionInteractionData recordInteraction(@NotNull NewInteractionData interaction) {
+        return interactionDataRepository.record(interaction);
+    }
+
+    public void updateStateFacts(long questionId, @Nullable List<BackendFactData> stateFacts) {
+        questionDataRepository.updateStateFacts(questionId, stateFacts);
     }
 
     /** Выставить оценку за уже записанное взаимодействие. */

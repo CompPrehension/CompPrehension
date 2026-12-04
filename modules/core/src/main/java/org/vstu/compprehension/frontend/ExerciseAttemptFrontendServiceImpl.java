@@ -258,7 +258,15 @@ class ExerciseAttemptFrontendServiceImpl implements ExerciseAttemptFrontendServi
                 answers,
                 orEmpty(judgeResult.violations),
                 orEmpty(judgeResult.correctlyAppliedLaws),
-                judgeResult.IterationsLeft), judgeResult.stateFacts);
+                judgeResult.IterationsLeft));
+        val previousStateFacts = question.getStateFacts();
+        val stateFacts = judgeResult.stateFacts;
+        val updatedQuestion = question.withInteraction(recorded, stateFacts);
+        // Стратегия может перечитать вопрос, поэтому состояние нужно записать до её вызова.
+        if (recorded.isCorrect() && (stateFacts != null || previousStateFacts != null)
+                && !Objects.equals(previousStateFacts, stateFacts)) {
+            questionService.updateStateFacts(question.getId(), stateFacts);
+        }
 
         val decision = context == null
                 ? new StrategyDecision(1f, Decision.CONTINUE)
@@ -269,7 +277,7 @@ class ExerciseAttemptFrontendServiceImpl implements ExerciseAttemptFrontendServi
             exerciseAttemptService.ensureAttemptStatus(context.attemptId(), decision.decision());
         }
 
-        return new GradedInteraction(question.withInteraction(recorded, judgeResult.stateFacts), recorded, decision);
+        return new GradedInteraction(updatedQuestion, recorded, decision);
     }
 
     private static <T> @NotNull List<T> orEmpty(@Nullable List<T> values) {

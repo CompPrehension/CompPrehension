@@ -5,6 +5,7 @@ import its.model.nodes.BranchResultNode;
 import its.model.nodes.DecisionTree;
 import its.model.nodes.ThoughtBranch;
 import its.reasoner.ReasoningException;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -84,6 +85,11 @@ class ControlFlowDTDomainJudgeTest {
         return BANK.stream().filter(q -> q != NESTED_CALLS);
     }
 
+    /** Программы с завершением после ответа студента и после автоматического достраивания. */
+    static @NotNull Stream<BankQuestion> bankWithDirectAndAutomaticCompletion() {
+        return Stream.of(SEQUENCE, RECURSION_FACTORIAL_PARTIAL);
+    }
+
     // ---- judgeQuestion ----
 
     /** Эталонная трасса принимается шаг за шагом до конца. */
@@ -106,6 +112,29 @@ class ControlFlowDTDomainJudgeTest {
             assertEquals(bankQuestion.steps() - given.size(), result.IterationsLeft);
             assertFalse(result.domainSkills.isEmpty());
         }
+    }
+
+    /** Последний шаг засчитывается, а действие после завершения программы отклоняется с объяснением. */
+    @ParameterizedTest
+    @MethodSource("bankWithDirectAndAutomaticCompletion")
+    void judgeQuestionRejectsActionAfterProgramFinished(@NotNull BankQuestion bankQuestion) {
+        // Arrange.
+        var question = bankQuestion(bankQuestion);
+        var trace = trace(question, bankQuestion);
+        var extraAction = withMistake(question, bankQuestion, trace.size(), bankQuestion.action(0));
+
+        // Act.
+        var last = judge(question, trace);
+        var extra = judge(question, extraAction);
+
+        // Assert.
+        assertTrue(last.isAnswerCorrect);
+        assertEquals(0, last.IterationsLeft);
+        assertFalse(extra.isAnswerCorrect);
+        assertEquals(0, extra.IterationsLeft);
+        assertEquals(List.of("everything_evaluated"), lawNames(extra.violations));
+        assertTrue(extra.explanation.toHyperText(Language.RUSSIAN).getText().contains("уже закончилось"));
+        assertNull(extra.stateFacts);
     }
 
     /** Переход по вычисленному условию засчитывает умение выбирать следующее действие по его значению. */
@@ -274,6 +303,52 @@ class ControlFlowDTDomainJudgeTest {
         assertFalse(result.isAnswerCorrect);
         assertEquals(RECURSION_FACTORIAL.steps() - 8, result.IterationsLeft);
         assertEquals(List.of(CALL_RETURN_SKILL), lawNames(result.violations));
+    }
+
+    /** Возврат из рекурсивного вызова со значением требует выбрать конкретный вызов. */
+    @ParameterizedTest
+    @ValueSource(ints = {9, 11})
+    void judgeQuestionRequiresSpecificRecursiveCallOnReturn(int step) {
+        // Arrange.
+        var question = bankQuestion(RECURSION_FACTORIAL);
+        var beforeReturn = withCorrectSteps(question, trace(question, RECURSION_FACTORIAL, step - 1), RECURSION_FACTORIAL);
+        var genericReturn = withMistake(question, RECURSION_FACTORIAL, step - 1, INNER_FACT_END);
+        var specificReturn = trace(question, RECURSION_FACTORIAL, step);
+
+        // Act.
+        var rejected = judge(beforeReturn, genericReturn);
+        var accepted = judge(beforeReturn, specificReturn);
+        var hint = domain().getAnyNextCorrectAnswer(beforeReturn, Language.RUSSIAN);
+
+        // Assert.
+        assertFalse(rejected.isAnswerCorrect);
+        assertEquals(List.of(CALL_RETURN_SKILL), lawNames(rejected.violations));
+        assertTrue(rejected.explanation.toHyperText(Language.RUSSIAN).getText().contains("из какого именно вызова"));
+        assertNull(rejected.stateFacts);
+        assertTrue(accepted.isAnswerCorrect);
+        assertEquals(specificReturn.getLast(), hint.answers.getFirst().left());
+    }
+
+    /** Если действие возврата не содержит значения, общий вариант засчитывается и предлагается в подсказке. */
+    @Test
+    void judgeQuestionAcceptsCallReturnWithoutValue() {
+        // Arrange.
+        var questionWithValues = bankQuestion(RECURSION_FACTORIAL);
+        var content = questionWithValues.getContent();
+        var factsWithoutReturnValue = content.getStatementFacts().stream()
+                .filter(fact -> !INNER_FACT_END.equals(fact.getSubject()) || !"hasValue".equals(fact.getVerb()))
+                .toList();
+        var question = questionWithValues.withContent(content.toBuilder().statementFacts(factsWithoutReturnValue).build());
+        var beforeReturn = withCorrectSteps(question, trace(question, RECURSION_FACTORIAL, 8), RECURSION_FACTORIAL);
+        var genericReturn = withMistake(question, RECURSION_FACTORIAL, 8, INNER_FACT_END);
+
+        // Act.
+        var accepted = judge(beforeReturn, genericReturn);
+        var hint = domain().getAnyNextCorrectAnswer(beforeReturn, Language.RUSSIAN);
+
+        // Assert.
+        assertTrue(accepted.isAnswerCorrect);
+        assertEquals(genericReturn.getLast(), hint.answers.getFirst().left());
     }
 
     /** Вход в тело функции и возврат из вызова с верным значением засчитывают умения вызова функций. */

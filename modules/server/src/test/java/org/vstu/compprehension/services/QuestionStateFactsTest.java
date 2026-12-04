@@ -2,27 +2,46 @@ package org.vstu.compprehension.services;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.Transactional;
+import org.vstu.compprehension.authorization.TestUserService;
+import org.vstu.compprehension.businesslogic.Explanation;
+import org.vstu.compprehension.businesslogic.domains.Domain;
+import org.vstu.compprehension.businesslogic.domains.DomainFactory;
+import org.vstu.compprehension.businesslogic.strategies.StrategyDecision;
 import org.vstu.compprehension.data.question.AnswerObjectData;
 import org.vstu.compprehension.data.question.BackendFactData;
-import org.vstu.compprehension.data.question.NewInteractionAnswerData;
-import org.vstu.compprehension.data.question.NewInteractionData;
 import org.vstu.compprehension.data.question.QuestionContentData;
 import org.vstu.compprehension.data.question.QuestionData;
-import org.vstu.compprehension.data.question.SubmittedAnswerData;
 import org.vstu.compprehension.data.question.ViolationData;
 import org.vstu.compprehension.data.questionoptions.MultiChoiceOptionsData;
-import org.vstu.compprehension.enums.InteractionType;
+import org.vstu.compprehension.enums.Decision;
 import org.vstu.compprehension.enums.QuestionType;
+import org.vstu.compprehension.frontend.ExerciseAttemptFrontendService;
+import org.vstu.compprehension.frontend.dto.AnswerDto;
+import org.vstu.compprehension.frontend.dto.InteractionDto;
+import org.vstu.compprehension.frontend.dto.feedback.FeedbackDto;
 import org.vstu.compprehension.infrastructure.AbstractIntegrationTest;
 import org.vstu.compprehension.infrastructure.TestData;
+import org.vstu.compprehension.strategies.StaticStrategy;
 
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 @Transactional
 class QuestionStateFactsTest extends AbstractIntegrationTest {
@@ -32,20 +51,70 @@ class QuestionStateFactsTest extends AbstractIntegrationTest {
     private static final List<BackendFactData> SECOND_STATE = List.of(new BackendFactData("act_2", "executesId", "2"));
 
     @Autowired private QuestionDataService questionService;
+    @Autowired private ExerciseAttemptFrontendService attemptService;
+    @MockitoSpyBean private DomainFactory domainFactory;
+    @MockitoSpyBean private StaticStrategy strategy;
     @PersistenceContext private EntityManager entityManager;
 
-    /** Состояние решения после верного ответа видно при следующем чтении вопроса в той же транзакции. */
+    @AfterEach
+    void resetCurrentUser() {
+        TestUserService.reset();
+    }
+
+    /** У нового вопроса можно сохранить исходное состояние решения. */
     @Test
-    void stateOfCorrectAnswerIsReadBackInSameTransaction() {
+    void newQuestionKeepsInitialState() {
         // Arrange.
-        var question = singleOptionQuestion();
-        questionService.getQuestion(question.getId());
+        var question = singleOptionQuestion(FIRST_STATE);
 
         // Act.
-        recordAnswer(question, List.of(), FIRST_STATE);
+        entityManager.clear();
         var reloaded = questionService.getQuestion(question.getId());
 
         // Assert.
+        assertEquals(FIRST_STATE, reloaded.getStateFacts());
+    }
+
+    /** Сохранение существующего вопроса записывает изменённое состояние решения. */
+    @Test
+    void savingExistingQuestionReplacesStoredState() {
+        // Arrange.
+        var stored = singleOptionQuestion(List.of(new BackendFactData("act_1", "executesId", "1")));
+        var question = questionService.getQuestion(stored.getId());
+        question.getStateFacts().getFirst().setObject("2");
+
+        // Act.
+        var saved = questionService.saveQuestion(question, null, null);
+        entityManager.clear();
+        var reloaded = questionService.getQuestion(question.getId());
+
+        // Assert.
+        assertEquals(List.of(new BackendFactData("act_1", "executesId", "2")), reloaded.getStateFacts());
+        assertEquals(saved.getStateFacts(), reloaded.getStateFacts());
+    }
+
+    /** Стратегия читает новое состояние верного ответа в той же транзакции, в которой он записан. */
+    @Test
+    void strategyReadsStateOfCorrectAnswerInSameTransaction() {
+        // Arrange.
+        TestUserService.actAs(TestData.Users.GLOBAL_STUDENT_ID);
+        var attempt = attemptService.createExerciseAttempt(
+                TestData.Exercises.EXPRESSION_DT_ID, TestData.Users.GLOBAL_STUDENT_ID, null);
+        var question = questionService.saveQuestion(newQuestion(null), null, attempt.getAttemptId());
+        var grade = 0.75f;
+        questionService.getQuestion(question.getId());
+        doAnswer(call -> {
+            assertEquals(FIRST_STATE, questionService.getQuestion(question.getId()).getStateFacts());
+            return new StrategyDecision(grade, Decision.CONTINUE);
+        }).when(strategy).gradeAndDecide(eq(attempt.getAttemptId()), any());
+
+        // Act.
+        var feedback = submitAnswer(question, List.of(), FIRST_STATE);
+        var reloaded = questionService.getQuestion(question.getId());
+
+        // Assert.
+        assertTrue(feedback.isCorrect());
+        assertEquals(grade, feedback.getGrade());
         assertEquals(FIRST_STATE, reloaded.getStateFacts());
     }
 
@@ -53,15 +122,16 @@ class QuestionStateFactsTest extends AbstractIntegrationTest {
     @Test
     void nextCorrectAnswerReplacesState() {
         // Arrange.
-        var question = singleOptionQuestion();
-        recordAnswer(question, List.of(), FIRST_STATE);
+        TestUserService.actAs(TestData.Users.GLOBAL_STUDENT_ID);
+        var question = singleOptionQuestion(FIRST_STATE);
 
         // Act.
-        recordAnswer(question, List.of(), SECOND_STATE);
+        var feedback = submitAnswer(question, List.of(), SECOND_STATE);
         entityManager.clear();
         var reloaded = questionService.getQuestion(question.getId());
 
         // Assert.
+        assertTrue(feedback.isCorrect());
         assertEquals(SECOND_STATE, reloaded.getStateFacts());
     }
 
@@ -69,15 +139,16 @@ class QuestionStateFactsTest extends AbstractIntegrationTest {
     @Test
     void wrongAnswerKeepsState() {
         // Arrange.
-        var question = singleOptionQuestion();
-        recordAnswer(question, List.of(), FIRST_STATE);
+        TestUserService.actAs(TestData.Users.GLOBAL_STUDENT_ID);
+        var question = singleOptionQuestion(FIRST_STATE);
 
         // Act.
-        recordAnswer(question, List.of(ViolationData.builder().lawName("some_law").build()), null);
+        var feedback = submitAnswer(question, List.of(ViolationData.builder().lawName("some_law").build()), null);
         entityManager.clear();
         var reloaded = questionService.getQuestion(question.getId());
 
         // Assert.
+        assertFalse(feedback.isCorrect());
         assertEquals(FIRST_STATE, reloaded.getStateFacts());
     }
 
@@ -85,38 +156,55 @@ class QuestionStateFactsTest extends AbstractIntegrationTest {
     @Test
     void correctAnswerWithoutStateClearsState() {
         // Arrange.
-        var question = singleOptionQuestion();
-        recordAnswer(question, List.of(), FIRST_STATE);
+        TestUserService.actAs(TestData.Users.GLOBAL_STUDENT_ID);
+        var question = singleOptionQuestion(FIRST_STATE);
 
         // Act.
-        recordAnswer(question, List.of(), null);
+        var feedback = submitAnswer(question, List.of(), null);
         entityManager.clear();
         var reloaded = questionService.getQuestion(question.getId());
 
         // Assert.
+        assertTrue(feedback.isCorrect());
         assertNull(reloaded.getStateFacts());
     }
 
-    private void recordAnswer(QuestionData question, List<ViolationData> violations, List<BackendFactData> stateFacts) {
-        questionService.recordInteraction(new NewInteractionData(question.getId(), InteractionType.SEND_RESPONSE,
-                List.of(new NewInteractionAnswerData(null,
-                        new SubmittedAnswerData.Choice(OPTION_ID, MultiChoiceOptionsData.SWITCH_ON, null))),
-                violations, List.of(), 1), stateFacts);
+    private @NotNull FeedbackDto submitAnswer(@NotNull QuestionData question, @NotNull List<ViolationData> violations,
+                                              @Nullable List<BackendFactData> stateFacts) {
+        var domain = mock(Domain.class);
+        var result = new Domain.InterpretSentenceResult();
+        result.violations = violations;
+        result.correctlyAppliedLaws = List.of();
+        result.isAnswerCorrect = violations.isEmpty();
+        result.explanation = new Explanation(Explanation.Type.ERROR, "Неверный ответ");
+        result.IterationsLeft = 1;
+        result.stateFacts = stateFacts;
+        when(domain.resolveTags(List.of())).thenReturn(List.of());
+        when(domain.judgeQuestion(any(), any(), any(), any())).thenReturn(result);
+        doReturn(domain).when(domainFactory).getDomain(TestData.Exercises.DOMAIN_ID);
+
+        var answer = new AnswerDto((long) OPTION_ID, (long) MultiChoiceOptionsData.SWITCH_ON, true, null);
+        return attemptService.addQuestionAnswer(new InteractionDto(question.getId(), new AnswerDto[]{answer}));
     }
 
-    private QuestionData singleOptionQuestion() {
+    private @NotNull QuestionData singleOptionQuestion(@NotNull List<BackendFactData> stateFacts) {
+        return questionService.saveQuestion(newQuestion(stateFacts), null, null);
+    }
+
+    private @NotNull QuestionData newQuestion(@Nullable List<BackendFactData> stateFacts) {
         var option = AnswerObjectData.builder()
                 .answerId(OPTION_ID)
                 .hyperText("the only option")
                 .domainInfo("")
                 .build();
-        return questionService.saveQuestion(QuestionData.of(QuestionContentData.builder()
+        var content = QuestionContentData.builder()
                 .domainId(TestData.Exercises.DOMAIN_ID)
                 .questionType(QuestionType.MULTI_CHOICE)
                 .questionText("Pick it")
                 .questionDomainType("StateFactsTest")
                 .options(new MultiChoiceOptionsData())
                 .answerObjects(List.of(option))
-                .build()), null, null);
+                .build();
+        return QuestionData.builder().content(content).stateFacts(stateFacts).build();
     }
 }

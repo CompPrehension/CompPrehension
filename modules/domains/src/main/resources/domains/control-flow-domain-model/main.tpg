@@ -1091,7 +1091,7 @@ tpg CtrlFlow_check(S: TraceState, P: TraceAct, A: ConcreteAction, V: SemanticVal
         P->hasAction->derivedFrom.role == "END"
     ) out false else {
         var Program: ConcreteConstruct = P->hasAction->belongsTo;
-        conclude: true [
+        conclude: error [
             skill = "everything_evaluated" ;
             RU.explanation = "Выполнение ${Program}[case='р'] уже закончилось, поэтому ${A} больше не выполнится." ;
             EN.explanation = "The ${Program} has already finished, so the ${A} will not be executed anymore." ;
@@ -1150,6 +1150,18 @@ tpg CtrlFlow_check(S: TraceState, P: TraceAct, A: ConcreteAction, V: SemanticVal
             skill = "call_return_matches_activation" ;
             RU.explanation = "Действие ${A}[case='р'] не может быть выполнено, поскольку оно не является местом начала вызова <code>${V}</code>." ;
             EN.explanation = "The action ${A} cannot be executed because it does not correspond to the place where the call <code>${V}</code> started." ;
+        ];
+    };
+    ask (
+        V == obj:NoValue and
+        P->hasAction->derivedFrom.role == "func" and frameClosed(P) and
+        A->derivedFrom.role == "END" and A->belongsTo == P->hasAction->belongsTo and
+        A=>hasValue()
+    ) out false else {
+        conclude: error [
+            skill = "call_return_matches_activation" ;
+            RU.explanation = "Укажите, из какого именно вызова функции происходит возврат." ;
+            EN.explanation = "Select the specific function call that is returning." ;
         ];
     };
 

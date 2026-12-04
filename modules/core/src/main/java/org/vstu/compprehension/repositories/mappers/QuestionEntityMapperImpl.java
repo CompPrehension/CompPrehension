@@ -40,6 +40,7 @@ class QuestionEntityMapperImpl implements QuestionEntityMapper {
         destination.setTags(Utils.copy(content.getTags()));
         destination.setStatementFacts(Utils.copy(content.getStatementFacts()));
         destination.setSolutionFacts(Utils.copy(content.getSolutionFacts()));
+        destination.setStateFacts(question.getStateFacts());
         destination.setMetadata(metadata);
         applyAnswerObjects(question, destination);
     }
