@@ -1080,10 +1080,12 @@ tpg CtrlFlow_check(S: TraceState, P: TraceAct, A: ConcreteAction, V: SemanticVal
     // Изменения трассы сохраняются; текущую точку затем находим заново.
     eval(obj:TraceConfig.stop_on_opaque = false);
     subcall_mut("findCorrect", false, S, P);
-    eval(obj:TraceConfig.stop_on_opaque = true);
-    eval(P = findExtreme lastAct [not $lastAct=>beforeOf($a)] among TraceAct a {true});
-    // После завершения тела функции точка отсчёта — акт вызова в кадре вызывающего.
-    eval(P = if (P->inFrame->inFrame != P->inFrame and frameClosed(P->inFrame)) P->inFrame else P);
+    eval({
+        obj:TraceConfig.stop_on_opaque = true;
+        P = findExtreme lastAct [not $lastAct=>beforeOf($a)] among TraceAct a {true};
+        // После завершения тела функции точка отсчёта — акт вызова в кадре вызывающего.
+        P = if (P->inFrame->inFrame != P->inFrame and frameClosed(P->inFrame)) P->inFrame else P
+    });
 
     // Шаг 2а: программа уже полностью вычислена.
     ask (

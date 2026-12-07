@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -91,28 +92,6 @@ class ControlFlowDTDomainJudgeTest {
     }
 
     // ---- judgeQuestion ----
-
-    /** Эталонная трасса принимается шаг за шагом до конца. */
-    @ParameterizedTest
-    @MethodSource("bank")
-    void judgeQuestionAcceptsTraceStepByStep(BankQuestion bankQuestion) {
-        // Arrange.
-        var question = bankQuestion(bankQuestion);
-        var given = new ArrayList<AnswerObjectData>();
-
-        for (int step = 0; step < bankQuestion.steps(); step++) {
-            given.add(action(question, bankQuestion.action(step)));
-
-            // Act.
-            var result = judge(question, given);
-
-            // Assert.
-            assertTrue(result.isAnswerCorrect, bankQuestion.file() + " на шаге " + step);
-            assertEquals(List.of(), result.violations);
-            assertEquals(bankQuestion.steps() - given.size(), result.IterationsLeft);
-            assertFalse(result.domainSkills.isEmpty());
-        }
-    }
 
     /** Последний шаг засчитывается, а действие после завершения программы отклоняется с объяснением. */
     @ParameterizedTest
@@ -445,12 +424,21 @@ class ControlFlowDTDomainJudgeTest {
     }
 
     /** Сбой графа не превращается в засчитанный ответ без нарушений. */
-    @ParameterizedTest
-    @CsvSource({"true, true", "true, false", "false, false"})
-    void reasoningFailureDoesNotProduceAcceptedAnswer(boolean markedException, boolean withLine) {
+    @Test
+    void reasoningFailureDoesNotProduceAcceptedAnswer() {
         // Arrange.
         var isolatedDomain = new ControlFlowDTDomain(new DomainFixtures.SeededRandomProvider(),
                 new DomainFixtures.BundleLocalizationService("domains/control-flow"), null);
+
+        // Act & Assert.
+        assertAll(
+                () -> assertReasoningFailure(isolatedDomain, true, true),
+                () -> assertReasoningFailure(isolatedDomain, true, false),
+                () -> assertReasoningFailure(isolatedDomain, false, false));
+    }
+
+    private static void assertReasoningFailure(@NotNull ControlFlowDTDomain isolatedDomain, boolean markedException,
+                                               boolean withLine) {
         var outcome = new BranchResultNode(BranchResult.ERROR, null);
         if (markedException) {
             outcome.getMetadata().add("exception", true);
@@ -464,7 +452,6 @@ class ControlFlowDTDomainJudgeTest {
         var question = bankQuestion(SEQUENCE);
         var given = answers(action(question, SEQUENCE.action(0)));
 
-        // Act & Assert.
         var failure = assertThrows(ReasoningException.class,
                 () -> isolatedDomain.judgeQuestion(question, given, List.of(), Language.RUSSIAN));
         assertTrue(failure.getMessage().contains(markedException
@@ -494,7 +481,7 @@ class ControlFlowDTDomainJudgeTest {
         assertNull(wrong.stateFacts);
     }
 
-    /** Состояние, сохранённое после каждого шага, ведёт к тем же оценкам, что и восстановление трассы по ответам. */
+    /** Каждый шаг эталонной трассы засчитывается одинаково при продолжении из сохранённого состояния и при восстановлении по ответам. */
     @ParameterizedTest
     @MethodSource("bank")
     void savedStateContinuesTraceLikeReplay(BankQuestion bankQuestion) {
@@ -511,10 +498,15 @@ class ControlFlowDTDomainJudgeTest {
             var replayed = judge(fresh, given);
 
             // Assert.
-            assertTrue(saved.isAnswerCorrect, bankQuestion.file() + " на шаге " + step);
-            assertEquals(replayed.domainSkills, saved.domainSkills, bankQuestion.file() + " на шаге " + step);
-            assertEquals(replayed.stateFacts.size(), saved.stateFacts.size(),
-                    bankQuestion.file() + " на шаге " + step);
+            var stepDescription = bankQuestion.file() + " на шаге " + (step + 1);
+            assertTrue(replayed.isAnswerCorrect, stepDescription);
+            assertEquals(List.of(), replayed.violations, stepDescription);
+            assertEquals(bankQuestion.steps() - given.size(), replayed.IterationsLeft, stepDescription);
+            assertFalse(replayed.domainSkills.isEmpty(), stepDescription);
+
+            assertTrue(saved.isAnswerCorrect, stepDescription);
+            assertEquals(replayed.domainSkills, saved.domainSkills, stepDescription);
+            assertEquals(replayed.stateFacts.size(), saved.stateFacts.size(), stepDescription);
             question = withAccepted(question, given, saved);
         }
     }
@@ -546,16 +538,23 @@ class ControlFlowDTDomainJudgeTest {
 
         for (int step = 0; step < bankQuestion.steps(); step++) {
             var expected = action(question, bankQuestion.action(step));
+            var stepDescription = bankQuestion.file() + " на шаге " + (step + 1);
 
             // Act.
-            var hint = domain().getAnyNextCorrectAnswer(withCorrectSteps(question, given, bankQuestion), Language.RUSSIAN);
+            var hint = domain().getAnyNextCorrectAnswer(question, Language.RUSSIAN);
 
             // Assert.
-            assertEquals(1, hint.answers.size(), bankQuestion.file() + " на шаге " + step);
-            assertEquals(expected, hint.answers.getFirst().left(), bankQuestion.file() + " на шаге " + step);
-            assertEquals(expected, hint.answers.getFirst().right());
+            assertEquals(1, hint.answers.size(), stepDescription);
+            var answer = hint.answers.getFirst();
+            assertEquals(expected, answer.left(), stepDescription);
+            assertEquals(expected, answer.right(), stepDescription);
             assertNull(hint.lawName);
-            given.add(expected);
+
+            given.add(answer.left());
+            var judged = judge(question, given);
+            assertTrue(judged.isAnswerCorrect, stepDescription);
+            assertNotNull(judged.stateFacts, stepDescription);
+            question = withAccepted(question, given, judged);
         }
     }
 
@@ -576,30 +575,7 @@ class ControlFlowDTDomainJudgeTest {
 
     // ---- getFullSolutionTrace ----
 
-    /** Трасса решения проходит действия всех засчитанных ответов по порядку. */
-    @ParameterizedTest
-    @MethodSource("bank")
-    void solutionTraceListsAnsweredActsInOrder(BankQuestion bankQuestion) {
-        // Arrange.
-        var question = bankQuestion(bankQuestion);
-        var solved = withCorrectSteps(question, trace(question, bankQuestion), bankQuestion);
-
-        // Act.
-        var trace = texts(domain().getFullSolutionTrace(solved, Language.RUSSIAN));
-
-        // Assert.
-        int line = 0;
-        for (String answered : bankQuestion.trace()) {
-            String act = TRACE_ACT.formatted(answered.split(",")[0]);
-            while (line < trace.size() && !trace.get(line).startsWith(act)) {
-                line++;
-            }
-            assertTrue(line < trace.size(), bankQuestion.file() + ": нет акта " + answered);
-            line++;
-        }
-    }
-
-    /** Трасса решения — ровно действия засчитанных ответов: действия без кнопки, в том числе раскрывающие конструкцию, не показываются. */
+    /** Трасса показывает по порядку только действия засчитанных ответов, пропуская действия без кнопки. */
     @ParameterizedTest
     @MethodSource("bank")
     void solutionTraceShowsExactlyAnsweredActions(BankQuestion bankQuestion) {
@@ -611,8 +587,12 @@ class ControlFlowDTDomainJudgeTest {
         var trace = texts(domain().getFullSolutionTrace(solved, Language.RUSSIAN));
 
         // Assert.
-        assertEquals(bankQuestion.trace().stream().map(answered -> answered.split(",")[0]).toList(),
-                trace.stream().map(ControlFlowDTDomainJudgeTest::actionOf).toList(), bankQuestion.file());
+        assertEquals(bankQuestion.steps(), trace.size(), bankQuestion.file());
+        for (int step = 0; step < trace.size(); step++) {
+            String act = TRACE_ACT.formatted(bankQuestion.action(step).split(",")[0]);
+            assertTrue(trace.get(step).startsWith(act), bankQuestion.file() + " на шаге " + (step + 1)
+                    + ": ожидалось " + act + ", получено " + trace.get(step));
+        }
     }
 
     /** Начало программы, вход в ветвление и в его ветвь, BEGIN и END ветвления и блока не показываются. */
