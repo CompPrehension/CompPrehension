@@ -48,22 +48,26 @@ const Home = () => (
     </>
 )
 
+const container = document.getElementById('root');
+const root = createRoot(container!);
+
 /**
  * `npm run dev:mock` answers the whole api from src/main/js/mocks via a service worker.
  * The branch is dead code in a production build, so msw never reaches the bundle.
  */
-async function startMocking() {
-    if (!import.meta.env.DEV || import.meta.env.MODE !== 'mock') {
-        return;
-    }
-    const { worker } = await import('./mocks/browser');
+async function renderMockApp() {
+    const { worker, MockSettings } = await import('./mocks/browser');
     await worker.start({ onUnhandledRequest: 'bypass' });
+    root.render(<><Home /><MockSettings /></>);
 }
 
-const container = document.getElementById('root');
-const root = createRoot(container!);
-startMocking()
+if (import.meta.env.DEV && import.meta.env.MODE === 'mock') {
     // a browser that refuses to register the worker must not cost us the whole page:
     // the app still starts, it just talks to the real api
-    .catch(err => console.error('[mocks] could not start, the api is NOT mocked:', err))
-    .finally(() => root.render(<Home />));
+    renderMockApp().catch(err => {
+        console.error('[mocks] could not start, the api is NOT mocked:', err);
+        root.render(<Home />);
+    });
+} else {
+    root.render(<Home />);
+}
