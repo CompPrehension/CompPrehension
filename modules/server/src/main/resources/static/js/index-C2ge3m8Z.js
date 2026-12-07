@@ -6798,12 +6798,6 @@ var Home = () => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime
 		})
 	] }) })
 }) }) })] });
-/**
-* `npm run dev:mock` answers the whole api from src/main/js/mocks via a service worker.
-* The branch is dead code in a production build, so msw never reaches the bundle.
-*/
-async function startMocking() {}
 var container = document.getElementById("root");
-var root = (0, import_client.createRoot)(container);
-startMocking().catch((err) => console.error("[mocks] could not start, the api is NOT mocked:", err)).finally(() => root.render(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Home, {})));
+(0, import_client.createRoot)(container).render(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Home, {}));
 //#endregion

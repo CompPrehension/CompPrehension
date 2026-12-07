@@ -1,6 +1,7 @@
 import { Answer } from '../types/answer';
 import { FeedbackMessage } from '../types/feedback';
 import { Question } from '../types/question';
+import { expressionFollowUp } from './supplementary-question';
 
 const longAnswer = 'answer1 answer1 answer1answer1answer1answer1answer1 answer1answer1 answer1 answer1 answer1answer1answer1answer1answer1 answer1answer1 answer1 answer1 answer1answer1answer1answer1answer1 answer1answer1 answer1 answer1 answer1answer1answer1answer1answer1 answer1answer1 answer1 answer1 answer1answer1answer1answer1answer1 answer1answer1 ';
 const dragStyles = {
@@ -16,6 +17,7 @@ const groups = [
 export type MockQuestion = {
     question: Question,
     correctAnswers: [number, number][],
+    supplementaryQuestion?: Question,
 };
 
 export const mockQuestions: Record<number, MockQuestion> = {
@@ -35,6 +37,7 @@ export const mockQuestions: Record<number, MockQuestion> = {
             options: { requireContext: false, showSupplementaryQuestions: true, displayMode: 'radio' },
         },
         correctAnswers: [[1, 1]],
+        supplementaryQuestion: expressionFollowUp,
     },
     2: {
         question: {
@@ -231,7 +234,7 @@ export function gradeAnswers(questionId: number, submitted: Answer[]): Grade {
         messages: wrong.map(a => ({
             type: 'ERROR',
             message: `${key(a.answer)} is not one of the expected pairs`,
-            violationLaws: [{ name: 'mocked_law', canCreateSupplementaryQuestion: true }],
+            violationLaws: [{ name: 'mocked_law', canCreateSupplementaryQuestion: !!mockQuestions[questionId]?.supplementaryQuestion }],
         })),
     };
 }
