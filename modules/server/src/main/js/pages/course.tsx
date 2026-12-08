@@ -4,9 +4,8 @@ import { Button, Form } from 'react-bootstrap';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { CourseStore } from '../stores/course-store';
 import { PageLayout } from '../components/common/page-layout';
-import { Loader } from '../components/common/loader';
+import { Loader, LoadingWrapper } from '../components/common/loader';
 import { LoadFailure } from '../components/common/errors';
-import { useCurrentUser } from '../hooks/session-context';
 import { useCourseId } from '../hooks/use-course-id';
 import { ImportFromGlobalModal } from '../components/exercise/import-from-global-modal';
 import { useTranslation } from 'react-i18next';
@@ -134,7 +133,6 @@ const DeepLinkSelection: React.FC<{ exercises: { id: number; name: string }[] }>
 export const CoursePage = observer(() => {
     const [store] = useState(() => new CourseStore());
     const navigate = useNavigate();
-    const user = useCurrentUser();
     const courseId = useCourseId();
     const [searchParams] = useSearchParams();
     const [showImportModal, setShowImportModal] = useState(false);
@@ -147,14 +145,15 @@ export const CoursePage = observer(() => {
         if (courseId != null) store.loadCourse(courseId);
     }, [courseId, store]);
 
-    if (!user) return <Loader />;
     if (courseId == null) return <div>{t('course_page_courseIdRequired')}</div>;
-    if (store.loadStatus === 'LOADING') return <Loader />;
+
+    const isLoading = store.loadStatus === 'NONE' || store.loadStatus === 'LOADING';
 
     // Deep-linking launch rendered inside Moodle's "Select content" iframe: focused picker.
     // Authorization is enforced server-side on /api/lti/deep-link/build.
+    // There is no site layout inside the iframe, so until the exercises arrive the loader covers the whole view.
     if (isDeepLink && inIframe) {
-        return <DeepLinkSelection exercises={store.exercises} />;
+        return isLoading ? <Loader /> : <DeepLinkSelection exercises={store.exercises} />;
     }
 
     const { canCreateExercise, canImportInherit, canImportClone } = store.permissions;
@@ -163,46 +162,48 @@ export const CoursePage = observer(() => {
 
     return (
         <PageLayout title={t('course_page_title', { id: courseId })}>
-            {isDeepLink && !inIframe && (
-                <div className="alert alert-info">{t('deeplink_blockHint')}</div>
-            )}
-            {store.loadStatus === 'FAILED' && store.error && (
-                <LoadFailure error={store.error} onRetry={reload} />
-            )}
-            {(canCreateExercise || canImport) && (
-                <div className="mb-3 d-flex" style={{ gap: '0.5rem' }}>
-                    {canCreateExercise && (
-                        <Button variant="primary"
-                                onClick={() => navigate(`/pages/exercise-settings?courseId=${courseId}`)}>
-                            {t('course_page_createExerciseBtn')}
-                        </Button>
-                    )}
-                    {canImport && (
-                        <Button variant="secondary"
-                                onClick={() => setShowImportModal(true)}>
-                            {t('course_page_importBtn')}
-                        </Button>
-                    )}
-                </div>
-            )}
-            <ul className="list-group">
-                {store.exercises.map(e =>
-                    <li key={e.id} className="list-group-item">
-                        <Link to={`/pages/exercise-settings?exerciseId=${e.id}&courseId=${courseId}`}>{e.name}</Link>
-                    </li>
+            <LoadingWrapper isLoading={isLoading}>
+                {isDeepLink && !inIframe && (
+                    <div className="alert alert-info">{t('deeplink_blockHint')}</div>
                 )}
-                {store.exercises.length === 0 && store.loadStatus === 'LOADED' && (
-                    <li key={'undefined'} className="list-group-item text-muted">{t('course_page_empty')}</li>
+                {store.loadStatus === 'FAILED' && store.error && (
+                    <LoadFailure error={store.error} onRetry={reload} />
                 )}
-            </ul>
-            {canImport && showImportModal && (
-                <ImportFromGlobalModal
-                    courseId={courseId}
-                    canInherit={canImportInherit}
-                    canClone={canImportClone}
-                    onClose={() => setShowImportModal(false)}
-                    onImported={reload} />
-            )}
+                {(canCreateExercise || canImport) && (
+                    <div className="mb-3 d-flex" style={{ gap: '0.5rem' }}>
+                        {canCreateExercise && (
+                            <Button variant="primary"
+                                    onClick={() => navigate(`/pages/exercise-settings?courseId=${courseId}`)}>
+                                {t('course_page_createExerciseBtn')}
+                            </Button>
+                        )}
+                        {canImport && (
+                            <Button variant="secondary"
+                                    onClick={() => setShowImportModal(true)}>
+                                {t('course_page_importBtn')}
+                            </Button>
+                        )}
+                    </div>
+                )}
+                <ul className="list-group">
+                    {store.exercises.map(e =>
+                        <li key={e.id} className="list-group-item">
+                            <Link to={`/pages/exercise-settings?exerciseId=${e.id}&courseId=${courseId}`}>{e.name}</Link>
+                        </li>
+                    )}
+                    {store.exercises.length === 0 && store.loadStatus === 'LOADED' && (
+                        <li key={'undefined'} className="list-group-item text-muted">{t('course_page_empty')}</li>
+                    )}
+                </ul>
+                {canImport && showImportModal && (
+                    <ImportFromGlobalModal
+                        courseId={courseId}
+                        canInherit={canImportInherit}
+                        canClone={canImportClone}
+                        onClose={() => setShowImportModal(false)}
+                        onImported={reload} />
+                )}
+            </LoadingWrapper>
         </PageLayout>
     );
 });

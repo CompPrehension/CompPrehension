@@ -16,7 +16,7 @@ import {ToggleSwitch} from "../components/common/toggle";
 import {Button, Dropdown, Form} from "react-bootstrap";
 import {Link, useNavigate} from 'react-router';
 import { LoadFailure } from "../components/common/errors";
-import {Loader} from "../components/common/loader";
+import {Loader, LoadingWrapper} from "../components/common/loader";
 import {useTranslation} from "react-i18next";
 import {PageLayout} from "../components/common/page-layout";
 import { API_URL } from "../appconfig";
@@ -58,14 +58,10 @@ export const ExerciseSettings = observer(() => {
         await exerciseStore.loadImportedExercise(importedExerciseId);
     };
 
-    if (exerciseStore.exercisesLoadStatus === 'LOADING') {
-        return <Loader />;
-    }
+    // 'NONE' is also the state after a failed load, so only 'LOADING' means the data is on its way
+    const isLoading = exerciseStore.exercisesLoadStatus === 'LOADING';
 
-    if (!user)
-        return <Loader />;
-
-    const canOpenGlobalPool = user.permissions.canViewGlobalPool && courseId != null;
+    const canOpenGlobalPool = user != null && user.permissions.canViewGlobalPool && courseId != null;
 
     const parent = courseId != null
         ? { label: t('course_page_title', { id: courseId }), to: `/pages/course?courseId=${courseId}` }
@@ -73,60 +69,62 @@ export const ExerciseSettings = observer(() => {
 
     return (
         <PageLayout title={t('exercisesettings_title')} parent={parent}>
-            <div className="flex-xl-nowrap row">
-                <div className="col-xl-3 col-md-3 col-12 d-flex flex-column">
-                    {canCreate && <Button variant="primary" className="mb-3" onClick={onNewExerciseClicked}>{t('exercisesettings_createNew')}</Button>}
-                    {(canImport || canOpenGlobalPool) && (
-                        <Dropdown className="mb-3">
-                            <Dropdown.Toggle variant="outline-secondary" className="w-100">
-                                {t('exercisesettings_globalPoolMenu')}
-                            </Dropdown.Toggle>
-                            <Dropdown.Menu className="w-100">
-                                {canImport && (
-                                    <Dropdown.Item className="text-wrap" onClick={() => setShowImportModal(true)}>
-                                        {t('course_page_importBtn')}
-                                    </Dropdown.Item>
-                                )}
-                                {canOpenGlobalPool && (
-                                    <Dropdown.Item className="text-wrap" onClick={() => window.open(`${window.location.origin}/pages/global-pool`, '_blank')?.focus()}>
-                                        {t('exercisesettings_openGlobalPool')}
-                                    </Dropdown.Item>
-                                )}
-                            </Dropdown.Menu>
-                        </Dropdown>
-                    )}
-                    <div className="list-group">
-                        {exerciseStore.exercises?.map(e =>
-                            <Link key={e.id}
-                                  className={`list-group-item ${e.id === exerciseStore.currentCard?.id && "active" || ""}`}
-                                  to={`?exerciseId=${e.id}${courseId != null ? `&courseId=${courseId}` : ''}`}
-                                  onClick={() => exerciseStore.loadExercise(e.id)}
-                                  title={e.name} >
-                                {e.name.length > 22 ? `${e.name.substring(0, 22)}...` : e.name}
-                            </Link>
+            <LoadingWrapper isLoading={isLoading}>
+                <div className="flex-xl-nowrap row">
+                    <div className="col-xl-3 col-md-3 col-12 d-flex flex-column">
+                        {canCreate && <Button variant="primary" className="mb-3" onClick={onNewExerciseClicked}>{t('exercisesettings_createNew')}</Button>}
+                        {(canImport || canOpenGlobalPool) && (
+                            <Dropdown className="mb-3">
+                                <Dropdown.Toggle variant="outline-secondary" className="w-100">
+                                    {t('exercisesettings_globalPoolMenu')}
+                                </Dropdown.Toggle>
+                                <Dropdown.Menu className="w-100">
+                                    {canImport && (
+                                        <Dropdown.Item className="text-wrap" onClick={() => setShowImportModal(true)}>
+                                            {t('course_page_importBtn')}
+                                        </Dropdown.Item>
+                                    )}
+                                    {canOpenGlobalPool && (
+                                        <Dropdown.Item className="text-wrap" onClick={() => window.open(`${window.location.origin}/pages/global-pool`, '_blank')?.focus()}>
+                                            {t('exercisesettings_openGlobalPool')}
+                                        </Dropdown.Item>
+                                    )}
+                                </Dropdown.Menu>
+                            </Dropdown>
                         )}
+                        <div className="list-group">
+                            {exerciseStore.exercises?.map(e =>
+                                <Link key={e.id}
+                                      className={`list-group-item ${e.id === exerciseStore.currentCard?.id && "active" || ""}`}
+                                      to={`?exerciseId=${e.id}${courseId != null ? `&courseId=${courseId}` : ''}`}
+                                      onClick={() => exerciseStore.loadExercise(e.id)}
+                                      title={e.name} >
+                                    {e.name.length > 22 ? `${e.name.substring(0, 22)}...` : e.name}
+                                </Link>
+                            )}
+                        </div>
+                    </div>
+                    <div className="col-xl-9 col-md-9 col-12">
+                        {exerciseStore.storeState.tag === 'ERROR' &&
+                            <LoadFailure error={exerciseStore.storeState.error} />}
+                        <ExerciseCardElement
+                            store={exerciseStore}
+                            card={exerciseStore.currentCard}
+                            domains={exerciseStore.domains ?? []}
+                            backends={exerciseStore.backends ?? []}
+                            strategies={exerciseStore.strategies ?? []}
+                        />
                     </div>
                 </div>
-                <div className="col-xl-9 col-md-9 col-12">
-                    {exerciseStore.storeState.tag === 'ERROR' &&
-                        <LoadFailure error={exerciseStore.storeState.error} />}
-                    <ExerciseCardElement
-                        store={exerciseStore}
-                        card={exerciseStore.currentCard}
-                        domains={exerciseStore.domains ?? []}
-                        backends={exerciseStore.backends ?? []}
-                        strategies={exerciseStore.strategies ?? []}
-                    />
-                </div>
-            </div>
-            {canImport && showImportModal && courseId != null && (
-                <ImportFromGlobalModal
-                    courseId={courseId}
-                    canInherit={canImportInherit}
-                    canClone={canImportClone}
-                    onClose={() => setShowImportModal(false)}
-                    onImported={onExerciseImported} />
-            )}
+                {canImport && showImportModal && courseId != null && (
+                    <ImportFromGlobalModal
+                        courseId={courseId}
+                        canInherit={canImportInherit}
+                        canClone={canImportClone}
+                        onClose={() => setShowImportModal(false)}
+                        onImported={onExerciseImported} />
+                )}
+            </LoadingWrapper>
         </PageLayout>
     );
 })
