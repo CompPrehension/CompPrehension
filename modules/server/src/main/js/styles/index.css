@@ -95,6 +95,10 @@ body ul {
   border: 2px solid green;
 }
 
+.modal.comp-ph-modal-wrapper {
+  overflow: visible;
+}
+
 .comp-ph-feedback-wrapper .modal-dialog {
   margin-top: 1rem;
   margin-bottom: 0.1rem;

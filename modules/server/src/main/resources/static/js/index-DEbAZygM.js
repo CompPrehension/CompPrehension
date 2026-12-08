@@ -852,7 +852,7 @@ var Modal = (props) => {
 var ModalWrapper = (props) => {
 	const { type, show, onHide, children, size } = props;
 	if (type === "DIALOG") return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-		className: "modal position-static d-block",
+		className: "modal position-static d-block comp-ph-modal-wrapper",
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Modal_default.Dialog, {
 			size,
 			children

@@ -69,7 +69,7 @@ const ModalWrapper = (props: { type: 'MODAL' | 'DIALOG', size?: 'sm' | 'lg' | 'x
         // bootstrap 5 declares the modal custom properties on .modal itself, so a dialog
         // rendered outside one comes out with no background, border or padding
         return (
-            <div className="modal position-static d-block">
+            <div className="modal position-static d-block comp-ph-modal-wrapper">
                 <RBModal.Dialog size={size}>{children}</RBModal.Dialog>
             </div>
         );
