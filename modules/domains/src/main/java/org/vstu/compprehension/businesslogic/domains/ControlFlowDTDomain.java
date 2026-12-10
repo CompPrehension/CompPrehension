@@ -27,6 +27,7 @@ import org.vstu.compprehension.data.question.QuestionData;
 import org.vstu.compprehension.data.question.AnswerObjectData;
 import org.vstu.compprehension.services.LocalizationService;
 import org.vstu.compprehension.businesslogic.*;
+import org.vstu.compprehension.businesslogic.backend.DecisionTreeExplanationCollector;
 import org.vstu.compprehension.businesslogic.backend.DecisionTreeReasonerBackend;
 import org.vstu.compprehension.businesslogic.backend.Fact;
 import org.vstu.compprehension.businesslogic.backend.JenaBackend;
@@ -97,7 +98,7 @@ public class ControlFlowDTDomain extends DecisionTreeReasoningDomain {
         for (AnswerData answer : accepted.subList(restored, accepted.size())) {
             bindCheckVariables(situation, answer);
             DecisionTreeTrace trace = DecisionTreeReasoner.solve(domainSolvingModel.decisionTree(CHECK_TREE), learningSituation(situation));
-            if (!DecisionTreeReasonerBackend.Interface.isCorrectAnswer(trace)) {
+            if (!DecisionTreeReasonerBackend.isCorrectAnswer(trace)) {
                 throw new IllegalStateException("Accepted answer %s is rejected while restoring the trace of CtrlFlow question %s"
                         .formatted(answer.left().getDomainInfo(), q.getQuestionName()));
             }
@@ -337,8 +338,8 @@ public class ControlFlowDTDomain extends DecisionTreeReasoningDomain {
             var result = DecisionTreeReasonerBackend.Interface.super.interpretJudgeOutput(judgedQuestion, backendOutput, language);
             if (result.isAnswerCorrect) {
                 DomainModel situation = backendOutput.situation().getDomainModel();
-                result.explanation = DecisionTreeReasonerBackend.collectExplanationsFromTrace(
-                        Explanation.Type.HINT, backendOutput.results(), situation, getDomain(), language);
+                result.explanation = DecisionTreeExplanationCollector.collect(
+                        Explanation.Type.HINT, backendOutput.results(), situation, getDomain().getTermDictionary().orElse(null), language);
                 completeTraceAfterLastStudentStep(judgedQuestion.getContent(), situation);
                 result.stateFacts = toStateFacts(situation);
             }
@@ -558,8 +559,8 @@ public class ControlFlowDTDomain extends DecisionTreeReasoningDomain {
         correctAnswer.question = q;
         correctAnswer.lawName = null;
         correctAnswer.skillName = List.of();
-        correctAnswer.explanation = DecisionTreeReasonerBackend.collectExplanationsFromTrace(
-                Explanation.Type.HINT, trace, situation, this, language);
+        correctAnswer.explanation = DecisionTreeExplanationCollector.collect(
+                Explanation.Type.HINT, trace, situation, getTermDictionary().orElse(null), language);
         return correctAnswer;
     }
 
@@ -574,7 +575,7 @@ public class ControlFlowDTDomain extends DecisionTreeReasoningDomain {
     /** findCorrect дописывает в трассу акты до следующего шага студента включительно. */
     private @NotNull DecisionTreeTrace solveFindCorrect(@NotNull LearningSituation situation, @NotNull QuestionContentData q) {
         DecisionTreeTrace trace = DecisionTreeReasoner.solve(domainSolvingModel.decisionTree(FIND_CORRECT_TREE), situation);
-        if (!DecisionTreeReasonerBackend.Interface.isCorrectAnswer(trace)) {
+        if (!DecisionTreeReasonerBackend.isCorrectAnswer(trace)) {
             throw new IllegalStateException("No next correct action for CtrlFlow question " + q.getQuestionName());
         }
         return trace;

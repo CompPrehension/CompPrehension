@@ -16,9 +16,7 @@ import java.util.Optional;
 
 public abstract class DecisionTreeReasoningDomain extends DomainBase {
 
-    static {
-        DecisionTreeReasonerBackend.installDeclensionFixes();
-    }
+    private static final DecisionTreeReasonerBackend BACKEND = new DecisionTreeReasonerBackend();
 
     protected DecisionTreeReasoningDomain(String domainId, RandomProvider randomProvider, DomainStructure structure) {
         super(domainId, randomProvider, structure);
@@ -44,9 +42,8 @@ public abstract class DecisionTreeReasoningDomain extends DomainBase {
     }
 
     public InterpretSentenceResult judgeQuestion(QuestionData question, List<? extends AnswerData> responses, List<Tag> tags, Language language) {
-        var backend = new DecisionTreeReasonerBackend();
         var backendInterface = getBackendInterface();
-        var output = backend.judge(backendInterface.prepareBackendInfoForJudge(question, responses, tags));
+        var output = BACKEND.judge(backendInterface.prepareBackendInfoForJudge(question, responses, tags));
         return backendInterface.interpretJudgeOutput(question, output, language);
     }
 
