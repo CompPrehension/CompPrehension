@@ -1,30 +1,37 @@
 enum InterruptionType {
 	break [
 		RU.localizedName = "выход по break" ;
+		RU.localizedNameCases = "выход|выхода|выходу|выход|выходом|выходе" ;
 		EN.localizedName = "break" ;
 	],
 	continue [
 		RU.localizedName = "прерывание итерации цикла" ;
+		RU.localizedNameCases = "прерывание|прерывания|прерыванию|прерывание|прерыванием|прерывании" ;
 		EN.localizedName = "continue" ;
 	],
 	return [
 		RU.localizedName = "возврат из функции" ;
+		RU.localizedNameCases = "возврат|возврата|возврату|возврат|возвратом|возврате" ;
 		EN.localizedName = "return" ;
 	],
 	exception [
 		RU.localizedName = "исключение" ;
+		RU.localizedNameCases = "исключение|исключения|исключению|исключение|исключением|исключении" ;
 		EN.localizedName = "exception" ;
 	],
 	any [
 		RU.localizedName = "любое" ;
+		RU.localizedNameCases = "любое|любого|любому|любое|любым|любом" ;
 		EN.localizedName = "any" ;
 	],
 	none [
 		RU.localizedName = "обычное выполнение" ;
+		RU.localizedNameCases = "обычное выполнение|обычного выполнения|обычному выполнению|обычное выполнение|обычным выполнением|обычном выполнении" ;
 		EN.localizedName = "usual flow" ;
 	],
 } [
 	RU.localizedName = "тип прерывания" ;
+	RU.localizedNameCases = "тип|типа|типу|тип|типом|типе" ;
 	EN.localizedName = "interruption type" ;
 ]
 
@@ -173,6 +180,7 @@ class ConcreteConstruct : ASTEntity {
 	rel hasAncestor(ConcreteConstruct) : transitive to hasParent ; // все конструкты-предки (транзитивное замыкание hasParent)
 } [
 	RU.localizedName = "конструкция" ;
+	RU.localizedNameCases = "конструкция|конструкции|конструкции|конструкцию|конструкцией|конструкции" ;
 	EN.localizedName = "construct" ;
 ]
 
@@ -191,6 +199,7 @@ class ConcreteAction : ASTEntity {
 	rel isFurtherFromThan(ConcreteAction, ConcreteAction) : further to beforeOf ;
 } [
 	RU.localizedName = "действие" ;
+	RU.localizedNameCases = "действие|действия|действию|действие|действием|действии" ;
 	EN.localizedName = "action" ;
 ]
 
@@ -215,6 +224,7 @@ class TraceAct {
 	rel isFurtherFromThan(TraceAct, TraceAct) : further to beforeOf ;
 } [
 	RU.localizedName = "действие в трассе" ;
+	RU.localizedNameCases = "действие|действия|действию|действие|действием|действии" ;
 	EN.localizedName = "trace act" ;
 ]
 

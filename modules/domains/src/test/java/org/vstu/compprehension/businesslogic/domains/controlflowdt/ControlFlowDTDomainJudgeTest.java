@@ -209,6 +209,30 @@ class ControlFlowDTDomainJudgeTest {
         assertEquals(List.of(CONDITION_VALUE_SKILL), lawNames(result.violations));
     }
 
+    /** Составные названия действий и конструкций склоняются по главному слову. */
+    @Test
+    void judgeQuestionDeclinesCompositeBlockNamesCleanly() {
+        // Arrange.
+        var question = bankQuestion(WHILE_ONE_ITERATION);
+
+        // Act.
+        var skippedFirstInBlock = judge(question, withMistake(question, WHILE_ONE_ITERATION, 4, WHILE_ONE_ITERATION.action(5)));
+        var enteredFirstInBlock = judge(question, trace(question, WHILE_ONE_ITERATION, 5));
+        var skippedFirstInProgram = judge(question, List.of(action(question, WHILE_ONE_ITERATION.action(1))));
+
+        // Assert.
+        var skippedBlockText = skippedFirstInBlock.explanation.toHyperText(Language.RUSSIAN).getText();
+        var enteredBlockText = enteredFirstInBlock.explanation.toHyperText(Language.RUSSIAN).getText();
+        var skippedProgramText = skippedFirstInProgram.explanation.toHyperText(Language.RUSSIAN).getText();
+        assertAll(
+                () -> assertTrue(skippedBlockText.contains("внутри блока кода на строке 5"), skippedBlockText),
+                () -> assertTrue(skippedBlockText.contains("Между началом блока кода на строке 5"), skippedBlockText),
+                () -> assertTrue(enteredBlockText.contains("в блоке кода на строке 5"), enteredBlockText),
+                () -> assertTrue(skippedProgramText.contains("внутри программы"), skippedProgramText),
+                () -> assertTrue(skippedProgramText.contains("Между началом программы"), skippedProgramText)
+        );
+    }
+
     /** Продолжение цикла после break отклоняется: прерывание выводит из цикла. */
     @Test
     void judgeQuestionRejectsLoopContinuationAfterBreak() {

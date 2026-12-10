@@ -73,5 +73,10 @@
             <artifactId>StringTermAnnotator</artifactId>
             <version>fa8fed42c6</version>
         </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 </project>

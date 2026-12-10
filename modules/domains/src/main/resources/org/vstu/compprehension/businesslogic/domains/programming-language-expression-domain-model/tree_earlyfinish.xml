@@ -146,9 +146,9 @@
                                      _RU_text="${Y} имеет строгий порядок вычисления операндов"
                                      _TEMPLATING_ID="9" value="true">
                                 <QuestionNode
-                                        _EN_asNextStep="We need to check that ${X} is in the first operand of ${Y}[case='p'] to be evaluated"
+                                        _EN_asNextStep="We need to check that ${X} is in the first operand of ${Y} to be evaluated"
                                         _EN_endingCause="Because of the position of ${X} relative to the first evaluated operand of ${Y}"
-                                        _EN_question="Is ${X} in the first operand of ${Y}[case='p'] to be evaluated?"
+                                        _EN_question="Is ${X} in the first operand of ${Y} to be evaluated?"
                                         _RU_asNextStep="Необходимо проверить, что ${X} находится в первом вычисляемом операнде ${Y}[case='р']"
                                         _RU_endingCause="Из-за положения ${X}[case='р'] относительно первого вычисляемого операнда ${Y}[case='р']"
                                         _RU_question="Находится ли ${X} в первом вычисляемом операнде ${Y}[case='р']?"
@@ -167,35 +167,35 @@
                                             <DecisionTreeVar name="Y"/>
                                         </CheckRelationship>
                                     </Expression>
-                                    <Outcome _EN_explanation="${X} is in the first operand of ${Y}[case='p']"
-                                             _EN_nextStepExplanation="That's incorrect: ${X} is in the first operand of ${Y}[case='p']"
-                                             _EN_nextStepQuestion="Given that ${X} is in the first operand of ${Y}[case='p'], what should you do next?"
-                                             _EN_text="${X} is in the first operand of ${Y}[case='p']"
+                                    <Outcome _EN_explanation="${X} is in the first operand of ${Y}"
+                                             _EN_nextStepExplanation="That's incorrect: ${X} is in the first operand of ${Y}"
+                                             _EN_nextStepQuestion="Given that ${X} is in the first operand of ${Y}, what should you do next?"
+                                             _EN_text="${X} is in the first operand of ${Y}"
                                              _RU_explanation="${X} находится в первом вычисляемом операнде ${Y}[case='р']"
                                              _RU_nextStepExplanation="Это неверно: ${X} находится в первом вычисляемом операнде ${Y}[case='р']"
                                              _RU_nextStepQuestion="Учитывая, что ${X} находится в первом вычисляемом операнде ${Y}[case='р'], что нужно сделать дальше?"
                                              _RU_text="${X} находится в первом вычисляемом операнде ${Y}[case='р']"
                                              _TEMPLATING_ID="11" value="true">
                                         <BranchResultNode
-                                                _EN_explanation="${X} should be evaluated because it belongs to ${X=&gt;isInOperandOf(Y).placement}[case='п'] operand ${Y}[case='р'] that is evaluated first and so cannot be blocked"
+                                                _EN_explanation="${X} should be evaluated because it belongs to ${X=&gt;isInOperandOf(Y).placement} operand ${Y} that is evaluated first and so cannot be blocked"
                                                 _RU_explanation="${X} должен вычислиться, потому что он находится в ${X=&gt;isInOperandOf(Y).placement}[case='п'] операнде ${Y}[case='р'], который вычисляется первым и не может быть блокирован"
                                                 _TEMPLATING_ID="12"
                                                 _skill="strict_order_first_operand_to_be_evaluated_while_earlyfinish"
                                                 value="ERROR"/>
                                     </Outcome>
-                                    <Outcome _EN_explanation="${X} is not in the first operand of ${Y}[case='p']."
-                                             _EN_nextStepExplanation="That is incorrect: ${X} is not in the first operand of ${Y}[case='p']."
-                                             _EN_nextStepQuestion="Given that ${X} is not in the first operand of ${Y}[case='p'], what follows?"
-                                             _EN_text="${X} is not in the first operand of ${Y}[case='p']."
+                                    <Outcome _EN_explanation="${X} is not in the first operand of ${Y}."
+                                             _EN_nextStepExplanation="That is incorrect: ${X} is not in the first operand of ${Y}."
+                                             _EN_nextStepQuestion="Given that ${X} is not in the first operand of ${Y}, what follows?"
+                                             _EN_text="${X} is not in the first operand of ${Y}."
                                              _RU_explanation="${X} не находится в первом вычисляемом операнде ${Y}[case='р']."
                                              _RU_nextStepExplanation="Это неверно: ${X} не находится в первом вычисляемом операнде ${Y}[case='р']."
                                              _RU_nextStepQuestion="Учитывая, что ${X} не находится в первом вычисляемом операнде ${Y}[case='р'], что следует дальше?"
                                              _RU_text="${X} не находится в первом вычисляемом операнде ${Y}[case='р']."
                                              _TEMPLATING_ID="13" value="false">
                                         <QuestionNode
-                                                _EN_asNextStep="We need to check that the required value for the ${X=&gt;isInOperandOf(Y).placement}[case='р'] operand in ${Y}[case='п'] is any for evaluating the right operand."
+                                                _EN_asNextStep="We need to check that the required value for the ${X=&gt;isInOperandOf(Y).placement} operand in ${Y} is any for evaluating the right operand."
                                                 _EN_endingCause="Because of the value required of the ${X=&gt;isInOperandOf(Y).placement} operand of ${Y}"
-                                                _EN_question="Make sure that the required value for the ${X=&gt;isInOperandOf(Y).placement}[case='р'] operand in ${Y}[case='п'] is any for evaluating the right operand."
+                                                _EN_question="Make sure that the required value for the ${X=&gt;isInOperandOf(Y).placement} operand in ${Y} is any for evaluating the right operand."
                                                 _RU_asNextStep="Необходимо проверить, что требуемое значение для ${X=&gt;isInOperandOf(Y).placement}[case='р'] операнда в ${Y}[case='п'] - любое для вычисления правого операнда."
                                                 _RU_endingCause="Из-за требуемого значения ${X=&gt;isInOperandOf(Y).placement}[case='р'] операнда ${Y}[case='р']"
                                                 _RU_question="Убедитесь, что требуемое значение для ${X=&gt;isInOperandOf(Y).placement}[case='р'] операнда в ${Y}[case='п'] - любое для вычисления правого операнда."
@@ -220,36 +220,36 @@
                                                 </Compare>
                                             </Expression>
                                             <Outcome
-                                                    _EN_explanation="The ${X=&gt;isInOperandOf(Y).placement} operand in ${Y}[case='р'] can take any value for which the right operand will be evaluated"
-                                                    _EN_nextStepExplanation="This is incorrect. The required value for the ${X=&gt;isInOperandOf(Y).placement}[case='р'] operand in ${Y}[case='п'] is any value for evaluating the right operand"
-                                                    _EN_nextStepQuestion="Given that the ${X=&gt;isInOperandOf(Y).placement} operand in ${Y}[case='р'] can take any value for which the right operand will be evaluated, what should be done next?"
-                                                    _EN_text="The required value for the ${X=&gt;isInOperandOf(Y).placement}[case='р'] operand in ${Y}[case='п'] is any value for evaluating the right operand"
+                                                    _EN_explanation="The ${X=&gt;isInOperandOf(Y).placement} operand in ${Y} can take any value for which the right operand will be evaluated"
+                                                    _EN_nextStepExplanation="This is incorrect. The required value for the ${X=&gt;isInOperandOf(Y).placement} operand in ${Y} is any value for evaluating the right operand"
+                                                    _EN_nextStepQuestion="Given that the ${X=&gt;isInOperandOf(Y).placement} operand in ${Y} can take any value for which the right operand will be evaluated, what should be done next?"
+                                                    _EN_text="The required value for the ${X=&gt;isInOperandOf(Y).placement} operand in ${Y} is any value for evaluating the right operand"
                                                     _RU_explanation="${X=&gt;isInOperandOf(Y).placement} операнд в ${Y}[case='р'] может принимать любое значение, при котором вычислится правый операнд"
                                                     _RU_nextStepExplanation="Это неверно. Требуемое значение для ${X=&gt;isInOperandOf(Y).placement}[case='р'] операнда в ${Y}[case='п'] - любое для вычисления правого операнда"
                                                     _RU_nextStepQuestion="Учитывая, что ${X=&gt;isInOperandOf(Y).placement} операнд в ${Y}[case='р'] может принимать любое значение, при котором вычислится правый операнд, что следует сделать далее?"
                                                     _RU_text="Требуемое значение для ${X=&gt;isInOperandOf(Y).placement}[case='р'] операнда в ${Y}[case='п'] - любое для вычисления правого операнда"
                                                     _TEMPLATING_ID="15" value="true">
                                                 <BranchResultNode
-                                                        _EN_explanation="${X} should be evaluated because its parent ${Y} always evaluates all its operands and cannot block ${X}[case='в']'s evaluation"
+                                                        _EN_explanation="${X} should be evaluated because its parent ${Y} always evaluates all its operands and cannot block ${X}'s evaluation"
                                                         _RU_explanation="${X} должен вычислиться, потому что его родитель ${Y} всегда вычисляет все свои операнды и не может блокировать ${X}[case='в']"
                                                         _TEMPLATING_ID="16"
                                                         _skill="no_omitted_operands_despite_strict_order_while_earlyfinish"
                                                         value="ERROR"/>
                                             </Outcome>
                                             <Outcome
-                                                    _EN_explanation="The required value for the ${X=&gt;isInOperandOf(Y).placement}[case='р'] operand in ${Y}[case='п'] is defined to evaluate the right operand"
-                                                    _EN_nextStepExplanation="That's incorrect. The required value for the ${X=&gt;isInOperandOf(Y).placement}[case='p'] operand in ${Y}[case='n'] is defined to evaluate the right operand"
-                                                    _EN_nextStepQuestion="Given that the required value for the ${X=&gt;isInOperandOf(Y).placement}[case='р'] operand in ${Y}[case='п'] is defined to evaluate the right operand, what should be done next?"
-                                                    _EN_text="The required value for the ${X=&gt;isInOperandOf(Y).placement}[case='р'] operand in ${Y}[case='п'] is defined to evaluate the right operand"
+                                                    _EN_explanation="The required value for the ${X=&gt;isInOperandOf(Y).placement} operand in ${Y} is defined to evaluate the right operand"
+                                                    _EN_nextStepExplanation="That's incorrect. The required value for the ${X=&gt;isInOperandOf(Y).placement} operand in ${Y} is defined to evaluate the right operand"
+                                                    _EN_nextStepQuestion="Given that the required value for the ${X=&gt;isInOperandOf(Y).placement} operand in ${Y} is defined to evaluate the right operand, what should be done next?"
+                                                    _EN_text="The required value for the ${X=&gt;isInOperandOf(Y).placement} operand in ${Y} is defined to evaluate the right operand"
                                                     _RU_explanation="Требуемое значение для ${X=&gt;isInOperandOf(Y).placement}[case='р'] операнда в ${Y}[case='п'] определено для вычисления правого операнда"
                                                     _RU_nextStepExplanation="Это неверно. Требуемое значение для ${X=&gt;isInOperandOf(Y).placement}[case='р'] операнда в ${Y}[case='п'] определено для вычисления правого операнда"
                                                     _RU_nextStepQuestion="Учитывая, что требуемое значение для ${X=&gt;isInOperandOf(Y).placement}[case='р'] операнда в ${Y}[case='п'] определено для вычисления правого операнда, что следует сделать дальше?"
                                                     _RU_text="Требуемое значение для ${X=&gt;isInOperandOf(Y).placement}[case='р'] операнда в ${Y}[case='п'] определено для вычисления правого операнда"
                                                     _TEMPLATING_ID="17" value="false">
                                                 <QuestionNode
-                                                        _EN_asNextStep="Check that the required value for the ${X=&gt;isInOperandOf(Y).placement}[case='р'] operand in ${Y}[case='п'] to evaluate the right operand is equivalent to that for ${Y}[case='п']"
+                                                        _EN_asNextStep="Check that the required value for the ${X=&gt;isInOperandOf(Y).placement} operand in ${Y} to evaluate the right operand is equivalent to that for ${Y}"
                                                         _EN_endingCause="Because of the value of ${X} required to evaluate the right operand of ${Y}"
-                                                        _EN_question="Check that the required value for the ${X=&gt;isInOperandOf(Y).placement}[case='р'] operand in ${Y}[case='п'] to evaluate the right operand is equivalent to that for ${Y}[case='п']"
+                                                        _EN_question="Check that the required value for the ${X=&gt;isInOperandOf(Y).placement} operand in ${Y} to evaluate the right operand is equivalent to that for ${Y}"
                                                         _RU_asNextStep="Необходимо проверить, что требуемое значение для ${X=&gt;isInOperandOf(Y).placement}[case='р'] операнда в ${Y}[case='п'] для вычисления правого операнда эквивалентно таковому значению для ${Y}[case='п']"
                                                         _RU_endingCause="Из-за значения ${X}[case='р'], требуемого для вычисления правого операнда ${Y}[case='р']"
                                                         _RU_question="Проверьте, что требуемое значение для ${X=&gt;isInOperandOf(Y).placement}[case='р'] операнда в ${Y}[case='п'] для вычисления правого операнда эквивалентно таковому значению для ${Y}[case='п']"
@@ -290,34 +290,34 @@
                                                         </Compare>
                                                     </Expression>
                                                     <Outcome
-                                                            _EN_explanation="The unevaluated ${X} has the required value for evaluating the right operand of ${Y}[case='п']"
-                                                            _EN_nextStepExplanation="This is incorrect. The required value for ${X=&gt;isInOperandOf(Y).placement}[case='р'] of the operand in ${Y}[case='п'] for evaluating the right operand is equivalent to that of ${Y}[case='п']"
-                                                            _EN_nextStepQuestion="Given that the required value for the ${X=&gt;isInOperandOf(Y).placement}[case='р'] operand in ${Y}[case='п'] for evaluating the right operand is equivalent to that for ${Y}[case='п']"
-                                                            _EN_text="The required value for the ${X=&gt;isInOperandOf(Y).placement}[case='р'] operand in ${Y}[case='п'] for evaluating the right operand is equivalent to that for ${Y}[case='п']"
+                                                            _EN_explanation="The unevaluated ${X} has the required value for evaluating the right operand of ${Y}"
+                                                            _EN_nextStepExplanation="This is incorrect. The required value for ${X=&gt;isInOperandOf(Y).placement} of the operand in ${Y} for evaluating the right operand is equivalent to that of ${Y}"
+                                                            _EN_nextStepQuestion="Given that the required value for the ${X=&gt;isInOperandOf(Y).placement} operand in ${Y} for evaluating the right operand is equivalent to that for ${Y}"
+                                                            _EN_text="The required value for the ${X=&gt;isInOperandOf(Y).placement} operand in ${Y} for evaluating the right operand is equivalent to that for ${Y}"
                                                             _RU_explanation="Невычисленный ${X} имеет требуемое значение для вычисления правого операнда ${Y}[case='п']"
                                                             _RU_nextStepExplanation="Это неверно. Требуемое значение для ${X=&gt;isInOperandOf(Y).placement}[case='р'] операнда в ${Y}[case='п'] для вычисления правого операнда эквивалентно таковому значению для ${Y}[case='п']"
                                                             _RU_nextStepQuestion="Учитывая, что требуемое значение для ${X=&gt;isInOperandOf(Y).placement}[case='р'] операнда в ${Y}[case='п'] для вычисления правого операнда эквивалентно таковому значению для ${Y}[case='п']"
                                                             _RU_text="Требуемое значение для ${X=&gt;isInOperandOf(Y).placement}[case='р'] операнда в ${Y}[case='п'] для вычисления правого операнда эквивалентно таковому значению для ${Y}[case='п']"
                                                             _TEMPLATING_ID="19" value="true">
                                                         <BranchResultNode
-                                                                _EN_explanation="${X} should be evaluated because it belongs to ${X=&gt;isInOperandOf(Y).placement}[case='п'] operand of ${Y}[case='р'], whose ${Y.firstOperandPlacement} operand has the value ${Y-&gt;hasOperand&lt;placement=Y.firstOperandPlacement&gt;.evaluatesTo}, which requires evaluating ${X}[case='р']}"
+                                                                _EN_explanation="${X} should be evaluated because it belongs to ${X=&gt;isInOperandOf(Y).placement} operand of ${Y}, whose ${Y.firstOperandPlacement} operand has the value ${Y-&gt;hasOperand&lt;placement=Y.firstOperandPlacement&gt;.evaluatesTo}, which requires evaluating ${X}}"
                                                                 _RU_explanation="${X} должен вычислиться, потому что он находится в ${X=&gt;isInOperandOf(Y).placement}[case='п'] операнде ${Y}[case='р'], чей ${Y.firstOperandPlacement} операнд имеет значение ${Y-&gt;hasOperand&lt;placement=Y.firstOperandPlacement&gt;.evaluatesTo}, что требует вычисления ${X}[case='р']"
                                                                 _TEMPLATING_ID="20"
                                                                 _skill="should_strict_order_current_operand_be_omitted_while_earlyfinish"
                                                                 value="ERROR"/>
                                                     </Outcome>
                                                     <Outcome
-                                                            _EN_explanation="Unevaluated ${X} does not have the required value for evaluating the right operand of ${Y}[case='п']"
-                                                            _EN_nextStepExplanation="This is incorrect. The required value for the ${X=&gt;isInOperandOf(Y).placement}[case='р'] operand in ${Y}[case='п'] to evaluate the right operand is equivalent to that of ${Y}[case='п']"
-                                                            _EN_nextStepQuestion="Given that the required value for the ${X=&gt;isInOperandOf(Y).placement}[case='р'] operand in ${Y}[case='п'] for evaluating the right operand is equivalent to that of ${Y}[case='п'], what should be done next?"
-                                                            _EN_text="The required value for the ${X=&gt;isInOperandOf(Y).placement}[case='р'] operand in ${Y}[case='п'] for evaluating the right operand is equivalent to that of ${Y}[case='п']"
+                                                            _EN_explanation="Unevaluated ${X} does not have the required value for evaluating the right operand of ${Y}"
+                                                            _EN_nextStepExplanation="This is incorrect. The required value for the ${X=&gt;isInOperandOf(Y).placement} operand in ${Y} to evaluate the right operand is equivalent to that of ${Y}"
+                                                            _EN_nextStepQuestion="Given that the required value for the ${X=&gt;isInOperandOf(Y).placement} operand in ${Y} for evaluating the right operand is equivalent to that of ${Y}, what should be done next?"
+                                                            _EN_text="The required value for the ${X=&gt;isInOperandOf(Y).placement} operand in ${Y} for evaluating the right operand is equivalent to that of ${Y}"
                                                             _RU_explanation="Невычисленный ${X} не имеет требуемого значения для вычисления правого операнда ${Y}[case='п']"
                                                             _RU_nextStepExplanation="Это неверно. Требуемое значение для ${X=&gt;isInOperandOf(Y).placement}[case='р'] операнда в ${Y}[case='п'] для вычисления правого операнда эквивалентно таковому значению для ${Y}[case='п']"
                                                             _RU_nextStepQuestion="Учитывая, что требуемое значение для ${X=&gt;isInOperandOf(Y).placement}[case='р'] операнда в ${Y}[case='п'] для вычисления правого операнда эквивалентно таковому значению для ${Y}[case='п'], что следует делать дальше?"
                                                             _RU_text="Требуемое значение для ${X=&gt;isInOperandOf(Y).placement}[case='р'] операнда в ${Y}[case='п'] для вычисления правого операнда эквивалентно таковому значению для ${Y}[case='п']"
                                                             _TEMPLATING_ID="21" value="false">
                                                         <BranchResultNode
-                                                                _EN_explanation="${X} is not evaluated because it belongs to ${X=&gt;isInOperandOf(Y).placement}[case='п'] operand of ${Y}[case='р'], whose ${Y.firstOperandPlacement} operand has the value ${Y-&gt;hasOperand&lt;placement=Y.firstOperandPlacement&gt;.evaluatesTo}, which blocks evaluation of ${X}[case='р']}"
+                                                                _EN_explanation="${X} is not evaluated because it belongs to ${X=&gt;isInOperandOf(Y).placement} operand of ${Y}, whose ${Y.firstOperandPlacement} operand has the value ${Y-&gt;hasOperand&lt;placement=Y.firstOperandPlacement&gt;.evaluatesTo}, which blocks evaluation of ${X}}"
                                                                 _RU_explanation="${X} не должен вычисляться, он находится в ${X=&gt;isInOperandOf(Y).placement}[case='п'] операнде ${Y}[case='р'], чей ${Y.firstOperandPlacement} операнд имеет значение ${Y-&gt;hasOperand&lt;placement=Y.firstOperandPlacement&gt;.evaluatesTo}, что блокирует вычисление ${X}[case='р']"
                                                                 _TEMPLATING_ID="22"
                                                                 _skill="should_strict_order_current_operand_be_omitted_while_earlyfinish"

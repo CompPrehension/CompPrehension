@@ -31,7 +31,7 @@ public abstract class DecisionTreeDomainLocalizationContract {
     protected static final List<String> LOCALES = List.of("RU", "EN");
     protected static final List<Language> LANGUAGES = List.of(Language.RUSSIAN, Language.ENGLISH);
     private static final Pattern CYRILLIC = Pattern.compile("[А-Яа-яЁё]");
-    private static final Pattern GRAMMATICAL_CASE = Pattern.compile("\\[case='[^']*']");
+    private static final Pattern GRAMMATICAL_CASE = Pattern.compile("\\[case=['\"][^'\"]*['\"]]");
     private static final Pattern TEMPLATE = Pattern.compile("\\$\\{[^{}]*(\\{[^{}]*}[^{}]*)*}");
 
     protected abstract DecisionTreeReasoningDomain domain();
@@ -68,24 +68,28 @@ public abstract class DecisionTreeDomainLocalizationContract {
         assertEquals(List.of(), gaps);
     }
 
-    /** Английские тексты дерева написаны не по-русски. */
+    /** Английские тексты дерева написаны не по-русски и не содержат падежных модификаторов. */
     @Test
     protected void englishDecisionTreeTextsAreNotRussian() {
         // Arrange.
         var elements = decisionTreeElements();
 
         // Act.
-        var russianInEnglish = new ArrayList<String>();
+        var invalidEnglish = new ArrayList<String>();
         for (var element : elements) {
             for (var entry : element.getMetadata().getEntries()) {
-                if ("EN".equals(entry.getLocCode()) && CYRILLIC.matcher(withoutTemplates(String.valueOf(entry.getValue()))).find()) {
-                    russianInEnglish.add(entry.getPropertyName() + " at " + describe(element));
+                if (!"EN".equals(entry.getLocCode())) {
+                    continue;
+                }
+                var text = String.valueOf(entry.getValue());
+                if (CYRILLIC.matcher(withoutTemplates(text)).find() || GRAMMATICAL_CASE.matcher(text).find()) {
+                    invalidEnglish.add(entry.getPropertyName() + " at " + describe(element));
                 }
             }
         }
 
         // Assert.
-        assertEquals(List.of(), russianInEnglish);
+        assertEquals(List.of(), invalidEnglish);
     }
 
     /** Описание ветки цикла называет перебираемый объект, иначе строки сопоставления неотличимы. */
@@ -268,7 +272,7 @@ public abstract class DecisionTreeDomainLocalizationContract {
     }
 
     private static String withoutTemplates(String text) {
-        return TEMPLATE.matcher(GRAMMATICAL_CASE.matcher(text).replaceAll("")).replaceAll("");
+        return TEMPLATE.matcher(text).replaceAll("");
     }
 
     private static Set<String> bundleKeys(String bundle, String language) {

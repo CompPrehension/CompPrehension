@@ -202,6 +202,40 @@ class ProgrammingLanguageExpressionDTDomainJudgeTest {
         assertNotEquals(english, russian);
     }
 
+    /** Объяснения с оператором «-» сохраняют знак и склоняют названия операторов на русском и английском. */
+    @Test
+    void judgeQuestionDeclinesMinusOperatorCleanlyInRussianAndEnglish() {
+        // Arrange.
+        var unaryQuestion = bankQuestion(PARENTHESES_AND_UNARY_MINUS);
+        var unaryTags = domain().resolveTags(unaryQuestion.getContent().getTags());
+        var unaryWrong = answers(operator(unaryQuestion, "&"));
+        var binaryQuestion = bankQuestion(MUL_PLUS_MINUS);
+        var binaryTags = domain().resolveTags(binaryQuestion.getContent().getTags());
+        var binaryWrong = answers(operator(binaryQuestion, "*"), operator(binaryQuestion, "-"));
+
+        // Act.
+        var unaryRu = stripSpans(domain().judgeQuestion(unaryQuestion, unaryWrong, unaryTags, Language.RUSSIAN)
+                .explanation.toHyperText(Language.RUSSIAN).getText());
+        var unaryEn = stripSpans(domain().judgeQuestion(unaryQuestion, unaryWrong, unaryTags, Language.ENGLISH)
+                .explanation.toHyperText(Language.ENGLISH).getText());
+        var binaryRu = stripSpans(domain().judgeQuestion(binaryQuestion, binaryWrong, binaryTags, Language.RUSSIAN)
+                .explanation.toHyperText(Language.RUSSIAN).getText());
+        var binaryEn = stripSpans(domain().judgeQuestion(binaryQuestion, binaryWrong, binaryTags, Language.ENGLISH)
+                .explanation.toHyperText(Language.ENGLISH).getText());
+
+        // Assert.
+        assertTrue(unaryRu.contains("оператор <code>-</code> на позиции 4"), unaryRu);
+        assertTrue(unaryEn.contains("operator <code>-</code> at position 4"), unaryEn);
+        assertTrue(binaryRu.contains("оператор <code>-</code> на позиции 6"), binaryRu);
+        assertTrue(binaryRu.contains("с оператором <code>+</code> на позиции 4"), binaryRu);
+        assertTrue(binaryEn.contains("operator <code>-</code> at position 6"), binaryEn);
+        assertTrue(binaryEn.contains("operator <code>+</code> at position 4"), binaryEn);
+    }
+
+    private static String stripSpans(String html) {
+        return html.replaceAll("</?span\\b[^>]*>", "");
+    }
+
     // ---- getAnyNextCorrectAnswer ----
 
     /** Подсказки повторяют порядок вычисления, затем «всё вычислено». */

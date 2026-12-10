@@ -714,6 +714,7 @@ class operator_list : operator {
 	token2text = "}" ;
 	isComplex = true ;
 	RU.localizedName = "литерал массива" ;
+	RU.localizedNameCases = "литерал|литерала|литералу|литерал|литералом|литерале" ;
 	EN.localizedName = "array literal" ;
 	TEMPLATING_ID = 15 ;
 ]

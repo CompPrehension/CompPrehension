@@ -113,6 +113,13 @@
         },
         {
           "subjectType": "",
+          "subject": "ASTEntity",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "сущность|сущности|сущности|сущность|сущностью|сущности"
+        },
+        {
+          "subjectType": "",
           "subject": "AbstractSpec",
           "verb": "EN_localizedName",
           "objectType": "xsd:string",
@@ -127,6 +134,13 @@
         },
         {
           "subjectType": "",
+          "subject": "AbstractSpec",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "абстрактная спецификация|абстрактной спецификации|абстрактной спецификации|абстрактную спецификацию|абстрактной спецификацией|абстрактной спецификации"
+        },
+        {
+          "subjectType": "",
           "subject": "ActionSpec",
           "verb": "EN_localizedName",
           "objectType": "xsd:string",
@@ -138,6 +152,13 @@
           "verb": "RU_localizedName",
           "objectType": "xsd:string",
           "object": "спецификация действия"
+        },
+        {
+          "subjectType": "",
+          "subject": "ActionSpec",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "спецификация|спецификации|спецификации|спецификацию|спецификацией|спецификации"
         },
         {
           "subjectType": "",
@@ -162,6 +183,13 @@
         },
         {
           "subjectType": "",
+          "subject": "ActionSpecChainPlaceholder",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "порядок|порядка|порядку|порядок|порядком|порядке"
+        },
+        {
+          "subjectType": "",
           "subject": "ConcreteAction",
           "verb": "EN_localizedName",
           "objectType": "xsd:string",
@@ -173,6 +201,13 @@
           "verb": "RU_localizedName",
           "objectType": "xsd:string",
           "object": "действие"
+        },
+        {
+          "subjectType": "",
+          "subject": "ConcreteAction",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "действие|действия|действию|действие|действием|действии"
         },
         {
           "subjectType": "",
@@ -198,6 +233,13 @@
         {
           "subjectType": "",
           "subject": "ConcreteConstruct",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "конструкция|конструкции|конструкции|конструкцию|конструкцией|конструкции"
+        },
+        {
+          "subjectType": "",
+          "subject": "ConcreteConstruct",
           "verb": "rdfs:subClassOf",
           "objectType": "rdf:resource",
           "object": "ASTEntity"
@@ -218,6 +260,13 @@
         },
         {
           "subjectType": "",
+          "subject": "Constraint",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "ограничение|ограничения|ограничению|ограничение|ограничением|ограничении"
+        },
+        {
+          "subjectType": "",
           "subject": "ConstructSpec",
           "verb": "EN_localizedName",
           "objectType": "xsd:string",
@@ -229,6 +278,13 @@
           "verb": "RU_localizedName",
           "objectType": "xsd:string",
           "object": "спецификация конструкции"
+        },
+        {
+          "subjectType": "",
+          "subject": "ConstructSpec",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "спецификация|спецификации|спецификации|спецификацию|спецификацией|спецификации"
         },
         {
           "subjectType": "",
@@ -250,6 +306,13 @@
           "verb": "RU_localizedName",
           "objectType": "xsd:string",
           "object": "эффект"
+        },
+        {
+          "subjectType": "",
+          "subject": "Effect",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "эффект|эффекта|эффекту|эффект|эффектом|эффекте"
         },
         {
           "subjectType": "",
@@ -309,6 +372,13 @@
         },
         {
           "subjectType": "",
+          "subject": "SemanticValue",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "значение|значения|значению|значение|значением|значении"
+        },
+        {
+          "subjectType": "",
           "subject": "TraceAct",
           "verb": "EN_localizedName",
           "objectType": "xsd:string",
@@ -323,6 +393,13 @@
         },
         {
           "subjectType": "",
+          "subject": "TraceAct",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "действие|действия|действию|действие|действием|действии"
+        },
+        {
+          "subjectType": "",
           "subject": "TraceConfig",
           "verb": "EN_localizedName",
           "objectType": "xsd:string",
@@ -334,6 +411,13 @@
           "verb": "RU_localizedName",
           "objectType": "xsd:string",
           "object": "глобальная конфигурация трассировки"
+        },
+        {
+          "subjectType": "",
+          "subject": "TraceConfig",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "глобальная конфигурация|глобальной конфигурации|глобальной конфигурации|глобальную конфигурацию|глобальной конфигурацией|глобальной конфигурации"
         },
         {
           "subjectType": "",
@@ -365,6 +449,13 @@
         },
         {
           "subjectType": "",
+          "subject": "TraceConfigSpec",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "конфигурация|конфигурации|конфигурации|конфигурацию|конфигурацией|конфигурации"
+        },
+        {
+          "subjectType": "",
           "subject": "TraceState",
           "verb": "EN_localizedName",
           "objectType": "xsd:string",
@@ -379,6 +470,13 @@
         },
         {
           "subjectType": "",
+          "subject": "TraceState",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "состояние|состояния|состоянию|состояние|состоянием|состоянии"
+        },
+        {
+          "subjectType": "",
           "subject": "TransitionSpec",
           "verb": "EN_localizedName",
           "objectType": "xsd:string",
@@ -390,6 +488,13 @@
           "verb": "RU_localizedName",
           "objectType": "xsd:string",
           "object": "спецификация перехода"
+        },
+        {
+          "subjectType": "",
+          "subject": "TransitionSpec",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "спецификация|спецификации|спецификации|спецификацию|спецификацией|спецификации"
         },
         {
           "subjectType": "",
@@ -411,6 +516,13 @@
           "verb": "RU_localizedName",
           "objectType": "xsd:string",
           "object": "начало программы на строке 1 в трассе"
+        },
+        {
+          "subjectType": "",
+          "subject": "act_root",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "начало|начала|началу|начало|началом|начале"
         },
         {
           "subjectType": "",
@@ -453,6 +565,13 @@
           "verb": "RU_localizedName",
           "objectType": "xsd:string",
           "object": "начало программы"
+        },
+        {
+          "subjectType": "",
+          "subject": "action_BEGIN",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "начало|начала|началу|начало|началом|начале"
         },
         {
           "subjectType": "",
@@ -534,6 +653,13 @@
         {
           "subjectType": "",
           "subject": "action_BEGIN_2",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "начало|начала|началу|начало|началом|начале"
+        },
+        {
+          "subjectType": "",
+          "subject": "action_BEGIN_2",
           "verb": "belongsTo",
           "objectType": "rdf:resource",
           "object": "construct_if_structure"
@@ -593,6 +719,13 @@
           "verb": "RU_localizedName",
           "objectType": "xsd:string",
           "object": "начало цикла <code>for</code>"
+        },
+        {
+          "subjectType": "",
+          "subject": "action_BEGIN_3",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "начало|начала|началу|начало|началом|начале"
         },
         {
           "subjectType": "",
@@ -660,6 +793,13 @@
         {
           "subjectType": "",
           "subject": "action_BEGIN_4",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "начало|начала|началу|начало|началом|начале"
+        },
+        {
+          "subjectType": "",
+          "subject": "action_BEGIN_4",
           "verb": "belongsTo",
           "objectType": "rdf:resource",
           "object": "construct_block_structure"
@@ -719,6 +859,13 @@
           "verb": "RU_localizedName",
           "objectType": "xsd:string",
           "object": "конец программы"
+        },
+        {
+          "subjectType": "",
+          "subject": "action_END",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "конец|конца|концу|конец|концом|конце"
         },
         {
           "subjectType": "",
@@ -800,6 +947,13 @@
         {
           "subjectType": "",
           "subject": "action_END_2",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "конец|конца|концу|конец|концом|конце"
+        },
+        {
+          "subjectType": "",
+          "subject": "action_END_2",
           "verb": "belongsTo",
           "objectType": "rdf:resource",
           "object": "construct_if_structure"
@@ -863,6 +1017,13 @@
         {
           "subjectType": "",
           "subject": "action_END_3",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "конец|конца|концу|конец|концом|конце"
+        },
+        {
+          "subjectType": "",
+          "subject": "action_END_3",
           "verb": "belongsTo",
           "objectType": "rdf:resource",
           "object": "construct_for_each_structure"
@@ -922,6 +1083,13 @@
           "verb": "RU_localizedName",
           "objectType": "xsd:string",
           "object": "конец блока кода"
+        },
+        {
+          "subjectType": "",
+          "subject": "action_END_4",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "конец|конца|концу|конец|концом|конце"
         },
         {
           "subjectType": "",
@@ -1034,6 +1202,13 @@
           "verb": "RU_localizedName",
           "objectType": "xsd:string",
           "object": "условие существования следующего элемента"
+        },
+        {
+          "subjectType": "",
+          "subject": "action_cond",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "условие|условия|условию|условие|условием|условии"
         },
         {
           "subjectType": "",
@@ -1304,6 +1479,13 @@
         {
           "subjectType": "",
           "subject": "action_first_cond",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "условие|условия|условию|условие|условием|условии"
+        },
+        {
+          "subjectType": "",
+          "subject": "action_first_cond",
           "verb": "belongsTo",
           "objectType": "rdf:resource",
           "object": "construct_if_structure"
@@ -1433,6 +1615,13 @@
           "verb": "RU_localizedName",
           "objectType": "xsd:string",
           "object": "контейнер"
+        },
+        {
+          "subjectType": "",
+          "subject": "action_init",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "контейнер|контейнера|контейнеру|контейнер|контейнером|контейнере"
         },
         {
           "subjectType": "",
@@ -1612,6 +1801,13 @@
         {
           "subjectType": "",
           "subject": "action_next_cond",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "условие|условия|условию|условие|условием|условии"
+        },
+        {
+          "subjectType": "",
+          "subject": "action_next_cond",
           "verb": "belongsTo",
           "objectType": "rdf:resource",
           "object": "construct_if_structure"
@@ -1696,6 +1892,13 @@
         {
           "subjectType": "",
           "subject": "block_structure_action_BEGIN_ast111",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "начало|начала|началу|начало|началом|начале"
+        },
+        {
+          "subjectType": "",
+          "subject": "block_structure_action_BEGIN_ast111",
           "verb": "ast_id",
           "objectType": "xsd:integer",
           "object": "111"
@@ -1755,6 +1958,13 @@
           "verb": "RU_localizedName",
           "objectType": "xsd:string",
           "object": "начало блока кода на строке 5"
+        },
+        {
+          "subjectType": "",
+          "subject": "block_structure_action_BEGIN_ast132",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "начало|начала|началу|начало|началом|начале"
         },
         {
           "subjectType": "",
@@ -1822,6 +2032,13 @@
         {
           "subjectType": "",
           "subject": "block_structure_action_END_ast111",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "конец|конца|концу|конец|концом|конце"
+        },
+        {
+          "subjectType": "",
+          "subject": "block_structure_action_END_ast111",
           "verb": "ast_id",
           "objectType": "xsd:integer",
           "object": "111"
@@ -1878,6 +2095,13 @@
         {
           "subjectType": "",
           "subject": "block_structure_action_END_ast132",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "конец|конца|концу|конец|концом|конце"
+        },
+        {
+          "subjectType": "",
+          "subject": "block_structure_action_END_ast132",
           "verb": "ast_id",
           "objectType": "xsd:integer",
           "object": "132"
@@ -1930,6 +2154,13 @@
           "verb": "RU_localizedName",
           "objectType": "xsd:string",
           "object": "ветвление на строке 5"
+        },
+        {
+          "subjectType": "",
+          "subject": "block_structure_action_first_ast113",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "ветвление|ветвления|ветвлению|ветвление|ветвлением|ветвлении"
         },
         {
           "subjectType": "",
@@ -1997,6 +2228,13 @@
         {
           "subjectType": "",
           "subject": "block_structure_action_first_ast97",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "действие|действия|действию|действие|действием|действии"
+        },
+        {
+          "subjectType": "",
+          "subject": "block_structure_action_first_ast97",
           "verb": "ast_id",
           "objectType": "xsd:integer",
           "object": "97"
@@ -2056,6 +2294,13 @@
           "verb": "RU_localizedName",
           "objectType": "xsd:string",
           "object": "оператор <code>break</code> на строке 7"
+        },
+        {
+          "subjectType": "",
+          "subject": "block_structure_action_next_ast110",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "оператор|оператора|оператору|оператор|оператором|операторе"
         },
         {
           "subjectType": "",
@@ -2326,6 +2571,13 @@
         {
           "subjectType": "",
           "subject": "construct_block_structure_ast111",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "блок|блока|блоку|блок|блоком|блоке"
+        },
+        {
+          "subjectType": "",
+          "subject": "construct_block_structure_ast111",
           "verb": "ast_id",
           "objectType": "xsd:integer",
           "object": "111"
@@ -2406,6 +2658,13 @@
           "verb": "RU_localizedName",
           "objectType": "xsd:string",
           "object": "блок кода на строке 5"
+        },
+        {
+          "subjectType": "",
+          "subject": "construct_block_structure_ast132",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "блок|блока|блоку|блок|блоком|блоке"
         },
         {
           "subjectType": "",
@@ -2627,6 +2886,13 @@
         {
           "subjectType": "",
           "subject": "construct_for_each_structure_ast133",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "цикл|цикла|циклу|цикл|циклом|цикле"
+        },
+        {
+          "subjectType": "",
+          "subject": "construct_for_each_structure_ast133",
           "verb": "ast_id",
           "objectType": "xsd:integer",
           "object": "133"
@@ -2805,6 +3071,13 @@
           "verb": "RU_localizedName",
           "objectType": "xsd:string",
           "object": "программа на строке 1"
+        },
+        {
+          "subjectType": "",
+          "subject": "construct_global_statements_structure_ast159",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "программа|программы|программе|программу|программой|программе"
         },
         {
           "subjectType": "",
@@ -3040,6 +3313,13 @@
         {
           "subjectType": "",
           "subject": "construct_if_structure_ast113",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "ветвление|ветвления|ветвлению|ветвление|ветвлением|ветвлении"
+        },
+        {
+          "subjectType": "",
+          "subject": "construct_if_structure_ast113",
           "verb": "ast_id",
           "objectType": "xsd:integer",
           "object": "113"
@@ -3236,6 +3516,13 @@
         {
           "subjectType": "",
           "subject": "for_each_structure_action_BEGIN_ast133",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "начало|начала|началу|начало|началом|начале"
+        },
+        {
+          "subjectType": "",
+          "subject": "for_each_structure_action_BEGIN_ast133",
           "verb": "ast_id",
           "objectType": "xsd:integer",
           "object": "133"
@@ -3299,6 +3586,13 @@
         {
           "subjectType": "",
           "subject": "for_each_structure_action_END_ast133",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "конец|конца|концу|конец|концом|конце"
+        },
+        {
+          "subjectType": "",
+          "subject": "for_each_structure_action_END_ast133",
           "verb": "ast_id",
           "objectType": "xsd:integer",
           "object": "133"
@@ -3351,6 +3645,13 @@
           "verb": "RU_localizedName",
           "objectType": "xsd:string",
           "object": "блок кода на строке 5"
+        },
+        {
+          "subjectType": "",
+          "subject": "for_each_structure_action_body_ast132",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "блок|блока|блоку|блок|блоком|блоке"
         },
         {
           "subjectType": "",
@@ -3414,6 +3715,13 @@
           "verb": "RU_localizedName",
           "objectType": "xsd:string",
           "object": "условие существования следующего элемента на строке 4"
+        },
+        {
+          "subjectType": "",
+          "subject": "for_each_structure_action_cond_ast80",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "условие|условия|условию|условие|условием|условии"
         },
         {
           "subjectType": "",
@@ -3488,6 +3796,13 @@
         {
           "subjectType": "",
           "subject": "for_each_structure_action_init_ast85",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "контейнер|контейнера|контейнеру|контейнер|контейнером|контейнере"
+        },
+        {
+          "subjectType": "",
+          "subject": "for_each_structure_action_init_ast85",
           "verb": "ast_id",
           "objectType": "xsd:integer",
           "object": "85"
@@ -3547,6 +3862,13 @@
           "verb": "RU_localizedName",
           "objectType": "xsd:string",
           "object": "начало программы на строке 1"
+        },
+        {
+          "subjectType": "",
+          "subject": "global_statements_structure_action_BEGIN_ast159",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "начало|начала|началу|начало|началом|начале"
         },
         {
           "subjectType": "",
@@ -3614,6 +3936,13 @@
         {
           "subjectType": "",
           "subject": "global_statements_structure_action_END_ast159",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "конец|конца|концу|конец|концом|конце"
+        },
+        {
+          "subjectType": "",
+          "subject": "global_statements_structure_action_END_ast159",
           "verb": "ast_id",
           "objectType": "xsd:integer",
           "object": "159"
@@ -3666,6 +3995,13 @@
           "verb": "RU_localizedName",
           "objectType": "xsd:string",
           "object": "действие на строке 1"
+        },
+        {
+          "subjectType": "",
+          "subject": "global_statements_structure_action_first_ast29",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "действие|действия|действию|действие|действием|действии"
         },
         {
           "subjectType": "",
@@ -3733,6 +4069,13 @@
         {
           "subjectType": "",
           "subject": "global_statements_structure_action_next_ast133",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "цикл|цикла|циклу|цикл|циклом|цикле"
+        },
+        {
+          "subjectType": "",
+          "subject": "global_statements_structure_action_next_ast133",
           "verb": "ast_id",
           "objectType": "xsd:integer",
           "object": "133"
@@ -3792,6 +4135,13 @@
           "verb": "RU_localizedName",
           "objectType": "xsd:string",
           "object": "действие на строке 8"
+        },
+        {
+          "subjectType": "",
+          "subject": "global_statements_structure_action_next_ast156",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "действие|действия|действию|действие|действием|действии"
         },
         {
           "subjectType": "",
@@ -3859,6 +4209,13 @@
         {
           "subjectType": "",
           "subject": "global_statements_structure_action_next_ast59",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "действие|действия|действию|действие|действием|действии"
+        },
+        {
+          "subjectType": "",
+          "subject": "global_statements_structure_action_next_ast59",
           "verb": "ast_id",
           "objectType": "xsd:integer",
           "object": "59"
@@ -3918,6 +4275,13 @@
           "verb": "RU_localizedName",
           "objectType": "xsd:string",
           "object": "действие на строке 3"
+        },
+        {
+          "subjectType": "",
+          "subject": "global_statements_structure_action_next_ast72",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "действие|действия|действию|действие|действием|действии"
         },
         {
           "subjectType": "",
@@ -3985,6 +4349,13 @@
         {
           "subjectType": "",
           "subject": "if_structure_action_BEGIN_ast113",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "начало|начала|началу|начало|началом|начале"
+        },
+        {
+          "subjectType": "",
+          "subject": "if_structure_action_BEGIN_ast113",
           "verb": "ast_id",
           "objectType": "xsd:integer",
           "object": "113"
@@ -4048,6 +4419,13 @@
         {
           "subjectType": "",
           "subject": "if_structure_action_END_ast113",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "конец|конца|концу|конец|концом|конце"
+        },
+        {
+          "subjectType": "",
+          "subject": "if_structure_action_END_ast113",
           "verb": "ast_id",
           "objectType": "xsd:integer",
           "object": "113"
@@ -4100,6 +4478,13 @@
           "verb": "RU_localizedName",
           "objectType": "xsd:string",
           "object": "условие на строке 5"
+        },
+        {
+          "subjectType": "",
+          "subject": "if_structure_action_first_cond_ast88",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "условие|условия|условию|условие|условием|условии"
         },
         {
           "subjectType": "",
@@ -4170,6 +4555,13 @@
           "verb": "RU_localizedName",
           "objectType": "xsd:string",
           "object": "блок кода на строке 6"
+        },
+        {
+          "subjectType": "",
+          "subject": "if_structure_action_if_branch_ast111",
+          "verb": "RU_localizedNameCases",
+          "objectType": "xsd:string",
+          "object": "блок|блока|блоку|блок|блоком|блоке"
         },
         {
           "subjectType": "",

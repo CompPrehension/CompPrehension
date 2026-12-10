@@ -1670,7 +1670,7 @@
                                     </Expression>
                                     <Outcome value="true">
                                         <BranchResultNode
-                                                _EN_explanation="it belongs to the ${X=&gt;isInOperandOf(T).placement}[case='п'] operand of ${T}[case='р'], which is evaluated before the other operands of the latter."
+                                                _EN_explanation="it belongs to the ${X=&gt;isInOperandOf(T).placement} operand of ${T}, which is evaluated before the other operands of the latter."
                                                 _RU_explanation="он находится в ${X=&gt;isInOperandOf(T).placement}[case='п'] операнде ${T}[case='р'], а этот операнд вычисляется раньше остальных."
                                                 _TEMPLATING_ID="107"
                                                 _skill="strict_order_first_operand_to_be_evaluated_while_solving"
@@ -1716,7 +1716,7 @@
                                                     _RU_nextStepQuestion="Какой вывод можно сделать, если у оператора со строгим порядком операндов не вычислен левый операнд?"
                                                     _TEMPLATING_ID="109">
                                                 <BranchResultNode
-                                                        _EN_explanation="${U} that belongs to ${U=&gt;isInOperandOf(T).placement}[case='п'] operand ${T}[case='р'] should be evaluated before it"
+                                                        _EN_explanation="${U} that belongs to ${U=&gt;isInOperandOf(T).placement} operand ${T} should be evaluated before it"
                                                         _RU_explanation="${U}, стоящий в ${U=&gt;isInOperandOf(T).placement}[case='п'] операнде ${T}[case='р'], должен быть вычислен ранее"
                                                         _TEMPLATING_ID="110" _error="strict.leftShouldBeEvaluatedFirst"
                                                         _law="error_base_student_error_strict_operands_order"
@@ -1765,7 +1765,7 @@
                                                             _RU_nextStepQuestion="Какой вывод можно сделать, в таком случае?"
                                                             _TEMPLATING_ID="113" value="false">
                                                         <BranchResultNode
-                                                                _EN_explanation="${T.firstOperandPlacement} operand ${T}[case='р'] had already been evaluated, and that operator always evaluates all its operands"
+                                                                _EN_explanation="${T.firstOperandPlacement} operand ${T} had already been evaluated, and that operator always evaluates all its operands"
                                                                 _RU_explanation="${T.firstOperandPlacement} операнд ${T}[case='р'] уже вычислен, и этот оператор всегда вычисляет все свои операнды"
                                                                 _TEMPLATING_ID="114"
                                                                 _skill="no_omitted_operands_despite_strict_order_while_solving"
@@ -1853,7 +1853,7 @@
                                                                     _RU_nextStepQuestion="Какой вывод можно сделать в таком случае?"
                                                                     _TEMPLATING_ID="117" value="(true;true)">
                                                                 <BranchResultNode
-                                                                        _EN_explanation="it belongs to ${X=&gt;isInOperandOf(T).placement}[case='п'] operand of ${T}[case='р'] whose ${T.firstOperandPlacement} operand evaluates to ${T-&gt;hasOperand&lt;placement=T.firstOperandPlacement&gt;.evaluatesTo}."
+                                                                        _EN_explanation="it belongs to ${X=&gt;isInOperandOf(T).placement} operand of ${T} whose ${T.firstOperandPlacement} operand evaluates to ${T-&gt;hasOperand&lt;placement=T.firstOperandPlacement&gt;.evaluatesTo}."
                                                                         _RU_explanation="он находится в ${X=&gt;isInOperandOf(T).placement}[case='п'] операнде ${T}[case='р'], чей ${T.firstOperandPlacement} операнд имеет значение ${T-&gt;hasOperand&lt;placement=T.firstOperandPlacement&gt;.evaluatesTo}."
                                                                         _TEMPLATING_ID="118"
                                                                         _skill="should_strict_order_current_operand_be_omitted_while_solving"
@@ -1868,7 +1868,7 @@
                                                                     _RU_nextStepQuestion="Какой вывод можно сделать в таком случае?"
                                                                     _TEMPLATING_ID="119" value="(false;false)">
                                                                 <BranchResultNode
-                                                                        _EN_explanation="it belongs to ${X=&gt;isInOperandOf(T).placement}[case='п'] operand of ${T}[case='р'] whose ${T.firstOperandPlacement} operand evaluates to ${T-&gt;hasOperand&lt;placement=T.firstOperandPlacement&gt;.evaluatesTo}."
+                                                                        _EN_explanation="it belongs to ${X=&gt;isInOperandOf(T).placement} operand of ${T} whose ${T.firstOperandPlacement} operand evaluates to ${T-&gt;hasOperand&lt;placement=T.firstOperandPlacement&gt;.evaluatesTo}."
                                                                         _RU_explanation="он находится в ${X=&gt;isInOperandOf(T).placement}[case='п'] операнде ${T}[case='р'], чей ${T.firstOperandPlacement} операнд имеет значение ${T-&gt;hasOperand&lt;placement=T.firstOperandPlacement&gt;.evaluatesTo}."
                                                                         _TEMPLATING_ID="120"
                                                                         _skill="should_strict_order_current_operand_be_omitted_while_solving"
@@ -1883,7 +1883,7 @@
                                                                     _RU_nextStepQuestion="Какой вывод можно сделать в таком случае?"
                                                                     _TEMPLATING_ID="121" value="(true;false)">
                                                                 <BranchResultNode
-                                                                        _EN_explanation="it belongs to ${X=&gt;isInOperandOf(T).placement}[case='п'] operand of ${T}[case='р'] whose ${T.firstOperandPlacement} operand evaluates to ${T-&gt;hasOperand&lt;placement=T.firstOperandPlacement&gt;.evaluatesTo} which forbids evaluation of ${X}[case='р']."
+                                                                        _EN_explanation="it belongs to ${X=&gt;isInOperandOf(T).placement} operand of ${T} whose ${T.firstOperandPlacement} operand evaluates to ${T-&gt;hasOperand&lt;placement=T.firstOperandPlacement&gt;.evaluatesTo} which forbids evaluation of ${X}."
                                                                         _RU_explanation="он находится в ${X=&gt;isInOperandOf(T).placement}[case='п'] операнде ${T}[case='р'], чей ${T.firstOperandPlacement} операнд имеет значение ${T-&gt;hasOperand&lt;placement=T.firstOperandPlacement&gt;.evaluatesTo}, что блокирует вычисление ${X}[case='р']."
                                                                         _TEMPLATING_ID="122" _alias="X опускается"
                                                                         _error="strict.leftShouldBeTrue_omittedInRight"
@@ -1907,7 +1907,7 @@
                                                                     _RU_nextStepQuestion="Какой вывод можно сделать в таком случае?"
                                                                     _TEMPLATING_ID="123" value="(false;true)">
                                                                 <BranchResultNode
-                                                                        _EN_explanation="it belongs to ${X=&gt;isInOperandOf(T).placement}[case='п'] operand of ${T}[case='р'] whose ${T.firstOperandPlacement} operand evaluates to ${T-&gt;hasOperand&lt;placement=T.firstOperandPlacement&gt;.evaluatesTo} which forbids evaluation of ${X}[case='р']."
+                                                                        _EN_explanation="it belongs to ${X=&gt;isInOperandOf(T).placement} operand of ${T} whose ${T.firstOperandPlacement} operand evaluates to ${T-&gt;hasOperand&lt;placement=T.firstOperandPlacement&gt;.evaluatesTo} which forbids evaluation of ${X}."
                                                                         _RU_explanation="он находится в ${X=&gt;isInOperandOf(T).placement}[case='п'] операнде ${T}[case='р'], чей ${T.firstOperandPlacement} операнд имеет значение ${T-&gt;hasOperand&lt;placement=T.firstOperandPlacement&gt;.evaluatesTo}, что блокирует вычисление ${X}[case='р']."
                                                                         _TEMPLATING_ID="124" _alias="X опускается"
                                                                         _error="strict.leftShouldBeFalse_omittedInRight"
@@ -1986,7 +1986,7 @@
                     <Outcome
                             _EN_explanation="${obj:currentLanguage} supports strict function call argument ordering by specification"
                             _EN_nextStepExplanation="That's incorrect. ${obj:currentLanguage} supports strict function call argument ordering by specification"
-                            _EN_nextStepQuestion="Given the strict function call argument ordering in ${obj:currentLanguage}[case='п'], what should be done next?"
+                            _EN_nextStepQuestion="Given the strict function call argument ordering in ${obj:currentLanguage}, what should be done next?"
                             _EN_text="${obj:currentLanguage} supports strict function call argument ordering"
                             _RU_explanation="${obj:currentLanguage} по спецификации поддерживает строгий порядок аргументов вызова функций"
                             _RU_nextStepExplanation="Это неверно. ${obj:currentLanguage} по спецификации поддерживает строгий порядок аргументов вызова функций"
@@ -2038,9 +2038,9 @@
                                     _RU_nextStepQuestion="Учитывая, что найдены операторы вызова функций, в которых есть ${X}, что нужно делать дальше?"
                                     _TEMPLATING_ID="132">
                                 <FindActionNode
-                                        _EN_asNextStep="We need to check if there is a comma that is not an operator between ${V}[case='т'] and ${X}[case='т']."
-                                        _EN_endingCause="because there is no comma between ${V}[case='т'] and ${X}[case='т']."
-                                        _EN_question="Find a comma that is not an operator between ${V}[case='т'] and ${X}[case='т']?"
+                                        _EN_asNextStep="We need to check if there is a comma that is not an operator between ${V} and ${X}."
+                                        _EN_endingCause="because there is no comma between ${V} and ${X}."
+                                        _EN_question="Find a comma that is not an operator between ${V} and ${X}?"
                                         _RU_asNextStep="Необходимо проверить, есть ли запятая, которая не является оператором, между ${V}[case='т'] и ${X}[case='т']."
                                         _RU_endingCause="потому что запятой между между ${V}[case='т'] и ${X}[case='т'] нет."
                                         _RU_question="Найдите запятую, которая не является оператором, между ${V}[case='т'] и ${X}[case='т']?"
@@ -2176,9 +2176,9 @@
                                         </GetByCondition>
                                     </Expression>
                                     <Outcome _EN_explanation="${V} does not have multiple arguments"
-                                             _EN_nextStepExplanation="That is incorrect. Since ${V} does not have multiple arguments, it does not block the evaluation of ${X}[case='р']"
+                                             _EN_nextStepExplanation="That is incorrect. Since ${V} does not have multiple arguments, it does not block the evaluation of ${X}"
                                              _EN_nextStepQuestion="Given that ${V} does not have multiple arguments, what should we do next?"
-                                             _EN_text="There is no comma between ${V}[case='т'] and ${X}[case='т']."
+                                             _EN_text="There is no comma between ${V} and ${X}."
                                              _RU_explanation="${V} не имеет нескольких аргументов"
                                              _RU_nextStepExplanation="Это неверно. Так как ${V} не имеет несколько аргументов и вычислению ${X}[case='р'] не мешает"
                                              _RU_nextStepQuestion="Учитывая что ${V} не имеет нескольких аргументов, что нужно делать дальше?"
@@ -2190,19 +2190,19 @@
                                                 _TEMPLATING_ID="135" _skill="no_comma_in_central_operands"
                                                 value="CORRECT"/>
                                     </Outcome>
-                                    <Outcome _EN_explanation="${W} is not the first argument of ${V}[case='р']."
-                                             _EN_nextStepExplanation="That's incorrect. ${W} is not the first argument of ${V}[case='р']."
-                                             _EN_nextStepQuestion="Given that ${W} is not the first argument of ${V}[case='р'], what should we do next?"
-                                             _EN_text="Found a comma between the left token ${V}[case='р'] and ${W}[case='т']."
+                                    <Outcome _EN_explanation="${W} is not the first argument of ${V}."
+                                             _EN_nextStepExplanation="That's incorrect. ${W} is not the first argument of ${V}."
+                                             _EN_nextStepQuestion="Given that ${W} is not the first argument of ${V}, what should we do next?"
+                                             _EN_text="Found a comma between the left token ${V} and ${W}."
                                              _RU_explanation="${W} не является первым аргументом ${V}[case='р']."
                                              _RU_nextStepExplanation="Это неверно. ${W} не является первым аргументом ${V}[case='р']."
                                              _RU_nextStepQuestion="Учитывая, что ${W} не является первым аргументом ${V}[case='р'], что нужно делать дальше?"
                                              _RU_text="Найдена запятая между левым токеном ${V}[case='р'] и ${W}[case='т']."
                                              _TEMPLATING_ID="136" value="true">
                                         <QuestionNode
-                                                _EN_asNextStep="Need to check if there is an unevaluated operator between ${V}[case='т'] and ${W}[case='т']"
-                                                _EN_endingCause="because ${res? 'there is' : 'no'} unevaluated operator between ${V}[case='т'] and ${W}[case='т']"
-                                                _EN_question="Is there an unevaluated operator between ${V}[case='т'] and ${W}[case='т']"
+                                                _EN_asNextStep="Need to check if there is an unevaluated operator between ${V} and ${W}"
+                                                _EN_endingCause="because ${res? 'there is' : 'no'} unevaluated operator between ${V} and ${W}"
+                                                _EN_question="Is there an unevaluated operator between ${V} and ${W}"
                                                 _RU_asNextStep="Необходимо проверить, есть ли невычисленный оператор между ${V}[case='т'] и ${W}[case='т']"
                                                 _RU_endingCause="потому что ${res ? 'есть' : 'нет'} невычисленного оператора между ${V}[case='т'] и ${W}[case='т']"
                                                 _RU_question="Есть ли невычисленный оператор между ${V}[case='т'] и ${W}[case='т']"
@@ -2234,10 +2234,10 @@
                                                 </ExistenceQuantifier>
                                             </Expression>
                                             <Outcome
-                                                    _EN_explanation="All operators evaluated between ${V}[case='т'] and ${W}[case='т']"
-                                                    _EN_nextStepExplanation="That is incorrect. All operators evaluated between ${V}[case='т'] and ${W}[case='т']"
-                                                    _EN_nextStepQuestion="Given that there is no unevaluated operator between ${V}[case='т'] and ${W}[case='т'], what to do next?"
-                                                    _EN_text="No unevaluated operator between ${V}[case='т'] and ${W}[case='т']"
+                                                    _EN_explanation="All operators evaluated between ${V} and ${W}"
+                                                    _EN_nextStepExplanation="That is incorrect. All operators evaluated between ${V} and ${W}"
+                                                    _EN_nextStepQuestion="Given that there is no unevaluated operator between ${V} and ${W}, what to do next?"
+                                                    _EN_text="No unevaluated operator between ${V} and ${W}"
                                                     _RU_explanation="Все операторы вычислены между ${V}[case='т'] и ${W}[case='т']"
                                                     _RU_nextStepExplanation="Это неверно. Все операторы вычислены между ${V}[case='т'] и ${W}[case='т']"
                                                     _RU_nextStepQuestion="Учитывая, что нет невычисленного оператора между ${V}[case='т'] и ${W}[case='т'], что делать дальше?"
@@ -2251,10 +2251,10 @@
                                                         value="ERROR"/>
                                             </Outcome>
                                             <Outcome
-                                                    _EN_explanation="The expression did not evaluate the operator between ${V}[case='т'] and ${W}[case='т']."
-                                                    _EN_nextStepExplanation="That is incorrect. Found an unevaluated the operator between ${V}[case='т'] and ${W}[case='т']."
-                                                    _EN_nextStepQuestion="Given that the expression did not evaluate the operator between ${V}[case='т'] and ${W}[case='т'], what should be done next?"
-                                                    _EN_text="Found an unevaluated operator between ${V}[case='т'] and ${W}[case='т']."
+                                                    _EN_explanation="The expression did not evaluate the operator between ${V} and ${W}."
+                                                    _EN_nextStepExplanation="That is incorrect. Found an unevaluated the operator between ${V} and ${W}."
+                                                    _EN_nextStepQuestion="Given that the expression did not evaluate the operator between ${V} and ${W}, what should be done next?"
+                                                    _EN_text="Found an unevaluated operator between ${V} and ${W}."
                                                     _RU_explanation="В выражении не вычислен оператор между ${V}[case='т'] и ${W}[case='т']."
                                                     _RU_nextStepExplanation="Это неверно. Найден невычисленный оператор между ${V}[case='т'] и ${W}[case='т']."
                                                     _RU_nextStepQuestion="Учитывая, что в выражении не вычислен оператор между ${V}[case='т'] и ${W}[case='т'], что необходимо сделать дальше?"
@@ -2272,10 +2272,10 @@
                                 </FindActionNode>
                             </ThoughtBranch>
                             <Outcome
-                                    _EN_explanation="There are no function call operators that do not have ${X}[case='p'] in multiple arguments"
-                                    _EN_nextStepExplanation="This is incorrect. There are no function call operators in the expression that do not have ${X}[case='p'] in multiple arguments"
-                                    _EN_nextStepQuestion="Given that there are no function call operators that do not have ${X}[case='p'] in multiple arguments, what should we do next?"
-                                    _EN_text="There are no function call operators that do not have ${X}[case='p'] in multiple arguments"
+                                    _EN_explanation="There are no function call operators that do not have ${X} in multiple arguments"
+                                    _EN_nextStepExplanation="This is incorrect. There are no function call operators in the expression that do not have ${X} in multiple arguments"
+                                    _EN_nextStepQuestion="Given that there are no function call operators that do not have ${X} in multiple arguments, what should we do next?"
+                                    _EN_text="There are no function call operators that do not have ${X} in multiple arguments"
                                     _RU_explanation="Нет таких операторов вызова функций, в нескольких аргументах которого нет ${X}[case='р']"
                                     _RU_nextStepExplanation="Это неверно. В выражении нет таких операторов вызова функций, в нескольких аргументах которого нет ${X}[case='р']"
                                     _RU_nextStepQuestion="Учитывая, что нет таких операторов вызова функций, в нескольких аргументах которого нет ${X}[case='р'], что нужно делать дальше?"

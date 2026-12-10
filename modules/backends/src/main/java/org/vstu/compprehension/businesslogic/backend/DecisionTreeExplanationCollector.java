@@ -1,0 +1,283 @@
+package org.vstu.compprehension.businesslogic.backend;
+
+import io.brookite.termannotations.DomainTermAnnotationProcessor;
+import io.brookite.termannotations.DomainTermDictionary;
+import its.model.definition.DomainModel;
+import its.model.nodes.AggregationMethod;
+import its.model.nodes.AggregationNode;
+import its.model.nodes.BranchResult;
+import its.model.nodes.BranchResultNode;
+import its.model.nodes.DecisionTree;
+import its.questions.gen.formulations.TemplatingUtils;
+import its.reasoner.LearningSituation;
+import its.reasoner.nodes.DecisionTreeTrace;
+import its.reasoner.nodes.DecisionTreeTraceElement;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.vstu.compprehension.businesslogic.Explanation;
+import org.vstu.compprehension.businesslogic.HyperText;
+import org.vstu.compprehension.enums.Language;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.ResourceBundle;
+import java.util.Set;
+
+/** Сборщик дерева объяснений из трассы рассуждений по дереву решений. */
+public final class DecisionTreeExplanationCollector {
+
+    public static final int MAX_SIMILAR_EXPLANATION_COUNT = 3;
+
+    private static final String MESSAGES_BUNDLE = "backends.dt-reasoner-messages";
+    // Без fallback на системную локаль JVM: неизвестные языки всегда берут базовый английский бандл.
+    private static final ResourceBundle.Control NO_FALLBACK_CONTROL =
+            ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_PROPERTIES);
+    private static final Map<Language, ResourceBundle> BUNDLES = loadBundles();
+    private static final DomainTermTooltipVisualizer TOOLTIP_VISUALIZER = new DomainTermTooltipVisualizer();
+
+    private enum AggregationPolicy {
+        DEFAULT,
+        SIM_AND,
+        SIM_OR
+    }
+
+    private DecisionTreeExplanationCollector() {
+    }
+
+    public static @NotNull Explanation collect(
+            @NotNull Explanation.Type type,
+            @NotNull DecisionTreeTrace trace,
+            @NotNull DomainModel domainModel,
+            @Nullable DomainTermDictionary termDictionary,
+            @NotNull Language lang) {
+        DomainTermAnnotationProcessor annotationProcessor = termDictionary != null
+                ? new DomainTermAnnotationProcessor(termDictionary, lang.toLocale())
+                : null;
+        Explanation result = Explanation.aggregate(type, collectExplanations(
+                type, trace, null, AggregationPolicy.DEFAULT, domainModel, annotationProcessor, lang));
+        String prefix = Explanation.getCommonPrefix(result.getChildren(), "");
+        if (result.getChildren().size() > 1 && !prefix.isEmpty()) {
+            String header = prefix.trim();
+            if (header.endsWith(",")) {
+                header = header.substring(0, header.length() - 1);
+            }
+            result.setRawMessage(new HyperText(header.concat(":")));
+        }
+        propagateCommonDomainLawName(result);
+        reduceSimilarExplanations(result.getChildren(), type, lang);
+        return result;
+    }
+
+    private static @NotNull List<Explanation> collectExplanations(
+            @NotNull Explanation.Type type,
+            @NotNull DecisionTreeTrace trace,
+            @Nullable Explanation parent,
+            @NotNull AggregationPolicy policy,
+            @NotNull DomainModel domain,
+            @Nullable DomainTermAnnotationProcessor annotationProcessor,
+            @NotNull Language lang) {
+        List<Explanation> traceExplanations = new ArrayList<>();
+        for (DecisionTreeTraceElement<?, ?> element : trace) {
+            Collection<DecisionTreeTrace> nestedTraces = element.nestedTraces();
+            boolean hasNested = nestedTraces != null && !nestedTraces.isEmpty();
+            if (!hasNested
+                    && element.getNode() instanceof BranchResultNode res
+                    && (type == Explanation.Type.ERROR) != BranchResult.CORRECT.equals(element.getNodeResult())
+                    && element.getNode().getMetadata().containsAny("explanation")) {
+                LearningSituation learningSituation = new LearningSituation(domain, element.getVariablesSnapshot());
+                Explanation explanation = extractExplanation(res, lang, learningSituation);
+                if (annotationProcessor != null) {
+                    String annotatedMessage = annotationProcessor.apply(
+                            explanation.getRawMessage().toString(), TOOLTIP_VISUALIZER);
+                    explanation.setRawMessage(new HyperText(annotatedMessage));
+                }
+                traceExplanations.add(explanation);
+            } else {
+                Explanation branchParent = parent;
+                boolean createdBranch = false;
+                AggregationPolicy newPolicy = policy;
+                if (element.getNode() instanceof AggregationNode agg) {
+                    if (AggregationMethod.AND.equals(agg.getAggregationMethod())) {
+                        newPolicy = AggregationPolicy.SIM_AND;
+                        if (type == Explanation.Type.HINT && policy != newPolicy) {
+                            // ":" склеивается с общим префиксом ветви в Explanation.recursiveBuildHyperText.
+                            branchParent = new Explanation(type, ":");
+                            traceExplanations.add(branchParent);
+                            createdBranch = true;
+                        }
+                    } else if (AggregationMethod.OR.equals(agg.getAggregationMethod())) {
+                        newPolicy = AggregationPolicy.SIM_OR;
+                        if (type == Explanation.Type.ERROR && policy != newPolicy) {
+                            // Тег <i>…</i> отфильтровывает заголовок в Explanation.getCommonPrefix.
+                            String msg = "<i>" + getMessage("explanation.or_also_hint", lang) + "</i>";
+                            branchParent = new Explanation(type, msg);
+                            traceExplanations.add(branchParent);
+                            createdBranch = true;
+                        }
+                    }
+                }
+                if (hasNested) {
+                    for (DecisionTreeTrace subTrace : nestedTraces) {
+                        traceExplanations.addAll(collectExplanations(
+                                type, subTrace, branchParent, newPolicy, domain, annotationProcessor, lang));
+                    }
+                }
+                if (createdBranch) {
+                    if (branchParent.getChildren().size() <= 1) {
+                        traceExplanations.remove(branchParent);
+                        if (branchParent.getChildren().size() == 1) {
+                            traceExplanations.add(branchParent.getChildren().getFirst());
+                        }
+                    } else {
+                        propagateCommonDomainLawName(branchParent);
+                        reduceSimilarExplanations(branchParent.getChildren(), type, lang);
+                    }
+                }
+            }
+        }
+
+        if (parent == null) {
+            List<Explanation> nonEmpty = new ArrayList<>(traceExplanations.size());
+            for (Explanation explanation : traceExplanations) {
+                if (!explanation.isEmpty()) {
+                    nonEmpty.add(explanation);
+                }
+            }
+            return nonEmpty;
+        }
+        for (Explanation explanation : traceExplanations) {
+            if (!explanation.isEmpty()) {
+                parent.getChildren().add(explanation);
+            }
+        }
+        return List.of();
+    }
+
+    private static @NotNull Explanation extractExplanation(
+            @NotNull BranchResultNode resultNode,
+            @NotNull Language lang,
+            @NotNull LearningSituation learningSituation) {
+        String localizationCode = lang.toLocaleString();
+        Explanation.Type type = resultNode.getValue() == BranchResult.CORRECT
+                ? Explanation.Type.HINT
+                : Explanation.Type.ERROR;
+        Object explanation = resultNode.getMetadata().get(localizationCode, "explanation");
+        String expanded;
+        if (explanation == null) {
+            expanded = getMessage("explanation.missing", lang);
+        } else {
+            String prefix = resolveCommonExplanationPrefixTemplate(resultNode.getDecisionTree(), type, localizationCode);
+            String template = prefix.isEmpty() ? explanation.toString() : prefix.concat(explanation.toString());
+            expanded = TemplatingUtils.interpret(template, learningSituation, localizationCode, Map.of());
+        }
+        Explanation result = new Explanation(type, expanded);
+        String skillName = resultNode.getMetadata().getString("skill");
+        if (skillName != null) {
+            result.setCurrentDomainLawName(skillName);
+        }
+        Object muted = resultNode.getMetadata().get("muted");
+        if (Boolean.TRUE.equals(muted)
+                || (muted != null && "true".equalsIgnoreCase(muted.toString().trim()))) {
+            result.setMuted(true);
+        }
+        return result;
+    }
+
+    private static @NotNull String resolveCommonExplanationPrefixTemplate(
+            @Nullable DecisionTree dt,
+            @NotNull Explanation.Type type,
+            @NotNull String localizationCode) {
+        if (dt == null) {
+            return "";
+        }
+        String key = (type == Explanation.Type.HINT ? "hint" : "error") + "_prefix";
+        Object meta = dt.getMainBranch().getMetadata().get(localizationCode, key);
+        return meta != null ? meta.toString() : "";
+    }
+
+    private static void propagateCommonDomainLawName(@NotNull Explanation branch) {
+        if (branch.getChildren().isEmpty()) {
+            return;
+        }
+        Explanation first = branch.getChildren().getFirst();
+        Set<String> expectedLaws = first.getDomainLawNames();
+        for (Explanation child : branch.getChildren()) {
+            if (!child.getDomainLawNames().equals(expectedLaws)) {
+                return;
+            }
+        }
+        branch.setCurrentDomainLawName(first.getCurrentDomainLawName());
+    }
+
+    private static void reduceSimilarExplanations(
+            @NotNull Collection<Explanation> explanations,
+            @NotNull Explanation.Type type,
+            @NotNull Language lang) {
+        Map<String, Integer> skillCounter = new HashMap<>();
+        List<Explanation> deleteCandidates = new ArrayList<>();
+        for (Explanation item : explanations) {
+            String lawName = item.getCurrentDomainLawName();
+            if (lawName == null) {
+                continue;
+            }
+            int total = skillCounter.merge(lawName, 1, Integer::sum);
+            if (total > MAX_SIMILAR_EXPLANATION_COUNT) {
+                deleteCandidates.add(item);
+            }
+        }
+        if (deleteCandidates.isEmpty()) {
+            return;
+        }
+        explanations.removeAll(deleteCandidates);
+        String keyPrefix = type == Explanation.Type.ERROR ? "explanation.more_error" : "explanation.more_hint";
+        String summary = formatPluralMessage(keyPrefix, deleteCandidates.size(), lang);
+        // Тег <i>…</i> отфильтровывает служебную подпись в Explanation.getCommonPrefix.
+        explanations.add(new Explanation(type, "<i>" + summary + "</i>"));
+    }
+
+    private static @NotNull Map<Language, ResourceBundle> loadBundles() {
+        EnumMap<Language, ResourceBundle> bundles = new EnumMap<>(Language.class);
+        for (Language language : Language.values()) {
+            bundles.put(language, ResourceBundle.getBundle(MESSAGES_BUNDLE, language.toLocale(), NO_FALLBACK_CONTROL));
+        }
+        return Map.copyOf(bundles);
+    }
+
+    private static @NotNull ResourceBundle resolveBundle(@NotNull Language lang) {
+        ResourceBundle bundle = BUNDLES.get(lang);
+        return bundle != null ? bundle : BUNDLES.get(Language.ENGLISH);
+    }
+
+    private static @NotNull String getMessage(@NotNull String key, @NotNull Language lang) {
+        return resolveBundle(lang).getString(key);
+    }
+
+    private static @NotNull String formatPluralMessage(@NotNull String keyPrefix, int count, @NotNull Language lang) {
+        ResourceBundle bundle = resolveBundle(lang);
+        String category = resolvePluralCategory(bundle.getLocale(), count);
+        String key = keyPrefix + "." + category;
+        String template = bundle.containsKey(key) ? bundle.getString(key) : bundle.getString(keyPrefix + ".other");
+        return template.formatted(count);
+    }
+
+    private static @NotNull String resolvePluralCategory(@NotNull Locale locale, int count) {
+        int abs = Math.abs(count);
+        if ("ru".equals(locale.getLanguage())) {
+            int mod100 = abs % 100;
+            int mod10 = abs % 10;
+            if (mod10 == 1 && mod100 != 11) {
+                return "one";
+            }
+            if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+                return "few";
+            }
+            return "many";
+        }
+        return abs == 1 ? "one" : "other";
+    }
+}
