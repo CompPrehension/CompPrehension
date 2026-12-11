@@ -1,6 +1,7 @@
 package org.vstu.compprehension.businesslogic.domains.typeevaluation;
 
 import its.model.nodes.BranchResult;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -42,6 +43,45 @@ class TypeEvaluationArithmeticTreeTest {
         // Assert.
         assertEquals(BranchResult.CORRECT, verdict.result());
         assertTrue(verdict.hypotheses().contains(RULE), verdict.hypotheses().toString());
+    }
+
+    /** При склеивании кортежей сохраняются позиции обоих операндов, в том числе повторяющиеся типы. */
+    @ParameterizedTest
+    @CsvSource({
+            "singleInt,  singleText, intText,    CORRECT",
+            "singleInt,  singleText, textInt,    ERROR",
+            "singleInt,  singleInt,  twoInts,    CORRECT",
+            "singleInt,  singleInt,  singleInt,  ERROR",
+            "emptyTuple, singleInt,  singleInt,  CORRECT",
+            "singleInt,  legacy,     intText,    NULL",
+    })
+    void tupleConcatenationKeepsElementOrder(@NotNull String left, @NotNull String right,
+                                             @NotNull String answer, @NotNull BranchResult expected) {
+        // Arrange.
+        var situation = """
+                obj num : py_int {}
+                obj textType : py_str { elementType(textType); }
+                obj p0 : TuplePosition { index = 0; }
+                obj p1 : TuplePosition { index = 1; }
+                obj p2 : TuplePosition { index = 2; }
+                obj emptyTuple : py_tuple { endPosition(p0); }
+                obj singleInt : py_tuple { endPosition(p1); itemType<0>(num); }
+                obj singleText : py_tuple { endPosition(p1); itemType<0>(textType); }
+                obj intText : py_tuple { endPosition(p2); itemType<0>(num); itemType<1>(textType); }
+                obj textInt : py_tuple { endPosition(p2); itemType<0>(textType); itemType<1>(num); }
+                obj twoInts : py_tuple { endPosition(p2); itemType<0>(num); itemType<1>(num); }
+                obj legacy : py_tuple { itemType<0>(textType); }
+                obj x : Variable { hasType(%s); }
+                obj y : Variable { hasType(%s); }
+                var E = obj op : py_add { hasOperand<OperandPlacement:left>(x); hasOperand<OperandPlacement:right>(y); }
+                var T = %s
+                """.formatted(left, right, answer);
+
+        // Act.
+        var verdict = judgeSituation(situation);
+
+        // Assert.
+        assertEquals(expected, verdict.result());
     }
 
     /**

@@ -21,6 +21,35 @@ lambda resultOf(M: Member) = M is class:Field ? (M as class:Field)->hasType : (M
 
 lambda maxOf(a: int, b: int) = a > b ? a : b;
 
+lambda indexFromStart(i: int, length: int) = i < 0 ? length + i : i;
+
+lambda hasTuplePosition(Source: TupleType, i: int) = i < 0
+        ? Source=>endPosition() and Source->endPosition.index + i >= 0 and Source=>itemType<Source->endPosition.index + i>()
+        : (not (Source=>endPosition()) or i < Source->endPosition.index) and Source=>itemType<i>();
+
+lambda sliceBound(i: int, length: int) = i > length ? length : maxOf(0, indexFromStart(i, length));
+
+lambda sliceStart(B: UnitStepSlice, length: int) = B=>start() ? sliceBound(B=>start(B->start).value, length) : 0;
+lambda sliceStop(B: UnitStepSlice, length: int) = B=>stop() ? sliceBound(B=>stop(B->stop).value, length) : length;
+
+lambda tupleRangeMatches(Source: TupleType, start: int, Result: TupleType, offset: int, count: int) =
+        forAll TuplePosition p [$p.index < count] {
+            Source->itemType<start + $p.index> == Result->itemType<offset + $p.index>
+        };
+
+lambda matchesSlice(Source: TupleType, start: int, stop: int, Result: TupleType) =
+        Result->endPosition.index == maxOf(0, stop - start)
+        and tupleRangeMatches(Source, start, Result, 0, Result->endPosition.index);
+
+lambda sliceHasType(Source: TupleType, B: UnitStepSlice, T: Outcome) = T is class:TupleType
+        and matchesSlice(Source, sliceStart(B, Source->endPosition.index), sliceStop(B, Source->endPosition.index), (T as class:TupleType));
+
+lambda tupleConcatMatches(L: TupleType, R: TupleType, T: TupleType) =
+        subcall("tuple_shape", L) == true and subcall("tuple_shape", R) == true and subcall("tuple_shape", T) == true
+        and T->endPosition.index - L->endPosition.index == R->endPosition.index
+        and tupleRangeMatches(L, 0, T, 0, L->endPosition.index)
+        and tupleRangeMatches(R, 0, T, L->endPosition.index, R->endPosition.index);
+
 lambda orderable(L: Type, R: Type) = L.isArithmetic and R.isArithmetic or L is class:SequenceType and L.class() == R.class();
 
 // Ответ может быть ошибкой, а свойства чисел есть только у типов.
@@ -83,7 +112,7 @@ tpg Typed(E: Operation, Old: CodeElement, New: CodeElement, T: Outcome) {
                     // Одна развилка, а не цепочка проверок: иначе навык неприменимой операции достался бы последней
                     // проверке в цепочке. Склеивание с числом, строки из цифр и поэлементное сложение бывают только
                     // у операций других языков, которыми студент может прочитать операцию.
-                    ask ((A.concatenatesSequences and L is class:SequenceType and L == R)
+                    ask ((A.concatenatesSequences and L is class:SequenceType and (L == R or L is class:TupleType and R is class:TupleType))
                             ? SequenceUse:concatenation
                             : ((A.repeatsSequence and (L is class:SequenceType and R is class:IntegerType or L is class:IntegerType and R is class:SequenceType))
                                 ? SequenceUse:repetition
@@ -95,15 +124,17 @@ tpg Typed(E: Operation, Old: CodeElement, New: CodeElement, T: Outcome) {
                                             ? SequenceUse:elementwise
                                             : SequenceUse:inapplicable))))) {
                         SequenceUse:concatenation -> {
-                            // Верно — тип операндов; заблуждение — неприменима.
+                            // Для кортежа учитываем порядок типов на всех позициях результата.
                             agg hyp {
                                 _ -> {
-                                    ask (T == L) out false else {
+                                    ask (L is class:TupleType
+                                            ? (T is class:TupleType and tupleConcatMatches((L as class:TupleType), (R as class:TupleType), (T as class:TupleType)))
+                                            : T == L) out false else {
                                         conclude: correct [
                                             skill = "sequence_operation_applicability";
                                             hypothesis = "rule";
-                                            RU.explanation = "${A.class()} склеивает две последовательности одного типа (${L}), и тип при этом сохраняется.";
-                                            EN.explanation = "the ${A.class()} concatenates two sequences of the same type (${L}), and the type is kept.";
+                                            RU.explanation = "при склеивании сначала идут элементы ${L}, затем элементы ${R}. Вместе они дают результат типа ${T}.";
+                                            EN.explanation = "the elements of ${L} come first, followed by those of ${R}. Together they give a result of type ${T}.";
                                         ];
                                     };
                                     conclude: null
@@ -114,8 +145,8 @@ tpg Typed(E: Operation, Old: CodeElement, New: CodeElement, T: Outcome) {
                                             conclude: error [
                                                 skill = "sequence_operation_applicability";
                                                 hypothesis = "inapplicable_assumed";
-                                                RU.explanation = "${A.class()} соединяет последовательности одного вида, а оба операнда имеют тип ${L}. Следовательно, операция допустима.";
-                                                EN.explanation = "the ${A.class()} joins sequences of the same kind, and both operands have type ${L}. Therefore, the operation is valid.";
+                                                RU.explanation = "${A.class()} соединяет последовательности одного вида, поэтому операция допустима для ${L} и ${R}.";
+                                                EN.explanation = "the ${A.class()} joins sequences of the same kind, so it can join ${L} and ${R}.";
                                                 RU.reason = "${A.class()} не соединяет значения типа ${L}.";
                                                 EN.reason = "The ${A.class()} does not join values of type ${L}.";
                                             ]
@@ -133,8 +164,8 @@ tpg Typed(E: Operation, Old: CodeElement, New: CodeElement, T: Outcome) {
                                 null -> {
                                     conclude: null [
                                         skill = "sequence_operation_applicability";
-                                        RU.explanation = "ни у одного из операндов (${L}, ${R}) нет такого типа, и ${A.class()} его не создаёт.";
-                                        EN.explanation = "neither operand (${L}, ${R}) has this type, and the ${A.class()} does not create it.";
+                                        RU.explanation = "при склеивании за элементами ${L} идут элементы ${R}. Полученный результат не имеет типа ${T}.";
+                                        EN.explanation = "joining the operands places the elements of ${R} after those of ${L}. The result does not have type ${T}.";
                                     ]
                                 };
                             }
@@ -981,10 +1012,13 @@ tpg Typed(E: Operation, Old: CodeElement, New: CodeElement, T: Outcome) {
                             ask (X is class:TupleType) {
                                 true -> {
                                     var TT : TupleType = (X as class:TupleType);
+                                    ask (not hasTuplePosition(TT, Right.intValue)) out false else {
+                                        conclude: null
+                                    };
                                     // Верно — тип элемента на этой позиции; заблуждения — тип кортежа, тип индекса, неприменимо.
                                     agg hyp {
                                         _ -> {
-                                            ask (T == TT->itemType<Right.intValue>) out false else {
+                                            ask (T == TT->itemType<indexFromStart(Right.intValue, TT->endPosition.index)>) out false else {
                                                 conclude: correct [
                                                     skill = "indexed_element_type";
                                                     hypothesis = "rule";
@@ -1218,28 +1252,32 @@ tpg Typed(E: Operation, Old: CodeElement, New: CodeElement, T: Outcome) {
             var Left : Expr = leftOf(E, Old, New);
             var X : Type = (Left->hasType);
 
-            // Срез кортежа даёт новый тип кортежа из части позиций; в модели такого вывода пока нет.
-            ask (X is class:TupleType) out false else {
+            // Подмена операнда при чтении может привести к кортежу с неизвестными позициями.
+            ask (X is class:TupleType and (not ((E as class:SlicingOperation)=>bounds())
+                    or subcall("tuple_shape", X) != true
+                    or T is class:TupleType and subcall("tuple_shape", T) != true)) out false else {
                 conclude: null
             };
             ask (X is class:SequenceType) {
                 true -> {
                     var S : SequenceType = (X as class:SequenceType);
-                    // Верно — тип той же последовательности; заблуждения — тип элемента (срез как индекс), неприменимо.
+                    // У кортежа срез сохраняет типы выбранных позиций, у однородной последовательности — тип контейнера.
                     agg hyp {
                         _ -> {
-                            ask (T == X) out false else {
+                            ask (S is class:TupleType ? sliceHasType((S as class:TupleType), (E as class:SlicingOperation)->bounds, T) : T == X) out false else {
                                 conclude: correct [
                                     skill = "slice_result";
                                     hypothesis = "rule";
-                                    RU.explanation = "срез берёт часть последовательности ${X} и сохраняет её тип.";
-                                    EN.explanation = "slicing takes a part of the sequence ${X} and keeps its type.";
+                                    RU.explanation = "${S is class:TupleType ? 'срез сохраняет порядок и типы выбранных элементов кортежа' : 'срез сохраняет тип последовательности'} ${X} и даёт ${T}.";
+                                    EN.explanation = "the slice preserves ${S is class:TupleType ? 'the order and types of the selected elements of the tuple' : 'the type of the sequence'} ${X}, giving ${T}.";
                                 ];
                             };
                             conclude: null
                         };
                         _ -> {
-                            ask (T == S->elementType) out false else {
+                            ask (S is class:TupleType
+                                    ? T is class:Type and (S as class:TupleType)=>itemType<sliceStart((E as class:SlicingOperation)->bounds, (S as class:TupleType)->endPosition.index)>((T as class:Type))
+                                    : T == S->elementType) out false else {
                                 conclude: error [
                                     skill = "slice_result";
                                     hypothesis = "slice_as_index";
@@ -1276,8 +1314,8 @@ tpg Typed(E: Operation, Old: CodeElement, New: CodeElement, T: Outcome) {
                         null -> {
                             conclude: null [
                                 skill = "slice_result";
-                                RU.explanation = "срез не меняет тип последовательности ${X}.";
-                                EN.explanation = "slicing does not change the type of the sequence ${X}.";
+                                RU.explanation = "${S is class:TupleType ? 'длина кортежа и типы его элементов должны соответствовать выбранным позициям' : 'срез сохраняет тип последовательности'} ${X}.";
+                                EN.explanation = "${S is class:TupleType ? 'the length and element types must match the selected positions in the tuple' : 'slicing preserves the type of the sequence'} ${X}.";
                             ]
                         };
                     }

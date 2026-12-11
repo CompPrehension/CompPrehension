@@ -7,6 +7,15 @@
 // если меняет вердикт по ответу студента. Похожий оператор — всегда другая операция, его прочтение не отсеивается.
 lambda changesVerdict(E: Operation, A: Operation, T: Outcome) = not (subcall("typed", A, A, A, T) == subcall("typed", E, E, E, T));
 
+lambda tupleConcatNeedsPositions(E: Operation, T: Outcome) =
+        E is class:ArithmeticOperation and (E as class:ArithmeticOperation).concatenatesSequences
+        and E->hasOperand<OperandPlacement:left>->hasType is class:TupleType
+        and E->hasOperand<OperandPlacement:right>->hasType is class:TupleType
+        and T is class:TupleType
+        and (subcall("tuple_shape", E->hasOperand<OperandPlacement:left>->hasType) != true
+            or subcall("tuple_shape", E->hasOperand<OperandPlacement:right>->hasType) != true
+            or subcall("tuple_shape", T) != true);
+
 lambda looksAlike(A: CodeElement, B: CodeElement) = A=>looksLike(B) or A=>lookedLikeBy(B);
 
 // Часть операции, названная в коде: операнд или член, к которому обращаются.
@@ -21,9 +30,23 @@ lambda canBeReadAs(E: Operation, O: CodeElement, V: CodeElement) = looksAlike(V,
 // У одной из частей операции есть похожее имя: студент мог их перепутать.
 lambda hasLookalikePart(E: Operation) = forAny CodeElement o {isPartOf(E, $o) and forAny CodeElement v {canBeReadAs(E, $o, $v)}};
 
+lambda hasTuplePosition(Source: TupleType, i: int) = i < 0
+        ? Source=>endPosition() and Source->endPosition.index + i >= 0 and Source=>itemType<Source->endPosition.index + i>()
+        : (not (Source=>endPosition()) or i < Source->endPosition.index) and Source=>itemType<i>();
+
+lambda hasTupleIndex(X: Type, Right: Expr) = not (X is class:TupleType and Right->hasType is class:IntegerType)
+        or hasTuplePosition((X as class:TupleType), Right.intValue);
+
 tpg ExprType(E: Operation, T: Outcome) {
-    // Тип среза кортежа зависит от границ, а арифметики в LOQI нет: такие ответы дерево не оценивает.
-    ask (E is class:SlicingOperation and E->hasOperand<OperandPlacement:left>->hasType is class:TupleType) out false else {
+    ask (tupleConcatNeedsPositions(E, T)) out false else { conclude: null };
+    // Неполные данные завершают проверку здесь: в агрегации прочтений итог null превращается в ошибку студента.
+    ask (E is class:IndexingOperation and not hasTupleIndex(E->hasOperand<OperandPlacement:left>->hasType, E->hasOperand<OperandPlacement:right>)) out false else {
+        conclude: null
+    };
+    ask (E is class:SlicingOperation and E->hasOperand<OperandPlacement:left>->hasType is class:TupleType
+            and (not ((E as class:SlicingOperation)=>bounds())
+                or subcall("tuple_shape", E->hasOperand<OperandPlacement:left>->hasType) != true
+                or T is class:TupleType and subcall("tuple_shape", T) != true)) out false else {
         conclude: null
     };
     // Прочтения: как написано, с перепутанным именем, как похожий оператор, по правилам другого языка.

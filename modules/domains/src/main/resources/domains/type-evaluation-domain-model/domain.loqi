@@ -226,8 +226,18 @@ class ListType : SequenceType {
 	EN.localizedName = "list" ;
 ]
 
+// Позиции общие для всех кортежей ситуации, от нуля до конца самого длинного включительно.
+class TuplePosition {
+	obj prop index: int[0,] ;
+} [
+	RU.localizedName = "позиция кортежа" ;
+	EN.localizedName = "tuple position" ;
+]
+
 class TupleType : SequenceType {
 	rel itemType<index : int>(Type) ;
+	// Первая позиция после элементов. У пустого кортежа это ноль.
+	rel endPosition(TuplePosition) : {* -> 1} ;
 } [
 	RU.localizedName = "кортеж" ;
 	EN.localizedName = "tuple" ;
@@ -426,9 +436,20 @@ class IndexingOperation : Operation {
 
 class SlicingOperation : Operation {
 	group = OperationGroup:slicing ;
+	rel bounds(UnitStepSlice) : {* -> 1} ;
 } [
 	RU.localizedName = "срез" ;
 	EN.localizedName = "slicing" ;
+]
+
+// value — известное целое значение границы в условии. Отсутствие связи означает открытый край;
+// отсутствие bounds у операции означает, что сведения о срезе не переданы.
+class UnitStepSlice {
+	rel start<value: int>(Literal) : {* -> 1} ;
+	rel stop<value: int>(Literal) : {* -> 1} ;
+} [
+	RU.localizedName = "границы среза с единичным шагом" ;
+	EN.localizedName = "unit-step slice bounds" ;
 ]
 
 class CallOperation : Operation {

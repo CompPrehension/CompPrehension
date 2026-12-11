@@ -2,6 +2,7 @@ package org.vstu.compprehension.businesslogic.domains.typeevaluation;
 
 import its.model.nodes.BranchResult;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -21,6 +22,19 @@ class TypeEvaluationIndexingTreeTest {
     private static final String ELEMENT_SKILL = "indexed_element_type";
     private static final String CONTAINER_TYPE = "container_type";
     private static final String INDEX_TYPE = "index_type";
+    private static final @NotNull String TUPLES = """
+            obj p0 : TuplePosition { index = 0; }
+            obj p1 : TuplePosition { index = 1; }
+            obj p2 : TuplePosition { index = 2; }
+            obj p3 : TuplePosition { index = 3; }
+            obj t_int : py_int {}
+            obj t_str : py_str { elementType(t_str); }
+            obj t_error : py_TypeError {}
+            obj source : py_tuple { endPosition(p3); itemType<0>(t_str); itemType<1>(t_int); itemType<2>(t_str); }
+            obj prefix : py_tuple { endPosition(p2); itemType<0>(t_str); itemType<1>(t_int); }
+            obj suffix : py_tuple { endPosition(p2); itemType<0>(t_int); itemType<1>(t_str); }
+            obj emptyTuple : py_tuple { endPosition(p0); }
+            """;
 
     /** Индекс даёт элемент последовательности или значение словаря; нецелый индекс последовательности и индекс у числа — ошибка. */
     @ParameterizedTest
@@ -149,11 +163,103 @@ class TypeEvaluationIndexingTreeTest {
         assertEquals(Set.of("slice_result"), verdict.skills());
     }
 
-    /** Срез кортежа не оценивается: его тип зависит от выбранных позиций, а такого вывода в модели нет. */
+    /** Без сведений о границах дерево оставляет срез кортежа без оценки. */
     @Test
-    void tupleSliceIsNotJudged() {
+    void tupleSliceWithoutBoundsIsNotJudged() {
         // Act.
         var verdict = judgeSlicing("t_tuple_str_int", "t_tuple_str_int");
+
+        // Assert.
+        assertEquals(BranchResult.NULL, verdict.result());
+    }
+
+    /** Срез сохраняет типы выбранных позиций по порядку, включая повторы и пустой диапазон. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "''                                  | source",
+            "start<1>(lo);                       | suffix",
+            "stop<-1>(hi);                       | prefix",
+            "start<-2>(lo); stop<20>(hi);        | suffix",
+            "start<-20>(lo); stop<2>(hi);        | prefix",
+            "start<2>(lo); stop<1>(hi);          | emptyTuple",
+            "stop<-20>(hi);                      | emptyTuple",
+            "start<20>(lo);                      | emptyTuple",
+    })
+    void tupleSliceHasTypesOfSelectedPositions(@NotNull String bounds, @NotNull String answer) {
+        // Arrange.
+        var situation = tupleSlice(TUPLES, bounds, answer);
+
+        // Act.
+        var verdict = judgeSituation(situation);
+
+        // Assert.
+        assertEquals(BranchResult.CORRECT, verdict.result());
+        assertEquals(Set.of(RULE), verdict.hypotheses());
+    }
+
+    /** Перестановка, лишний элемент и замена выбранной части одним элементом дают неверные ответы. */
+    @ParameterizedTest
+    @CsvSource({
+            "prefix,",
+            "source,",
+            "t_int, slice_as_index",
+            "t_error, inapplicable_assumed",
+    })
+    void tupleSliceRejectsIncorrectAnswer(@NotNull String answer, @Nullable String hypothesis) {
+        // Arrange.
+        var situation = tupleSlice(TUPLES, "start<1>(lo);", answer);
+
+        // Act.
+        var verdict = judgeSituation(situation);
+
+        // Assert.
+        assertEquals(BranchResult.ERROR, verdict.result());
+        assertEquals(hypothesis == null ? Set.of() : Set.of(hypothesis), verdict.hypotheses());
+        assertEquals(Set.of("slice_result"), verdict.skills());
+    }
+
+    /** Пропущенная позиция в условии не превращает неверный порядок элементов в верный ответ. */
+    @Test
+    void tupleSliceWithMissingPositionIsNotJudged() {
+        // Arrange.
+        var incomplete = TUPLES.replace("obj p1 : TuplePosition { index = 1; }", "");
+        var situation = tupleSlice(incomplete, "start<1>(lo);", "prefix");
+
+        // Act.
+        var verdict = judgeSituation(situation);
+
+        // Assert.
+        assertEquals(BranchResult.NULL, verdict.result());
+    }
+
+    /** Отрицательная позиция отсчитывается от конца, а индекс за любой границей не даёт типа элемента. */
+    @ParameterizedTest
+    @CsvSource({
+            "-1, t_str, CORRECT",
+            "-2, t_int, CORRECT",
+            "-3, t_str, CORRECT",
+            "-4, t_int, NULL",
+            "3, t_int, NULL",
+    })
+    void tupleIndexIsRelativeToKnownLength(int index, @NotNull String answer, @NotNull BranchResult result) {
+        // Arrange.
+        var situation = tupleIndex(TUPLES, "source", index, answer);
+
+        // Act.
+        var verdict = judgeSituation(situation);
+
+        // Assert.
+        assertEquals(result, verdict.result());
+    }
+
+    /** Без длины кортежа отрицательный индекс не определяет позицию. */
+    @Test
+    void negativeTupleIndexWithoutLengthIsNotJudged() {
+        // Arrange.
+        var situation = tupleIndex(TYPES, "t_tuple_str_int", -1, "t_int");
+
+        // Act.
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.NULL, verdict.result());
@@ -210,12 +316,28 @@ class TypeEvaluationIndexingTreeTest {
     }
 
     private static @NotNull Verdict judgeTupleIndexing(int position, @NotNull String answerType) {
-        return judgeSituation(TYPES + """
-                obj x : Variable { hasType(t_tuple_str_int); }
+        return judgeSituation(tupleIndex(TYPES, "t_tuple_str_int", position, answerType));
+    }
+
+    private static @NotNull String tupleIndex(@NotNull String types, @NotNull String container, int position,
+                                               @NotNull String answerType) {
+        return types + """
+                obj x : Variable { hasType(%s); }
                 obj i : Literal { hasType(t_int); intValue = %d; }
                 var E = obj op : py_index { hasOperand<OperandPlacement:left>(x); hasOperand<OperandPlacement:right>(i); }
                 var T = %s
-                """.formatted(position, answerType));
+                """.formatted(container, position, answerType);
+    }
+
+    private static @NotNull String tupleSlice(@NotNull String types, @NotNull String bounds, @NotNull String answer) {
+        return types + """
+                obj x : Variable { hasType(source); }
+                obj lo : Literal {}
+                obj hi : Literal {}
+                obj window : UnitStepSlice { %s }
+                var E = obj op : py_slice { hasOperand<OperandPlacement:left>(x); bounds(window); }
+                var T = %s
+                """.formatted(bounds, answer);
     }
 
     private static @NotNull Verdict judgeSlicing(@NotNull String containerType, @NotNull String answerType) {

@@ -38,6 +38,8 @@ final class TypeEvaluationDomainFixture {
             List.of(new Step("op_key", "t_list_int"), new Step("op_first", "t_int")));
     static final BankQuestion FIRST_CHAR_PLUS_ONE = new BankQuestion("first_char_plus_one",
             List.of(new Step("op_first", "t_str"), new Step("op_add", "t_error")));
+    static final @NotNull BankQuestion TUPLE_TAIL = new BankQuestion("tuple_tail",
+            List.of(new Step("op_slice", "t_tail")));
     static final BankQuestion GRADE_COUNT = new BankQuestion("grade_count",
             List.of(new Step("op_len", "t_int"), new Step("op_mul", "t_int")));
     static final BankQuestion GRADES_PLUS_ONE = new BankQuestion("grades_plus_one",
@@ -79,7 +81,7 @@ final class TypeEvaluationDomainFixture {
             AVERAGE_OF_GRADES, EMPTY_NAME_OR_NAMES, STUDENT_FIRST_GRADE, FIRST_CHAR_PLUS_ONE, GRADE_COUNT, GRADES_PLUS_ONE,
             AVERAGE_BY_SUBJECT, AGE_NEXT_YEAR, COUNT_PLUS_TOTAL, STUDENT_NAME, OOP_LIST_APPEND, OOP_SPLIT_WORDS,
             OOP_STUDENT_AVERAGE, OOP_STATIC_COUNTER, OOP_FIELD_VIA_CLASS, OOP_TEXT_APPEND, OOP_INHERITED_NAME,
-            OOP_PRIVATE_BALANCE);
+            OOP_PRIVATE_BALANCE, TUPLE_TAIL);
 
     private static final class Holder {
         private static final TypeEvaluationDTDomain DOMAIN = new TypeEvaluationDTDomain(
