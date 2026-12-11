@@ -1,5 +1,6 @@
 package org.vstu.compprehension.authorization;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
@@ -13,6 +14,7 @@ import java.util.NoSuchElementException;
 @Primary
 @Component
 @Profile("test")
+@ConditionalOnProperty(name = "test.auth-stubs.enabled", matchIfMissing = true)
 public class TestUserService implements UserDataService {
 
     private static final ThreadLocal<Long> CURRENT_USER_ID = new ThreadLocal<>();

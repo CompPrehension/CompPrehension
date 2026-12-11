@@ -4,7 +4,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.context.annotation.SessionScope;
 import org.vstu.compprehension.service.lti.LtiContextInitializer;
 import org.vstu.compprehension.service.lti.LtiPlatform;
-import org.vstu.compprehension.services.LtiContextProvider;
 import org.vstu.compprehension.businesslogic.lti.LtiContext;
 import org.vstu.compprehension.businesslogic.lti.LtiCourseContext;
 import org.vstu.compprehension.businesslogic.lti.LtiDeepLinkingContext;
@@ -16,7 +15,7 @@ import java.util.Optional;
 
 @Component
 @SessionScope
-public class LtiContextHolder implements LtiContextProvider, LtiContextInitializer, Serializable {
+public class LtiContextHolder implements LtiContextInitializer, Serializable {
 
     private static final String LTI_CLAIM_CONTEXT       = "https://purl.imsglobal.org/spec/lti/claim/context";
     private static final String LTI_CLAIM_AGS           = "https://purl.imsglobal.org/spec/lti-ags/claim/endpoint";
@@ -28,12 +27,10 @@ public class LtiContextHolder implements LtiContextProvider, LtiContextInitializ
     private LtiContext context;
     private LtiDeepLinkingContext deepLinkingContext;
 
-    @Override
     public Optional<LtiContext> getCurrentLtiContext() {
         return Optional.ofNullable(context);
     }
 
-    @Override
     public Optional<LtiDeepLinkingContext> getCurrentDeepLinkingContext() {
         return Optional.ofNullable(deepLinkingContext);
     }

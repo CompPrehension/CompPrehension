@@ -1,5 +1,6 @@
 package org.vstu.compprehension.adapters;
 
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.SneakyThrows;
 import lombok.extern.log4j.Log4j2;
 import org.jetbrains.annotations.NotNull;
@@ -10,6 +11,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.vstu.compprehension.services.*;
 import org.vstu.compprehension.mappers.Mapper;
 import org.vstu.compprehension.businesslogic.auth.AuthObjects.SystemRole;
@@ -24,9 +26,11 @@ import org.vstu.compprehension.data.user.UserAccountUpdateData;
 import org.vstu.compprehension.enums.Language;
 import org.vstu.compprehension.repositories.data.UserDataRepository;
 
+import java.io.Serializable;
 import java.util.Collection;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -37,6 +41,7 @@ public class UserServiceImpl implements UserDataService {
     private static final String LTI_LAUNCH_PRESENTATION_CLAIM = "https://purl.imsglobal.org/spec/lti/claim/launch_presentation";
     private static final String LTI_VERSION_1_3 = "1.3.0";
     private static final String AUTHORITY_PREFIX = "ROLE_";
+    private static final String SESSION_USER_ATTRIBUTE = UserServiceImpl.class.getName() + ".signedInUser";
 
     private final UserDataRepository users;
     private final EducationResourceService educationResourceService;
@@ -44,6 +49,8 @@ public class UserServiceImpl implements UserDataService {
     private final CourseDataService courseService;
     private final RoleAssignmentService roleAssignmentService;
     private final Mapper<UserAccountData, UserData> currentUserMapper;
+    private final @NotNull HttpServletRequest request;
+    private @Nullable RequestUser requestUser;
 
     public UserServiceImpl(
             UserDataRepository users,
@@ -51,7 +58,8 @@ public class UserServiceImpl implements UserDataService {
             LtiContextProvider ltiContextProvider,
             CourseDataService courseService,
             RoleAssignmentService roleAssignmentService,
-            Mapper<UserAccountData, UserData> currentUserMapper
+            Mapper<UserAccountData, UserData> currentUserMapper,
+            @NotNull HttpServletRequest request
     ) {
         this.users = users;
         this.educationResourceService = educationResourceService;
@@ -59,17 +67,56 @@ public class UserServiceImpl implements UserDataService {
         this.courseService = courseService;
         this.roleAssignmentService = roleAssignmentService;
         this.currentUserMapper = currentUserMapper;
+        this.request = request;
     }
 
     @SneakyThrows
     @Override
-    public UserData getCurrentUser() {
-        return currentUserMapper.map(signIn());
+    public @NotNull UserData getCurrentUser() {
+        var authentication = requireAuthentication();
+        if (requestUser != null && requestUser.authentication() == authentication) {
+            return requestUser.user();
+        }
+        if (authentication instanceof JwtAuthenticationToken jwt) {
+            return cacheRequestUser(authentication, currentUserMapper.map(getJwtAccount(jwt)));
+        }
+        var token = getToken(authentication);
+        var ltiEducationResourceId = getLtiEducationResourceIdIfLti(token);
+        var session = request.getSession(false);
+        if (session != null
+                && session.getAttribute(SESSION_USER_ATTRIBUTE) instanceof SignedInUser signedIn
+                && signedIn.idToken().equals(token)
+                && Objects.equals(signedIn.ltiEducationResourceId(), ltiEducationResourceId)) {
+            return cacheRequestUser(authentication, currentUserMapper.map(users.getById(signedIn.userId())));
+        }
+        var account = signIn(authentication, token);
+        request.getSession().setAttribute(SESSION_USER_ATTRIBUTE,
+                new SignedInUser(account.id(), token, ltiEducationResourceId));
+        return cacheRequestUser(authentication, currentUserMapper.map(account));
     }
 
-    private UserAccountData signIn() throws Exception {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        var parsedIdToken = getToken(authentication);
+    private static @NotNull Authentication requireAuthentication() {
+        return Objects.requireNonNull(SecurityContextHolder.getContext().getAuthentication(),
+                "No authentication in the current request");
+    }
+
+    private static @NotNull UserAccountData getJwtAccount(@NotNull JwtAuthenticationToken authentication) {
+        if (!(authentication.getPrincipal() instanceof UserAccountData account)) {
+            throw new IllegalStateException("JWT authentication has no local account");
+        }
+        return account;
+    }
+
+    private @NotNull UserData cacheRequestUser(@NotNull Authentication authentication, @NotNull UserData user) {
+        requestUser = new RequestUser(authentication, user);
+        return user;
+    }
+
+    private @Nullable Long getLtiEducationResourceIdIfLti(@NotNull OidcIdToken token) {
+        return isLti(token) ? getLtiContext().educationResourceId() : null;
+    }
+
+    private @NotNull UserAccountData signIn(@NotNull Authentication authentication, @NotNull OidcIdToken parsedIdToken) throws Exception {
 
         var email = parsedIdToken.getEmail();
         if (email == null || email.isBlank()) {
@@ -176,13 +223,20 @@ public class UserServiceImpl implements UserDataService {
 
     @SneakyThrows
     @Override
-    public void setLanguage(Language language) {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        var token = getToken(authentication);
-        var account = isLti(token)
-                ? users.findByEducationResourceUser(findTrustedEducationResourceId(getLtiContext()), token.getSubject())
-                : users.findByIdpIdentity(getIssuer(token), token.getSubject());
-        users.setLanguage(account.orElseThrow(() -> new NoSuchElementException("Signed-in user not found")).id(), language);
+    public void setLanguage(@NotNull Language language) {
+        var authentication = requireAuthentication();
+        long userId;
+        if (authentication instanceof JwtAuthenticationToken jwt) {
+            userId = getJwtAccount(jwt).id();
+        } else {
+            var token = getToken(authentication);
+            var account = isLti(token)
+                    ? users.findByEducationResourceUser(findTrustedEducationResourceId(getLtiContext()), token.getSubject())
+                    : users.findByIdpIdentity(getIssuer(token), token.getSubject());
+            userId = account.orElseThrow(() -> new NoSuchElementException("Signed-in user not found")).id();
+        }
+        var updated = users.setLanguage(userId, language);
+        cacheRequestUser(authentication, currentUserMapper.map(updated));
     }
 
     private static String getIssuer(OidcIdToken token) {
@@ -209,4 +263,11 @@ public class UserServiceImpl implements UserDataService {
         }
         return parsedIdToken;
     }
+
+    private record SignedInUser(
+            long userId,
+            @NotNull OidcIdToken idToken,
+            @Nullable Long ltiEducationResourceId) implements Serializable {}
+
+    private record RequestUser(@NotNull Authentication authentication, @NotNull UserData user) {}
 }

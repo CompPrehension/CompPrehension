@@ -96,10 +96,10 @@ public class UserDataRepository {
     }
 
     @Transactional
-    public void setLanguage(long userId, @NotNull Language language) {
+    public @NotNull UserAccountData setLanguage(long userId, @NotNull Language language) {
         var entity = userRepository.findById(userId)
                 .orElseThrow(() -> new NoSuchElementException("User " + userId + " not found"));
         entity.setPreferred_language(language);
-        userRepository.saveAndFlush(entity);
+        return userAccountMapper.map(userRepository.saveAndFlush(entity));
     }
 }

@@ -2,6 +2,7 @@ package org.vstu.compprehension.config;
 
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
+import org.jetbrains.annotations.NotNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -10,7 +11,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.context.annotation.Primary;
 import org.springframework.web.context.annotation.RequestScope;
-import org.springframework.web.context.annotation.SessionScope;
 import org.vstu.compprehension.services.*;
 import org.vstu.compprehension.service.BktService;
 import org.vstu.compprehension.repositories.data.UserDataRepository;
@@ -30,6 +30,7 @@ import org.vstu.compprehension.strategies.*;
 import org.vstu.compprehension.services.RandomProviderImpl;
 
 import jakarta.inject.Singleton;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 
 @Configuration
@@ -86,14 +87,17 @@ public class DiConfig {
     }
 
     @Bean
-    @SessionScope
-    UserDataService getUserService(@Autowired UserDataRepository userDataRepository,
-                                   @Autowired EducationResourceService educationResourceService,
-                                   @Autowired LtiContextProvider ltiContextProvider,
-                                   @Autowired CourseDataService courseService,
-                                   @Autowired RoleAssignmentService roleAssignmentService,
-                                   @Autowired Mapper<UserAccountData, UserData> currentUserMapper) {
-        return new CachedUserService(new UserServiceImpl(userDataRepository, educationResourceService, ltiContextProvider, courseService, roleAssignmentService, currentUserMapper));
+    @RequestScope
+    @NotNull UserDataService getUserService(
+            @NotNull UserDataRepository users,
+            @NotNull EducationResourceService educationResourceService,
+            @NotNull LtiContextProvider ltiContextProvider,
+            @NotNull CourseDataService courseService,
+            @NotNull RoleAssignmentService roleAssignmentService,
+            @NotNull Mapper<UserAccountData, UserData> currentUserMapper,
+            @NotNull HttpServletRequest request) {
+        return new UserServiceImpl(users, educationResourceService, ltiContextProvider,
+                courseService, roleAssignmentService, currentUserMapper, request);
     }
 
     @Bean
