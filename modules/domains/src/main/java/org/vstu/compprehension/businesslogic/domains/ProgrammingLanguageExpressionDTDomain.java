@@ -33,6 +33,7 @@ import org.vstu.compprehension.data.question.QuestionData;
 import org.vstu.compprehension.data.question.AnswerObjectData;
 import org.vstu.compprehension.services.LocalizationService;
 import org.vstu.compprehension.businesslogic.*;
+import org.vstu.compprehension.businesslogic.backend.DecisionTreeExplanationCollector;
 import org.vstu.compprehension.businesslogic.backend.DecisionTreeReasonerBackend;
 import org.vstu.compprehension.businesslogic.backend.Fact;
 import org.vstu.compprehension.businesslogic.domains.helpers.ProgrammingLanguageExpressionsSolver;
@@ -203,7 +204,7 @@ public class ProgrammingLanguageExpressionDTDomain extends DecisionTreeReasoning
     private final DomainSolvingModel domainSolvingModel = DomainSolvingModelLoader.loadFromClasspath(
             this.getClass().getClassLoader(),
             DOMAIN_MODEL_LOCATION,
-            DomainSolvingModel.BuildMethod.LOQI).validate(false);
+            DomainSolvingModel.BuildMethod.LOQI, true);
 
     private final DomainTermDictionary domainTerms = DomainTermDictionary.fromURL(
             Objects.requireNonNull(this.getClass().getClassLoader().getResource(DOMAIN_MODEL_LOCATION + "terms.yml")));
@@ -363,10 +364,10 @@ public class ProgrammingLanguageExpressionDTDomain extends DecisionTreeReasoning
             violation.setViolationFacts(new ArrayList<>());
             var violations = new ArrayList<>(List.of(violation));
 
-            var explanation = DecisionTreeReasonerBackend.collectExplanationsFromTrace(
+            var explanation = DecisionTreeExplanationCollector.collect(
                     Explanation.Type.ERROR, solveResult.trace(),
                     preparedSituation.getDomainModel(),
-                    getDomain(),
+                    getDomain().getTermDictionary().orElse(null),
                     language);
             violations.addAll(explanation.getKnowledgeNames().stream().map(skill -> {
                 ViolationData v = new ViolationData();
@@ -380,7 +381,7 @@ public class ProgrammingLanguageExpressionDTDomain extends DecisionTreeReasoning
         @Override
         public int countStepsLeft(@NotNull QuestionData judgedQuestion,
                                   @NotNull DecisionTreeReasonerBackend.Output backendOutput,
-                                  boolean isAnswerCorrect) {
+                                  boolean isAnswerCorrect, int submittedAnswerCount) {
             return calculateLeftInteractions(backendOutput.situation());
         }
 
@@ -862,10 +863,10 @@ public class ProgrammingLanguageExpressionDTDomain extends DecisionTreeReasoning
             for (AnswerObjectData answer : q.getContent().getAnswerObjects()) {
                 if (answer.getDomainInfo().endsWith(String.valueOf(tokenPos))) {
 
-                    Explanation explanation = DecisionTreeReasonerBackend.collectExplanationsFromTrace(
+                    Explanation explanation = DecisionTreeExplanationCollector.collect(
                             Explanation.Type.HINT,
                             solveRes.trace(), domain,
-                            this, language
+                            getTermDictionary().orElse(null), language
                     );
                     if (explanation.isEmpty()) {
                         explanation.getChildren().add(new Explanation(Explanation.Type.HINT, new HyperText(
@@ -888,9 +889,9 @@ public class ProgrammingLanguageExpressionDTDomain extends DecisionTreeReasoning
         correctAnswer.question = q;
         correctAnswer.lawName = null;
         correctAnswer.skillName = List.of();
-        correctAnswer.explanation = DecisionTreeReasonerBackend.collectExplanationsFromTrace(Explanation.Type.HINT,
+        correctAnswer.explanation = DecisionTreeExplanationCollector.collect(Explanation.Type.HINT,
                 solver.solveNoVars(domain, domainSolvingModel.decisionTree("earlyfinish")).trace(),
-                domain, this, language
+                domain, getTermDictionary().orElse(null), language
                 );
         return correctAnswer;
     }

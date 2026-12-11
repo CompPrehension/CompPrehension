@@ -1,41 +1,45 @@
 package org.vstu.compprehension.businesslogic.backend;
 
-import org.vstu.compprehension.businesslogic.domains.DecisionTreeReasoningDomain;
-import org.vstu.compprehension.businesslogic.domains.Judgement;
-import org.vstu.compprehension.businesslogic.domains.Reasoning;
-import org.vstu.compprehension.businesslogic.domains.ReasoningInquiry;
-import org.vstu.compprehension.data.question.Assumption;
-import org.vstu.compprehension.data.question.ViolationData;
 import io.brookite.termannotations.DomainTermAnnotationProcessor;
 import its.model.DomainSolvingModel;
 import its.model.TypedVariable;
 import its.model.definition.DomainModel;
-import its.model.nodes.*;
+import its.model.nodes.AggregationMethod;
+import its.model.nodes.BranchResult;
+import its.model.nodes.BranchResultNode;
+import its.model.nodes.DecisionTree;
 import its.questions.gen.formulations.TemplatingUtils;
 import its.reasoner.LearningSituation;
+import its.reasoner.ReasoningException;
 import its.reasoner.nodes.AggregationDecisionTreeTraceElement;
 import its.reasoner.nodes.DecisionTreeReasoner;
 import its.reasoner.nodes.DecisionTreeTrace;
 import its.reasoner.nodes.DecisionTreeTraceElement;
 import its.reasoner.nodes.RedirectedBranchResultDecisionTreeTraceElement;
 import lombok.extern.log4j.Log4j2;
-import org.apache.commons.lang3.tuple.Pair;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
-import org.springframework.context.annotation.Scope;
-import org.springframework.context.annotation.ScopedProxyMode;
 import org.vstu.compprehension.businesslogic.DomainToBackendAdapter;
 import org.vstu.compprehension.businesslogic.Explanation;
+import org.vstu.compprehension.businesslogic.domains.DecisionTreeReasoningDomain;
+import org.vstu.compprehension.businesslogic.domains.Judgement;
+import org.vstu.compprehension.businesslogic.domains.Reasoning;
+import org.vstu.compprehension.businesslogic.domains.ReasoningInquiry;
+import org.vstu.compprehension.data.question.Assumption;
+import org.vstu.compprehension.data.question.BackendFactData;
 import org.vstu.compprehension.data.question.QuestionContentData;
 import org.vstu.compprehension.data.question.QuestionData;
-import org.vstu.compprehension.businesslogic.domains.Domain;
-import org.vstu.compprehension.businesslogic.domains.DomainBase;
+import org.vstu.compprehension.data.question.QuestionMetadataData;
+import org.vstu.compprehension.data.question.ViolationData;
 import org.vstu.compprehension.enums.Language;
-import org.vstu.compprehension.businesslogic.HyperText;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -47,32 +51,15 @@ import java.util.stream.Stream;
  */
 @Primary
 @Component
-// То же, что @RequestScope, но без зависимости бизнес-логики от spring-web:
-// @RequestScope — это ровно @Scope("request") с прокси на класс.
-@Scope(value = "request", proxyMode = ScopedProxyMode.TARGET_CLASS)
 @Log4j2
 public class DecisionTreeReasonerBackend
     implements Backend<DecisionTreeReasonerBackend.Input, DecisionTreeReasonerBackend.Output>
 {
-    public static String BACKEND_ID = "DTReasoner";
-    public final static int MAX_SIMILAR_EXPLANATION_COUNT = 3;
+    public static final String BACKEND_ID = "DTReasoner";
 
-    private static final Map<String, Map<String, String>> utilLoc = Map.ofEntries(
-            Pair.of("RU", Map.ofEntries(
-                    Pair.of("andAlsoHint", "влияет всё из нижеперечисленного..."),
-                    Pair.of("orAlsoHint", "влияет любое из нижеперечисленного..."),
-                    Pair.of("moreErrorHint", "...и еще %d похожих ошибок"),
-                    Pair.of("moreHint", "...и еще %d похожих подсказок"),
-                    Pair.of("besides", "Кроме того, ")
-            )),
-            Pair.of("EN", Map.ofEntries(
-                    Pair.of("andAlsoHint", "it is influenced by all of the following..."),
-                    Pair.of("orAlsoHint", "it is influenced by any of the following..."),
-                    Pair.of("moreErrorHint", "...and also %d more similar errors"),
-                    Pair.of("moreHint", "...and also %d more similar hints"),
-                    Pair.of("besides", "Besides, ")
-            ))
-    );
+    public static boolean isCorrectAnswer(@NotNull DecisionTreeTrace trace) {
+        return trace.getBranchResult() == BranchResult.CORRECT;
+    }
 
     @NotNull
     @Override
@@ -84,7 +71,7 @@ public class DecisionTreeReasonerBackend
      * Information, needed to perform a decision-tree based reasoning
      * @param situationDomainModel combined question and domain data, described in the {@link DomainModel} form
      * @param decisionTree a decision tree structure that describes the reasoning process
-     * @param solvingModel all decision trees of the domain, if the tree calls other trees by name
+     * @param solvingModel the domain solving model whose graphs the decision tree may call; null if it calls none
      */
     public record Input(
         DomainModel situationDomainModel,
@@ -94,15 +81,6 @@ public class DecisionTreeReasonerBackend
         public Input(DomainModel situationDomainModel, DecisionTree decisionTree) {
             this(situationDomainModel, decisionTree, null);
         }
-    }
-
-    /**
-     * Aggregation policy for creating explanation messages
-     */
-    public enum AggregationPolicy {
-        SimAND,
-        SimOR,
-        Default
     }
 
     /**
@@ -118,52 +96,24 @@ public class DecisionTreeReasonerBackend
         DecisionTreeTrace results
     ){}
 
-    public static List<DecisionTreeTraceElement<?, ?>> nestedTraceElements(DecisionTreeTrace trace) {
-        ArrayList<DecisionTreeTraceElement<?, ?>> elements = new ArrayList<>();
-        _nestedTraceWalk(trace, elements);
+    public static @NotNull List<DecisionTreeTraceElement<?, ?>> nestedTraceElements(@NotNull DecisionTreeTrace trace) {
+        List<DecisionTreeTraceElement<?, ?>> elements = new ArrayList<>();
+        appendNestedTraceElements(trace, elements);
         return elements;
     }
 
-    private static void _nestedTraceWalk(DecisionTreeTrace trace, List<DecisionTreeTraceElement<?,?>> elements) {
+    private static void appendNestedTraceElements(
+            @NotNull DecisionTreeTrace trace,
+            @NotNull List<DecisionTreeTraceElement<?, ?>> elements) {
         for (DecisionTreeTraceElement<?, ?> element : trace) {
             elements.add(element);
-            for (DecisionTreeTrace subTrace : Objects.requireNonNullElse(element.nestedTraces(), new ArrayList<DecisionTreeTrace>())) {
-                _nestedTraceWalk(subTrace, elements);
+            Collection<DecisionTreeTrace> nested = element.nestedTraces();
+            if (nested != null) {
+                for (DecisionTreeTrace subTrace : nested) {
+                    appendNestedTraceElements(subTrace, elements);
+                }
             }
         }
-    }
-
-    /**
-     * Собрать все объяснения с учетом агрегаций в древовидную структуру
-     * @param type тип объяснения, например объяснение ошибки
-     * @param trace трасса путей интерпретатора по Decision Tree
-     * @param domainModel домен Decision Tree
-     * @param appDomain домен - компонент CompPrehension
-     * @param lang язык пользователя
-     * @return объект объяснения в виде агрегированных в него других объяснений
-     */
-    public static Explanation collectExplanationsFromTrace(Explanation.Type type,
-                                                           DecisionTreeTrace trace,
-                                                           DomainModel domainModel,
-                                                           DecisionTreeReasoningDomain appDomain,
-                                                           Language lang) {
-        DomainTermAnnotationProcessor annotationProcessor = null;
-        if (appDomain.getTermDictionary().isPresent()) {
-            annotationProcessor = new DomainTermAnnotationProcessor(appDomain.getTermDictionary().get(), lang.toLocale());
-        }
-        Explanation result = Explanation.aggregate(type, collectExplanations(type, trace, null,
-                AggregationPolicy.Default,
-                domainModel, annotationProcessor, lang));
-        String prefix = Explanation.getCommonPrefix(result.getChildren(), "");
-        if (result.getChildren().size() > 1 && !prefix.isEmpty()) {
-            result.setRawMessage(new HyperText(prefix.trim().concat(":")));
-        }
-        // Если в ветви все объяснения принадлежат одному навыку, то у всей ветви этот навык
-        if (result.getChildren().stream().map(Explanation::getKnowledgeNames).collect(Collectors.toSet()).size() == 1) {
-            result.setCurrentKnowledgeName(result.getChildren().getFirst().getCurrentKnowledgeName());
-        }
-        reduceSimilarExplanations(result.getChildren(), type, lang);
-        return result;
     }
 
     /**
@@ -197,7 +147,7 @@ public class DecisionTreeReasonerBackend
                     && isHypothesisAggregation(aggregation);
             var branches = isHypothesis
                     ? explainingHypothesisBranches((AggregationDecisionTreeTraceElement<?>) element)
-                    : explainedNestedTraces(element);
+                    : DecisionTreeExplanationCollector.getExplainingTraces(element);
             if (branches.isEmpty()) {
                 continue;
             }
@@ -237,37 +187,34 @@ public class DecisionTreeReasonerBackend
     }
 
     /** Вердикт по всей трассе, ход мысли в которой не установлен. */
-    private static @NotNull Judgement.Verdict makeVerdict(@NotNull DecisionTreeTrace trace,
-                                                          @NotNull LearningSituation situation,
-                                                          boolean isAnswerCorrect,
-                                                          int stepsLeft,
-                                                          @NotNull DomainModel domainModel,
-                                                          @NotNull DecisionTreeReasoningDomain appDomain,
-                                                          @NotNull Language lang) {
-        // Ответ, после которого шагов не осталось, завершает задачу: ошибок в нём быть не может.
-        if (stepsLeft == 0) {
-            return new Judgement.Verdict(true, Explanation.empty(Explanation.Type.HINT), List.of(),
-                    collectAppliedLaws(trace), stepsLeft);
+    private static @NotNull Judgement.Verdict makeVerdict(@NotNull QuestionData question, @NotNull Output output,
+                                                          @NotNull Interface adapter, boolean isAnswerCorrect,
+                                                          boolean hasHypotheses, int stepsLeft, @NotNull Language lang) {
+        var trace = output.results();
+        var domain = adapter.getDomain();
+        var type = isAnswerCorrect ? Explanation.Type.HINT : Explanation.Type.ERROR;
+        var explanation = DecisionTreeExplanationCollector.collect(type, trace, output.situation().getDomainModel(),
+                domain.getTermDictionary().orElse(null), lang);
+        var appliedKnowledge = LeafEngagedSkillsExtractor.extract(trace).getCorrectlyApplied().stream().sorted().toList();
+        if (isAnswerCorrect) {
+            return new Judgement.Verdict(true, explanation, List.of(), appliedKnowledge, stepsLeft,
+                    adapter.collectAcceptedState(question, output));
         }
-        var explanation = collectExplanationsFromTrace(Explanation.Type.ERROR, trace, domainModel, appDomain, lang);
-        var violations = isAnswerCorrect ? List.<ViolationData>of()
-                : explanation.getKnowledgeNames().stream().map(DecisionTreeReasonerBackend::makeViolation).toList();
-        // К неверному ответу не ведёт ни одно рассуждение студента: запасные выводы объясняют развилки правильного
-        // решения и к ответу отношения не имеют, поэтому студенту говорится только, что ответ неверен.
-        // Навыки, на которых решение разошлось с ответом, остаются нарушенными.
-        if (!isAnswerCorrect && hasHypotheses(trace)) {
-            var statement = makeErrorStatement(trace.getResultingElement().getNode().getDecisionTree(), situation, appDomain, lang);
-            if (explanation.getKnowledgeNames().size() == 1) {
-                statement.setCurrentKnowledgeName(explanation.getKnowledgeNames().iterator().next());
+        var violations = explanation.getKnowledgeNames().stream().map(DecisionTreeReasonerBackend::makeViolation).toList();
+        if (violations.isEmpty()) {
+            throw new ReasoningException("Rejected answer has no diagnosed violation for question "
+                    + question.getContent().getQuestionName());
+        }
+        if (hasHypotheses) {
+            // Запасные выводы объясняют правильное решение. Если ни одно рассуждение не привело к ответу,
+            // студент видит только сообщение об ошибке, а нарушенные навыки учитываются.
+            var statement = makeErrorStatement(trace.getResultingNode().getDecisionTree(), output.situation(), domain, lang);
+            if (violations.size() == 1) {
+                statement.setCurrentKnowledgeName(violations.getFirst().getKnowledgeName());
             }
             explanation = statement;
         }
-        return new Judgement.Verdict(isAnswerCorrect, explanation, violations, collectAppliedLaws(trace), stepsLeft);
-    }
-
-    private static boolean hasHypotheses(@NotNull DecisionTreeTrace trace) {
-        return nestedTraceElements(trace).stream().anyMatch(element ->
-                element instanceof AggregationDecisionTreeTraceElement<?> aggregation && isHypothesisAggregation(aggregation));
+        return new Judgement.Verdict(false, explanation, violations, appliedKnowledge, stepsLeft);
     }
 
     /** Рассуждения, которыми студент мог прийти к ответу: по одному на каждый путь, объяснивший ответ. */
@@ -383,10 +330,11 @@ public class DecisionTreeReasonerBackend
             }
             prefix = TemplatingUtils.interpret(misreasoningPrefix.toString(), situation, localizationCode, Map.of());
         } else {
-            prefix = Interface.getCommonExplanationPrefix(situation, tree, type, localizationCode);
+            prefix = TemplatingUtils.interpret(DecisionTreeExplanationCollector.resolveCommonExplanationPrefixTemplate(tree, type, localizationCode),
+                    situation, localizationCode, Map.of());
         }
         var explanation = new Explanation(type,
-                prefix + String.join(" " + utilLoc.get(localizationCode).get("besides"), explanations));
+                prefix + String.join(" " + DecisionTreeExplanationCollector.getMessage("explanation.besides", lang) + " ", explanations));
         explanation.setCurrentKnowledgeName(firstStep.getNode().getMetadata().getString("skill"));
         return annotateTerms(explanation, appDomain, lang);
     }
@@ -400,24 +348,18 @@ public class DecisionTreeReasonerBackend
         return skill;
     }
 
-    private static @NotNull ViolationData makeViolation(@NotNull String lawName) {
+    private static @NotNull ViolationData makeViolation(@NotNull String knowledgeName) {
         var violation = new ViolationData();
-        violation.setKnowledgeName(lawName);
+        violation.setKnowledgeName(knowledgeName);
         violation.setViolationFacts(new ArrayList<>());
         return violation;
     }
 
-    private static @NotNull List<String> collectAppliedLaws(@NotNull DecisionTreeTrace trace) {
-        return LeafEngagedSkillsExtractor.extract(trace).getCorrectlyApplied().stream().sorted().toList();
-    }
-
     private static @NotNull Explanation annotateTerms(@NotNull Explanation explanation,
-                                                      @NotNull DecisionTreeReasoningDomain appDomain,
+                                                      @NotNull DecisionTreeReasoningDomain domain,
                                                       @NotNull Language lang) {
-        if (appDomain.getTermDictionary().isPresent()) {
-            explanation.setRawMessage(new HyperText(new DomainTermAnnotationProcessor(appDomain.getTermDictionary().get(),
-                    lang.toLocale()).apply(explanation.getRawMessage().toString(), new DomainTermTooltipVisualizer())));
-        }
+        domain.getTermDictionary().ifPresent(dictionary -> DecisionTreeExplanationCollector.annotateTerms(
+                explanation, new DomainTermAnnotationProcessor(dictionary, lang.toLocale())));
         return explanation;
     }
 
@@ -462,155 +404,16 @@ public class DecisionTreeReasonerBackend
         return TemplatingUtils.interpret(template.toString(), situation, localizationCode, Map.of());
     }
 
-    // Агрегацию объясняют только ветви с её же итогом: при верном итоге or/hyp ошибки неподошедших ветвей
-    // не показываются, при ошибочном итоге and — подсказки удачных ветвей. And без вывода с ошибочной частью —
-    // чужое допущение, к ответу не ведущее: объяснять в нём нечего, иначе необъяснённый ответ получил бы объяснения
-    // чужих допущений. Без ошибочной части это рассуждение правильного решения, и его запасной вывод объясняет ответ.
-    private static Collection<DecisionTreeTrace> explainedNestedTraces(DecisionTreeTraceElement<?, ?> element) {
-        if (element instanceof AggregationDecisionTreeTraceElement<?> aggregation) {
-            if (aggregation.getNode().getAggregationMethod() == AggregationMethod.AND
-                    && aggregation.getNodeResult() == BranchResult.NULL
-                    && aggregation.nestedTraces().stream().anyMatch(branch -> branch.getBranchResult() == BranchResult.ERROR)) {
-                return List.of();
-            }
-            return aggregation.nestedTraces().stream()
-                    .filter(branch -> branch.getBranchResult() == aggregation.getNodeResult())
-                    .toList();
-        }
-        return Objects.requireNonNullElse(element.nestedTraces(), List.of());
-    }
-
-    // Рекурсивный сбор объяснений для очередной трассы дерева
-    private static List<Explanation> collectExplanations(Explanation.Type type,
-                                                         DecisionTreeTrace trace,
-                                                         Explanation parent,
-                                                         AggregationPolicy policy,
-                                                         DomainModel domain,
-                                                         DomainTermAnnotationProcessor annotationProcessor,
-                                                         Language lang) {
-        List<Explanation> traceExplanations = new ArrayList<>(); // временный буфер
-        for (DecisionTreeTraceElement<?, ?> element : trace) {
-            LearningSituation learningSituation = new LearningSituation(domain, element.getVariablesSnapshot());
-            Explanation explanation = null;
-            if (Objects.requireNonNullElse(element.nestedTraces(), new ArrayList<DecisionTreeTrace>()).isEmpty()
-                    && element.getNode() instanceof BranchResultNode res
-                    && (type == Explanation.Type.ERROR) != element.getNodeResult().equals(BranchResult.CORRECT)
-                    && element.getNode().getMetadata().containsAny("explanation")) {
-                // одиночное объяснение по заданному типу объяснения
-                explanation = Interface.extractExplanation(res,
-                        lang.toLocaleString(), learningSituation);
-            }
-            if (explanation != null) {
-                if (annotationProcessor != null) {
-                    var annotatedMessage = annotationProcessor.apply(explanation.getRawMessage().toString(), new DomainTermTooltipVisualizer());
-                    explanation.setRawMessage(new HyperText(annotatedMessage));
-                }
-                traceExplanations.add(explanation);
-            } else {
-                // Элемент трассы может включать другие трассы
-                Explanation newParent = parent;
-                AggregationPolicy newPolicy = policy;
-                if (element.getNode() instanceof AggregationNode agg && agg.getAggregationMethod().equals(AggregationMethod.AND)) {
-                    newPolicy = AggregationPolicy.SimAND;
-                    if (type == Explanation.Type.HINT && policy != newPolicy) {
-                        // Для Sim:AND и подсказок элементы агрегаций должны быть объединены, если только он не находится в агрегации AND уже
-                        newParent = new Explanation(type, ":");
-                        traceExplanations.add(newParent);
-                    }
-                } else if (element.getNode() instanceof AggregationNode agg && agg.getAggregationMethod().equals(AggregationMethod.OR)) {
-                    newPolicy = AggregationPolicy.SimOR;
-                    if (type == Explanation.Type.ERROR && policy != newPolicy) {
-                        // Для Sim:OR и ошибок элементы агрегаций должны быть объединены в новую ветвь, если только он не находится в агрегации OR уже
-                        String msg = String.format("<i>%s</i>", utilLoc.get(lang.toLocaleString()).get("orAlsoHint"));
-                        newParent = new Explanation(type, msg);
-                        traceExplanations.add(newParent);
-                    }
-                }
-                // Собрать с дочерних трасс элементы
-                for (DecisionTreeTrace subTrace : explainedNestedTraces(element)) {
-                    traceExplanations.addAll(collectExplanations(type, subTrace, newParent, newPolicy, domain,
-                            annotationProcessor, lang));
-                }
-                // Если в агрегированной ветви один элемент - хранить в буфере только его, а если вообще нет элементов - удалить ветвь
-                if (newParent != null && (newParent.getChildren().isEmpty() || newParent.getChildren().size() == 1)) {
-                    traceExplanations.remove(newParent);
-                    if (newParent.getChildren().size() == 1) traceExplanations.add(newParent.getChildren().getFirst());
-                }
-            }
-        }
-
-        if (parent == null) {
-            ArrayList<Explanation> list = new ArrayList<>(traceExplanations.stream()
-                    .filter(e -> !e.isEmpty())
-                    .toList());
-            reduceSimilarExplanations(list, type, lang);
-            return list;
-        } else {
-            parent.getChildren().addAll(traceExplanations.stream()
-                    .filter(e -> !e.isEmpty())
-                    .toList());
-            reduceSimilarExplanations(parent.getChildren(), type, lang);
-            // Если в ветви все объяснения принадлежат одному навыку, то у всей ветви этот навык
-            if (parent.getChildren().stream().map(Explanation::getKnowledgeNames).collect(Collectors.toSet()).size() == 1) {
-                parent.setCurrentKnowledgeName(parent.getChildren().getFirst().getCurrentKnowledgeName());
-            }
-            return List.of();
-        }
-    }
-
-    // Сокращает число схожих объяснений (схожесть по навыкам) в списке/ветви, схожие элементы заменяются подсказкой с числом
-    private static void reduceSimilarExplanations(Collection<Explanation> explanations, Explanation.Type type, Language lang) {
-        Map<String, Integer> skillCounter = new HashMap<>();
-        List<Explanation> deleteCandidates = new ArrayList<>();
-        for (Explanation item : explanations) {
-            int total = skillCounter.getOrDefault(item.getCurrentKnowledgeName(), 0) + 1;
-            skillCounter.put(item.getCurrentKnowledgeName(), total);
-            if (total > MAX_SIMILAR_EXPLANATION_COUNT && item.getCurrentKnowledgeName() != null) {
-                deleteCandidates.add(item);
-            }
-        }
-        explanations.removeAll(deleteCandidates);
-        if (!deleteCandidates.isEmpty()) {
-            String skipTemplate = type == Explanation.Type.ERROR ? utilLoc.get(lang.toLocaleString()).get("moreErrorHint") :
-                    utilLoc.get(lang.toLocaleString()).get("moreHint");
-            skipTemplate = String.format(skipTemplate, deleteCandidates.size());
-            explanations.add(new Explanation(type, String.format("<i>%s</i>", skipTemplate)));
-        }
-    }
-
-    private static String interpretExplanationTemplate(DecisionTreeElement node,
-                                                       Explanation.Type type,
-                                                       String localizationCode,
-                                                       LearningSituation learningSituation) {
-        Object explanation = node.getMetadata().get(localizationCode, "explanation");
-        String prefix = Interface.getCommonExplanationPrefix(learningSituation, node.getDecisionTree(), type, localizationCode);
-        String explanationTemplate = explanation == null ? "WRONG" : prefix.concat(explanation.toString());
-        String expanded = TemplatingUtils.interpret(explanationTemplate, learningSituation, localizationCode, Map.of());
-        {
-            if (expanded.contains("операто ")) {
-                // Fix spelling (note the space at the end).
-                expanded = expanded.replace("операто ", "оператор ");
-            }
-            if (expanded.contains("operato ")) {
-                // Fix spelling (note the space at the end).
-                expanded = expanded.replace("operato ", "operator ");
-            }
-        }
-        return expanded;
-    }
-
-    private static @NotNull LearningSituation makeSituation(@NotNull Input input) {
-        return new LearningSituation(
-            input.situationDomainModel,
-            LearningSituation.collectDecisionTreeVariables(input.situationDomainModel),
-            input.solvingModel
-        );
-    }
-
     @Override
     public DecisionTreeReasonerBackend.Output judge(Input questionData) {
+        DomainModel situationModel = questionData.situationDomainModel;
         DecisionTree decisionTree = questionData.decisionTree;
-        LearningSituation situation = makeSituation(questionData);
+
+        LearningSituation situation = new LearningSituation(
+            situationModel,
+            LearningSituation.collectDecisionTreeVariables(situationModel),
+            questionData.solvingModel
+        );
 
         if(situation.getDecisionTreeVariables().keySet().containsAll(
             decisionTree.getVariables().stream().map(TypedVariable::getVarName).collect(Collectors.toSet())
@@ -639,26 +442,44 @@ public class DecisionTreeReasonerBackend
         DecisionTreeReasoningDomain getDomain();
 
         @Override
-        default @NotNull Judgement interpretJudgeOutput(
-            QuestionData judgedQuestion,
-            Output backendOutput,
-            Language language
-        ) {
+        default @NotNull Judgement interpretJudgeOutput(@NotNull QuestionData judgedQuestion, @NotNull Output backendOutput,
+                                                       int submittedAnswerCount, @NotNull Language language) {
             if (!backendOutput.isReasoningDone) {
                 return interpretJudgeNotPerformed(judgedQuestion, backendOutput.situation, language);
             }
             var trace = backendOutput.results;
-            var domainModel = backendOutput.situation.getDomainModel();
-            boolean isAnswerCorrect = isCorrectAnswer(trace);
-            int stepsLeft = countStepsLeft(judgedQuestion, backendOutput, isAnswerCorrect);
-            var paths = collectHypothesisPaths(trace);
-            if (paths.isEmpty()) {
-                return makeVerdict(trace, backendOutput.situation, isAnswerCorrect, stepsLeft, domainModel, getDomain(), language);
+            boolean hasHypotheses = false;
+            for (var element : nestedTraceElements(trace)) {
+                var metadata = element.getNode().getMetadata();
+                if (Boolean.TRUE.equals(metadata.get("exception"))) {
+                    QuestionMetadataData questionMetadata = judgedQuestion.getContent().getMetadata();
+                    Integer metadataId = questionMetadata != null ? questionMetadata.getId() : null;
+                    String message = "Reasoning failed for question (metadata id: %s): exception %s"
+                            .formatted(metadataId, metadata.get("exceptionName"));
+                    Object line = metadata.get("line");
+                    if (line != null) {
+                        message += " [line=" + line + "]";
+                    }
+                    throw new ReasoningException(message);
+                }
+                if (element instanceof AggregationDecisionTreeTraceElement<?> aggregation && isHypothesisAggregation(aggregation)) {
+                    hasHypotheses = true;
+                }
             }
-            return new Judgement.Reasoned(makeReasonings(paths, isAnswerCorrect, domainModel, getDomain(), language),
-                    makeInquiry(trace.getResultingElement().getNode().getDecisionTree(), backendOutput.situation,
-                            isAnswerCorrect, getDomain(), language),
-                    stepsLeft);
+
+            boolean isAnswerCorrect = isCorrectAnswer(trace);
+            int stepsLeft = countStepsLeft(judgedQuestion, backendOutput, isAnswerCorrect, submittedAnswerCount);
+            if (hasHypotheses) {
+                var paths = collectHypothesisPaths(trace);
+                if (!paths.isEmpty()) {
+                    var situation = backendOutput.situation;
+                    var reasonings = makeReasonings(paths, isAnswerCorrect, situation.getDomainModel(), getDomain(), language);
+                    var inquiry = makeInquiry(trace.getResultingNode().getDecisionTree(), situation, isAnswerCorrect, getDomain(), language);
+                    return new Judgement.Reasoned(reasonings, inquiry, stepsLeft,
+                            isAnswerCorrect ? collectAcceptedState(judgedQuestion, backendOutput) : null);
+                }
+            }
+            return makeVerdict(judgedQuestion, backendOutput, this, isAnswerCorrect, hasHypotheses, stepsLeft, language);
         }
 
         /**
@@ -674,51 +495,13 @@ public class DecisionTreeReasonerBackend
         );
 
         /** Сколько шагов решения осталось после ответа. */
-        int countStepsLeft(@NotNull QuestionData judgedQuestion, @NotNull Output backendOutput, boolean isAnswerCorrect);
+        int countStepsLeft(@NotNull QuestionData judgedQuestion, @NotNull Output backendOutput,
+                           boolean isAnswerCorrect, int submittedAnswerCount);
 
-        static String getCommonExplanationPrefix(LearningSituation situation,
-                                                        DecisionTree dt,
-                                                        Explanation.Type type, String localizationCode) {
-            Object meta = dt.getMainBranch().getMetadata().get(localizationCode,
-                    (type == Explanation.Type.HINT ? "hint" : "error") + "_prefix");
-            String rawPrefix = meta != null ? meta.toString() : "";
-            String expanded = TemplatingUtils.interpret(rawPrefix, situation, localizationCode, Map.of());
-            {
-                if (expanded.contains("операто ")) {
-                    // Fix spelling (note the space at the end).
-                    expanded = expanded.replace("операто ", "оператор ");
-                }
-                if (expanded.contains("operato ")) {
-                    // Fix spelling (note the space at the end).
-                    expanded = expanded.replace("operato ", "operator ");
-                }
-            }
-            return expanded;
-        }
-
-        static boolean isCorrectAnswer(@NotNull DecisionTreeTrace trace) {
-            if (List.of(Boolean.TRUE, true, BranchResult.CORRECT).contains(trace.getBranchResult())) {
-                return true;
-            }
-            return false;
-        }
-
-        static Explanation extractExplanation(BranchResultNode resultNode,
-                                              String localizationCode,
-                                              LearningSituation learningSituation){
-            Explanation.Type type = resultNode.getValue() == BranchResult.CORRECT ?
-                    Explanation.Type.HINT : Explanation.Type.ERROR;
-            Explanation expl = new Explanation(type,
-                    interpretExplanationTemplate(resultNode, type, localizationCode, learningSituation));
-            if (resultNode.getMetadata().containsAny("skill")) {
-                String skillName = resultNode.getMetadata().getString("skill");
-                expl.setCurrentKnowledgeName(skillName);
-            }
-            if (resultNode.getMetadata().containsAny("muted")
-                    && resultNode.getMetadata().get("muted").toString().toLowerCase().trim().equals("true")) {
-                expl.setMuted(true);
-            }
-            return expl;
+        /** Снимок решения после верного шага. Домен может достроить трассу после сбора объяснений. */
+        default @Nullable List<BackendFactData> collectAcceptedState(@NotNull QuestionData judgedQuestion,
+                                                                    @NotNull Output backendOutput) {
+            return null;
         }
 
         @Override

@@ -51,6 +51,7 @@ class ProgrammingLanguageExpressionDTDomainSupplementaryQuestionsTest {
     private static final Language LANGUAGE = Language.RUSSIAN;
     private static final int MAX_DISCUSSION_TURNS = 30;
     private static final Pattern LATIN = Pattern.compile("[A-Za-z]");
+    private static final Pattern CYRILLIC = Pattern.compile("[А-Яа-яЁё]");
     private static final Pattern CODE = Pattern.compile("<code>.*?</code>");
 
     // ---- ошибка порядка операторов ----
@@ -448,6 +449,28 @@ class ProgrammingLanguageExpressionDTDomainSupplementaryQuestionsTest {
         assertEquals(SupplementaryFeedbackDto.Action.ContinueManual, feedback.getFeedback().getAction());
     }
 
+    /** Наводящий диалог с оператором «-» корректно склоняет его по-русски и сохраняет английский текст без смешения языков. */
+    @Test
+    void minusOperatorSupplementaryDiscussionIsCleanInRussianAndEnglish() {
+        // Arrange.
+        var question = bankQuestion(PARENTHESES_AND_UNARY_MINUS);
+        var mistake = interaction(question, operator(question, "&"));
+
+        // Act.
+        var ru = discussUntilTheEnd(question.withInteraction(mistake), mistake, List::getFirst, List::getFirst, Language.RUSSIAN);
+        var en = discussUntilTheEnd(question.withInteraction(mistake), mistake, List::getFirst, List::getFirst, Language.ENGLISH);
+
+        // Assert.
+        assertEquals(SupplementaryFeedbackDto.Action.Finish, ru.last().getAction());
+        assertEquals(SupplementaryFeedbackDto.Action.Finish, en.last().getAction());
+        assertTrue(ru.shownTexts().stream().anyMatch(text -> text.contains("оператора <code>-</code> на позиции 4")),
+                ru.shownTexts().toString());
+        assertEquals(List.of(), ru.shownTexts().stream().filter(text -> LATIN.matcher(withoutMarkup(text)).find()).toList());
+        assertTrue(en.shownTexts().stream().anyMatch(text -> text.contains("operator <code>-</code> at position 4")),
+                en.shownTexts().toString());
+        assertEquals(List.of(), en.shownTexts().stream().filter(text -> CYRILLIC.matcher(withoutMarkup(text)).find()).toList());
+    }
+
     // ---- вспомогательное ----
 
     private static GeneratedQuestionData question(SupplementaryResponseGenerationResult result) {
@@ -512,12 +535,19 @@ class ProgrammingLanguageExpressionDTDomainSupplementaryQuestionsTest {
     private static Discussion discussUntilTheEnd(QuestionData main, QuestionInteractionData mistake,
                                                  Function<List<AnswerObjectData>, AnswerObjectData> singleChoice,
                                                  Function<List<AnswerObjectData>, AnswerObjectData> matchingGroup) {
+        return discussUntilTheEnd(main, mistake, singleChoice, matchingGroup, LANGUAGE);
+    }
+
+    private static Discussion discussUntilTheEnd(QuestionData main, QuestionInteractionData mistake,
+                                                 Function<List<AnswerObjectData>, AnswerObjectData> singleChoice,
+                                                 Function<List<AnswerObjectData>, AnswerObjectData> matchingGroup,
+                                                 Language language) {
         var questions = new ArrayList<QuestionContentData>();
         var shownTexts = new ArrayList<String>();
         var feedbacks = new ArrayList<SupplementaryFeedbackDto>();
         SupplementaryStepData step = null;
         for (int turn = 0; turn < MAX_DISCUSSION_TURNS; turn++) {
-            var next = domain().makeSupplementaryQuestion(main, step, new ViolationData(), LANGUAGE);
+            var next = domain().makeSupplementaryQuestion(main, step, new ViolationData(), language);
             SupplementaryFeedbackDto feedback;
             NewSupplementaryStepData newStep;
             var onAnswer = !(next.getResponse() instanceof SupplementaryResponse.Feedback);
@@ -530,7 +560,7 @@ class ProgrammingLanguageExpressionDTDomainSupplementaryQuestionsTest {
                 shownTexts.add(content.getQuestionText());
                 content.getAnswerObjects().forEach(answer -> shownTexts.add(answer.getHyperText()));
                 var judged = domain().judgeSupplementaryQuestion(main, stepContext(mistake, next.getNewStep()),
-                        anyAnswer(content, singleChoice, matchingGroup), LANGUAGE);
+                        anyAnswer(content, singleChoice, matchingGroup), language);
                 feedback = judged.getFeedback();
                 newStep = judged.getNewStep();
             }

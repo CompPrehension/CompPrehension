@@ -18,6 +18,8 @@ import java.util.Optional;
 
 public abstract class DecisionTreeReasoningDomain extends DomainBase {
 
+    private static final DecisionTreeReasonerBackend BACKEND = new DecisionTreeReasonerBackend();
+
     @Override
     public @NotNull Collection<? extends DomainKnowledge> getKnowledge() {
         return getAllSkills();
@@ -50,8 +52,8 @@ public abstract class DecisionTreeReasoningDomain extends DomainBase {
     public @NotNull Judgement judgeAnswer(@NotNull QuestionData question, @NotNull List<? extends AnswerData> responses,
                                           @NotNull List<Tag> tags, @NotNull Language language) {
         var backendInterface = getBackendInterface();
-        var output = new DecisionTreeReasonerBackend().judge(backendInterface.prepareBackendInfoForJudge(question, responses, tags));
-        return backendInterface.interpretJudgeOutput(question, output, language);
+        var output = BACKEND.judge(backendInterface.prepareBackendInfoForJudge(question, responses, tags));
+        return backendInterface.interpretJudgeOutput(question, output, responses.size(), language);
     }
 
     public Optional<DomainTermDictionary> getTermDictionary() {

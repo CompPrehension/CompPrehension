@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                       http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.5.xsd">
+
+    <changeSet id="2026-12-03-01-question-state-facts" author="Dmitry Shashkov">
+        <sql>
+            alter table question
+                add column state_facts json null;
+        </sql>
+        <rollback>
+            <sql>
+                alter table question
+                    drop column state_facts;
+            </sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

@@ -77,8 +77,8 @@ public class DataFlowDTDomain extends DecisionTreeReasoningDomain {
     private final DomainSolvingModel domainSolvingModel = DomainSolvingModelLoader.loadFromClasspath(
             this.getClass().getClassLoader(),
             DOMAIN_MODEL_LOCATION,
-            DomainSolvingModel.BuildMethod.DICT_RDF
-    ).validate(false);
+            DomainSolvingModel.BuildMethod.DICT_RDF, true
+    );
 
     @Getter
     private final DecisionTreeInterface backendInterface = new DecisionTreeInterface();
@@ -556,7 +556,7 @@ public class DataFlowDTDomain extends DecisionTreeReasoningDomain {
         }
 
         @Override
-        public Judgement interpretJudgeOutput(QuestionData judgedQuestion, DecisionTreeReasonerBackend.Output backendOutput, Language language) {
+        public Judgement interpretJudgeOutput(QuestionData judgedQuestion, DecisionTreeReasonerBackend.Output backendOutput, int submittedAnswerCount, Language language) {
             var realDomain = DataFlowDTDomain.this;
 
             if(!backendOutput.isReasoningDone()){
@@ -599,7 +599,7 @@ public class DataFlowDTDomain extends DecisionTreeReasoningDomain {
         @Override
         public int countStepsLeft(@NotNull QuestionData judgedQuestion,
                                   @NotNull DecisionTreeReasonerBackend.Output backendOutput,
-                                  boolean isAnswerCorrect) {
+                                  boolean isAnswerCorrect, int submittedAnswerCount) {
             return calculateLeftInteractions(backendOutput.situation());
         }
 

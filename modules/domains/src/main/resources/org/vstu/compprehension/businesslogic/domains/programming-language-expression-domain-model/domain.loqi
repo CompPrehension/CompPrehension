@@ -26,21 +26,25 @@ enum ExpectedValue {
 enum OperandPlacement {
 	left [
 		RU.localizedName = "левый" ;
+		RU.localizedNameCases = "левый|левого|левому|левый|левым|левом" ;
 		EN.localizedName = "left" ;
 		TEMPLATING_ID = 24 ;
 	],
 	right [
 		RU.localizedName = "правый" ;
+		RU.localizedNameCases = "правый|правого|правому|правый|правым|правом" ;
 		EN.localizedName = "right" ;
 		TEMPLATING_ID = 25 ;
 	],
 	center [
 		RU.localizedName = "центральный" ;
+		RU.localizedNameCases = "центральный|центрального|центральному|центральный|центральным|центральном" ;
 		EN.localizedName = "center" ;
 		TEMPLATING_ID = 26 ;
 	],
 } [
 	RU.localizedName = "положение операнда" ;
+	RU.localizedNameCases = "положение|положения|положению|положение|положением|положении" ;
 	EN.localizedName = "operand position" ;
 	TEMPLATING_ID = 23 ;
 ]
@@ -150,6 +154,7 @@ class element {
 	rel has(token) : {1 -> *} ;
 } [
 	RU.localizedName = "элемент" ;
+	RU.localizedNameCases = "элемент|элемента|элементу|элемент|элементом|элементе" ;
 	EN.localizedName = "element" ;
 	TEMPLATING_ID = 28 ;
 ]
@@ -159,6 +164,7 @@ class language {
 
 } [
 	RU.localizedName = "язык программирования" ;
+	RU.localizedNameCases = "язык|языка|языку|язык|языком|языке" ;
 	EN.localizedName = "programming Language" ;
 	TEMPLATING_ID = 27 ;
 ]
@@ -175,6 +181,7 @@ class token {
 	rel isFurtherFromThan(token, token) : further to leftOf ;
 } [
 	RU.localizedName = "токен" ;
+	RU.localizedNameCases = "токен|токена|токену|токен|токеном|токене" ;
 	EN.localizedName = "token" ;
 	TEMPLATING_ID = 29 ;
 ]
@@ -188,6 +195,7 @@ class operand : element {
 	countOfTokens = 1 ;
 } [
 	RU.localizedName = "операнд" ;
+	RU.localizedNameCases = "операнд|операнда|операнду|операнд|операндом|операнде" ;
 	EN.localizedName = "operand" ;
 	TEMPLATING_ID = 30 ;
 ]
@@ -199,6 +207,7 @@ class parenthesis : element {
 	text = "(" ;
 	token2text = ")" ;
 	RU.localizedName = "скобки" ;
+	RU.localizedNameCases = "скобки|скобок|скобкам|скобки|скобками|скобках" ;
 	EN.localizedName = "parenthesis" ;
 	TEMPLATING_ID = 31 ;
 ]
@@ -208,6 +217,7 @@ class separator : element {
 	countOfTokens = 1 ;
 } [
 	RU.localizedName = "разделитель" ;
+	RU.localizedNameCases = "разделитель|разделителя|разделителю|разделитель|разделителем|разделителе" ;
 	EN.localizedName = "separator" ;
 	TEMPLATING_ID = 32 ;
 ]
@@ -228,6 +238,7 @@ class operator : operand {
 
 } [
 	RU.localizedName = "оператор" ;
+	RU.localizedNameCases = "оператор|оператора|оператору|оператор|оператором|операторе" ;
 	EN.localizedName = "operator" ;
 	TEMPLATING_ID = 33 ;
 ]

@@ -60,6 +60,7 @@ class QuestionMapperImpl implements QuestionMapper {
                 .createdAt(question.getCreatedAt())
                 .content(content)
                 .interactions(interactionsData)
+                .stateFacts(question.getStateFacts())
                 .build();
     }
 

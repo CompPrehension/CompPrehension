@@ -20,29 +20,40 @@ public class QuestionData {
     @Nullable Date createdAt;
     @NotNull QuestionContentData content;
     @NotNull List<QuestionInteractionData> interactions;
+    /** Состояние решения после последнего верного взаимодействия; null, если домен его не сохранил. */
+    @Nullable List<BackendFactData> stateFacts;
 
     @Builder(toBuilder = true)
     public QuestionData(@Nullable Long id,
                         @Nullable Date createdAt,
                         @NotNull QuestionContentData content,
-                        @Nullable List<QuestionInteractionData> interactions) {
+                        @Nullable List<QuestionInteractionData> interactions,
+                        @Nullable List<BackendFactData> stateFacts) {
         this.id = id;
         this.createdAt = createdAt;
         this.content = Objects.requireNonNull(content, "content");
         this.interactions = interactions == null || interactions.isEmpty()
                 ? List.of()
                 : Collections.unmodifiableList(new ArrayList<>(interactions));
+        this.stateFacts = stateFacts == null ? null : List.copyOf(stateFacts);
     }
 
     public static @NotNull QuestionData of(@NotNull QuestionContentData content) {
-        return new QuestionData(null, null, content, null);
+        return new QuestionData(null, null, content, null, null);
     }
 
     public @NotNull QuestionData withContent(@NotNull QuestionContentData newContent) {
-        return new QuestionData(id, createdAt, newContent, interactions);
+        return new QuestionData(id, createdAt, newContent, interactions, stateFacts);
     }
 
+    /** Вопрос с ещё одним взаимодействием, после которого домен не сохранил состояние решения. */
     public @NotNull QuestionData withInteraction(@NotNull QuestionInteractionData interaction) {
+        return withInteraction(interaction, null);
+    }
+
+    /** Верное взаимодействие заменяет состояние решения своим, неверное его не меняет. */
+    public @NotNull QuestionData withInteraction(@NotNull QuestionInteractionData interaction,
+                                                 @Nullable List<BackendFactData> interactionStateFacts) {
         Set<Long> movedResponseIds = interaction.getResponses().stream()
                 .map(ResponseData::getId)
                 .filter(Objects::nonNull)
@@ -53,7 +64,8 @@ public class QuestionData {
             updated.add(withoutResponses(previous, movedResponseIds));
         }
         updated.add(interaction);
-        return new QuestionData(id, createdAt, content, updated);
+        return new QuestionData(id, createdAt, content, updated,
+                interaction.isCorrect() ? interactionStateFacts : stateFacts);
     }
 
     public @NotNull Optional<QuestionInteractionData> latestCorrectInteraction() {

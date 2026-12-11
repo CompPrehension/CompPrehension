@@ -7,8 +7,9 @@ import its.model.DomainSolvingModel;
 import its.model.definition.*;
 import its.model.definition.loqi.DomainLoqiWriter;
 import its.model.nodes.DecisionTree;
-import org.apache.commons.lang3.tuple.Pair;
 import org.apache.jena.rdf.model.Model;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.vstu.compprehension.businesslogic.Tag;
 import org.vstu.compprehension.businesslogic.domains.ProgrammingLanguageExpressionDTDomain;
 import org.vstu.compprehension.businesslogic.domains.helpers.ProgrammingLanguageExpressionsSolver;
@@ -36,6 +37,14 @@ public class MeaningTreeRDFTransformer {
 
     private static final String DEBUG_DIR = "./modules/core/src/main/resources/" + ProgrammingLanguageExpressionDTDomain.DOMAIN_MODEL_LOCATION;
     private static final String BASE_TTL_PREF = "http://vstu.ru/poas/code#";
+
+    private static final String OPERATOR_RU_CASES = "оператор|оператора|оператору|оператор|оператором|операторе";
+    private static final String OPERAND_RU_CASES = "операнд|операнда|операнду|операнд|операндом|операнде";
+    private static final String PARENTHESIS_RU_CASES = "скобки|скобок|скобкам|скобки|скобками|скобках";
+
+    /** Локализованное имя токена/элемента выражения и падежные формы его русского префикса. */
+    private record LocalizedTokenName(@NotNull String ru, @Nullable String ruCases, @NotNull String en) {
+    }
 
     public record ParsedDomain(DomainModel domainModel, List<Integer> errorPos) {
     }
@@ -164,7 +173,7 @@ public class MeaningTreeRDFTransformer {
         }
         ObjectDef resToken = resTokenFromBase(tokenIndex, resElement);
 
-        Pair<String, String> loc = getLocalizedName(baseToken, complexPairsMap, tokenIndex, classDef);
+        LocalizedTokenName loc = getLocalizedName(baseToken, complexPairsMap, tokenIndex, classDef);
         addLocalizedName(resElement, loc);
         addLocalizedName(resToken, loc);
 
@@ -175,7 +184,7 @@ public class MeaningTreeRDFTransformer {
             Token otherBaseToken = complexPairsMap.get(baseToken);
             int otherTokenIndex = tokens.indexOf(otherBaseToken);
             ObjectDef otherResToken = resTokenFromBase(otherTokenIndex, resElement);
-            Pair<String, String> otherloc = getLocalizedName(otherBaseToken, complexPairsMap, otherTokenIndex, classDef);
+            LocalizedTokenName otherloc = getLocalizedName(otherBaseToken, complexPairsMap, otherTokenIndex, classDef);
             addLocalizedName(otherResToken, otherloc);
 
             baseTokensToTokens.put(otherBaseToken, otherResToken);
@@ -267,15 +276,28 @@ public class MeaningTreeRDFTransformer {
         return map;
     }
 
-    private static void addLocalizedName(ObjectDef object, org.apache.commons.lang3.tuple.Pair<String, String> localization){
-        addMeta(object, "RU", "localizedName", localization.getLeft());
-        addMeta(object, "EN", "localizedName", localization.getRight());
+    private static void addLocalizedName(@NotNull ObjectDef object, @NotNull LocalizedTokenName localization) {
+        addMeta(object, "RU", "localizedName", localization.ru());
+        if (localization.ruCases() != null) {
+            addMeta(object, "RU", "localizedNameCases", localization.ruCases());
+        }
+        addMeta(object, "EN", "localizedName", localization.en());
     }
 
-    private static org.apache.commons.lang3.tuple.Pair<String, String> getLocalizedName(Token baseToken,
-                                                                                        Map<Token, Token> complexPairs,
-                                                                                        int tokenIndex,
-                                                                                        ClassDef classdef) {
+    private static @Nullable String findRussianCaseForms(@NotNull ClassDef classDef) {
+        for (ClassDef current = classDef; current != null; current = current.getParentClass()) {
+            String cases = current.getMetadata().getString("RU", "localizedNameCases");
+            if (cases != null) {
+                return cases;
+            }
+        }
+        return null;
+    }
+
+    private static @NotNull LocalizedTokenName getLocalizedName(Token baseToken,
+                                                                Map<Token, Token> complexPairs,
+                                                                int tokenIndex,
+                                                                ClassDef classdef) {
         String classname = classdef.getName();
         String baseTokens = baseToken.value;
         if (complexPairs.containsKey(baseToken)) {
@@ -283,33 +305,38 @@ public class MeaningTreeRDFTransformer {
             baseTokens = baseTokens.concat(complexPairs.get(baseToken).value);
         }
         String ru;
+        String ruCases;
         String en;
-        if (classname.equals("parenthesis")){
+        if (classname.equals("parenthesis")) {
             ru = "скобки";
+            ruCases = PARENTHESIS_RU_CASES;
             en = "parenthesis";
         } else if (classname.equals("operand")) {
             ru = "операнд " + String.format("<code>%s</code>", baseTokens);
+            ruCases = OPERAND_RU_CASES;
             en = "operand " + String.format("<code>%s</code>", baseTokens);
-        }
-        else if (classname.startsWith("operator")){
+        } else if (classname.startsWith("operator")) {
             if (classdef.getMetadata().get("EN", "localizedName")
                     .toString().endsWith(baseTokens)) {
                 ru = "оператор " + String.format("<code>%s</code>", baseTokens);
+                ruCases = OPERATOR_RU_CASES;
                 en = "operator " + String.format("<code>%s</code>", baseTokens);
             } else {
                 ru = classdef.getMetadata().get("RU", "localizedName")
                         .toString();
+                ruCases = findRussianCaseForms(classdef);
                 en = classdef.getMetadata().get("EN", "localizedName")
                         .toString();
             }
         } else {
             ru = String.format("<code>%s</code>", baseTokens);
+            ruCases = null;
             en = String.format("<code>%s</code>", baseTokens);
         }
         int pos = tokenIndex + 1;
         ru += " на позиции " + pos;
         en += " at position " + pos;
-        return Pair.of(ru, en);
+        return new LocalizedTokenName(ru, ruCases, en);
     }
 
     private static void solveSituation(

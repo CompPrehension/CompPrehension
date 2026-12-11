@@ -33,6 +33,7 @@ public interface DomainToBackendAdapter<BackendInput, BackendOutput, Back extend
     Judgement interpretJudgeOutput(
         QuestionData judgedQuestion,
         BackendOutput backendOutput,
+        int submittedAnswerCount,
         Language language
     );
 

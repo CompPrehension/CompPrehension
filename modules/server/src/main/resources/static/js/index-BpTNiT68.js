@@ -231,7 +231,8 @@ instance.use(initReactI18next).init({
 			error_page_title: "Failed to load",
 			error_page_retry: "Retry",
 			error_boundary_title: "Something went wrong",
-			error_boundary_reload: "Reload the page"
+			error_boundary_reload: "Reload the page",
+			ctrlflow_function_return_dropdown_tooltip: "Which function call is ending here?"
 		} },
 		RU: { translation: {
 			question_header: "Вопрос #{{questionNumber}}",
@@ -425,7 +426,8 @@ instance.use(initReactI18next).init({
 			error_page_title: "Не удалось загрузить",
 			error_page_retry: "Повторить",
 			error_boundary_title: "Что-то пошло не так",
-			error_boundary_reload: "Перезагрузить страницу"
+			error_boundary_reload: "Перезагрузить страницу",
+			ctrlflow_function_return_dropdown_tooltip: "Какой вызов здесь завершается?"
 		} },
 		PL: { translation: {
 			question_header: "Pytanie #{{questionNumber}}",
@@ -589,7 +591,8 @@ instance.use(initReactI18next).init({
 			error_page_title: "Nie udało się załadować",
 			error_page_retry: "Ponów",
 			error_boundary_title: "Coś poszło nie tak",
-			error_boundary_reload: "Odśwież stronę"
+			error_boundary_reload: "Odśwież stronę",
+			ctrlflow_function_return_dropdown_tooltip: "Które wywołanie funkcji tutaj się kończy?"
 		} }
 	},
 	lng: "EN",
@@ -858,7 +861,7 @@ var Modal = (props) => {
 var ModalWrapper = (props) => {
 	const { type, show, onHide, children, size } = props;
 	if (type === "DIALOG") return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-		className: "modal position-static d-block",
+		className: "modal position-static d-block comp-ph-modal-wrapper",
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Modal_default.Dialog, {
 			size,
 			children
@@ -1954,14 +1957,15 @@ var QuestionStore = class {
 		this.setQuestionState("LOADED");
 		if (isLeft(feedbackEither)) {
 			this.setErrorStoreState(feedbackEither.left);
-			return;
+			return false;
 		}
 		this.onAnswerEvaluated(feedbackEither.right);
+		return true;
 	};
 	sendAnswers = async () => {
 		const { question, lastAnswer } = this;
-		if (!question) return;
-		await this.sendAnswersImpl(question.questionId, toJS(lastAnswer));
+		if (!question) return false;
+		return await this.sendAnswersImpl(question.questionId, toJS(lastAnswer));
 	};
 	onAnswersChanged = async (answer, sendAnswers = true) => {
 		this.answersHistory.push(answer);
@@ -1979,13 +1983,13 @@ var QuestionStore = class {
 		if (prevLastAnswer.length > 0) this.answersHistory.push(prevLastAnswer);
 		if (!sendAnswers) return true;
 		try {
-			await this.sendAnswers();
-			return true;
-		} catch {
-			this.lastAnswer = prevLastAnswer;
-			if (prevLastAnswer.length > 0) this.answersHistory.pop();
-			return false;
+			if (await this.sendAnswers()) return true;
+		} catch (error) {
+			this.setErrorStoreState({ message: error instanceof Error ? error.message : String(error) });
 		}
+		this.lastAnswer = prevLastAnswer;
+		if (prevLastAnswer.length > 0) this.answersHistory.pop();
+		return false;
 	};
 	isAnswerChanged = (newAnswer) => {
 		const { lastAnswer, question } = this;
@@ -2390,7 +2394,7 @@ var DragAndDropMatchingQuestionComponent = observer((props) => {
 						className: "me-2 mt-1",
 						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { id: `question_${question.questionId}_answer_${a.id}` })
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { dangerouslySetInnerHTML: { __html: a.text } })]
-				}))
+				}, a.id))
 			}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 				className: "comp-ph-droppable-container comp-ph-question-text",
 				dangerouslySetInnerHTML: { __html: question.text }
@@ -2410,7 +2414,7 @@ var DragAndDropMatchingQuestionComponent = observer((props) => {
 					style: draggableStyle,
 					dangerouslySetInnerHTML: { __html: g.text }
 				})]
-			}))
+			}, g.id))
 		})]
 	})] });
 });
@@ -2455,7 +2459,7 @@ var ComboboxMatchingQuestionComponent = observer((props) => {
 				})
 			})
 		})]
-	})) })] });
+	}, asw.id)) })] });
 });
 var ComboboxMatchingQuestionWithCtxComponent = observer((props) => {
 	const { question, getAnswers, onChanged } = props;
@@ -2652,8 +2656,11 @@ var DndMultiChoiceQuestionComponent = observer((props) => {
 });
 //#endregion
 //#region src/main/js/components/common/question/order-question.tsx
+/** Choice of an answer element, from a host click or from the code of the question text. */
+var ANSWER_EVALUATED_EVENT = "compph:on-answer-evaluated";
 var OrderQuestionComponent = observer((props) => {
 	const { question, getAnswers, onChanged, getFeedback } = props;
+	const { t, i18n } = useTranslation();
 	if (!question.options.requireContext) return null;
 	const { options } = question;
 	const orderNumberOptions = options.orderNumberOptions ?? {
@@ -2666,12 +2673,28 @@ var OrderQuestionComponent = observer((props) => {
 		return originalText;
 	}, [question.text]);
 	(0, import_react.useEffect)(() => {
-		document.querySelectorAll(`#question_${question.questionId} [data-answer-id]`).forEach((e) => {
-			const id = +(e.getAttribute("data-answer-id") ?? "");
-			e.addEventListener("click", () => onChanged([...getAnswers(), {
+		const root = document.getElementById(`question_${question.questionId}`);
+		const onAnswerEvaluated = (event) => {
+			const idStr = event.target.closest("[data-answer-id]")?.getAttribute("data-answer-id");
+			if (isNullOrUndefined(idStr)) return;
+			const id = +idStr;
+			onChanged([...getAnswers(), {
 				answer: [id, id],
 				isCreatedByUser: true
-			}]));
+			}]);
+		};
+		root?.addEventListener(ANSWER_EVALUATED_EVENT, onAnswerEvaluated);
+		document.querySelectorAll(`#question_${question.questionId} [data-answer-id]`).forEach((e) => {
+			e.addEventListener("click", () => {
+				if (!e.hasAttribute("data-comp-ph-custom-click")) e.dispatchEvent(new CustomEvent(ANSWER_EVALUATED_EVENT, { bubbles: true }));
+			});
+		});
+		document.querySelectorAll(`#question_${question.questionId} .comp-ph-question-text script:not([data-comp-ph-executed])`).forEach((original) => {
+			const script = document.createElement("script");
+			Array.from(original.attributes).forEach(({ name, value }) => script.setAttribute(name, value));
+			script.setAttribute("data-comp-ph-executed", "");
+			script.textContent = original.textContent;
+			original.replaceWith(script);
 		});
 		document.querySelectorAll("[data-comp-ph-value]").forEach((e) => {
 			const value = e.getAttribute("data-comp-ph-value");
@@ -2681,7 +2704,15 @@ var OrderQuestionComponent = observer((props) => {
 			const pos = e.getAttribute("data-comp-ph-pos");
 			e.innerHTML += `<span class="comp-ph-expr-top-hint">${pos}</span>`;
 		});
+		return () => root?.removeEventListener(ANSWER_EVALUATED_EVENT, onAnswerEvaluated);
 	}, [question.questionId]);
+	(0, import_react.useEffect)(() => {
+		document.querySelectorAll(`#question_${question.questionId} .comp-ph-question-text [data-localization-key]`).forEach((e) => {
+			const key = e.getAttribute("data-localization-key") ?? "";
+			if (!e.hasAttribute("data-localization-default")) e.setAttribute("data-localization-default", e.textContent ?? "");
+			e.textContent = i18n.exists(key) ? t(key) : e.getAttribute("data-localization-default");
+		});
+	}, [question.questionId, i18n.language]);
 	const answersCount = getAnswers().length;
 	(0, import_react.useEffect)(() => {
 		document.querySelectorAll(`#question_${question.questionId} [data-answer-id]`).forEach((e) => {
@@ -2704,11 +2735,13 @@ var OrderQuestionComponent = observer((props) => {
 			const answrs = document.querySelectorAll(`[data-answer-id='${h}']`);
 			if (!answrs.length) return 0;
 			answrs.forEach((answr) => {
-				if (lastGeneratedAnswers.includes(answer)) answr.classList.add("comp-ph-question-answer--last-selected-by-system");
+				const orderAnswerId = answr.getAttribute("data-comp-ph-order-answer");
+				const numbered = (orderAnswerId === null ? null : document.querySelector(`#question_${question.questionId} [data-answer-id='${orderAnswerId}']`)) ?? answr;
+				if (lastGeneratedAnswers.includes(answer)) numbered.classList.add("comp-ph-question-answer--last-selected-by-system");
 				if (orderNumberOptions.position !== "NONE") {
 					const delim = orderNumberOptions.delimiter;
 					const orderNumber = orderNumberOptions.replacers?.[idx] ?? idx + 1;
-					answr.innerHTML = orderNumberOptions.position === "PREFIX" ? `${orderNumber}${delim}${answr.innerHTML}` : orderNumberOptions.position === "SUFFIX" ? `${answr.innerHTML}${delim}${orderNumber}` : orderNumberOptions.position === "BOTTOM" ? `<span class="comp-ph-expr-bottom-hint">${delim}${orderNumber}</span>${answr.innerHTML}` : answr.innerHTML;
+					numbered.innerHTML = orderNumberOptions.position === "PREFIX" ? `${orderNumber}${delim}${numbered.innerHTML}` : orderNumberOptions.position === "SUFFIX" ? `${numbered.innerHTML}${delim}${orderNumber}` : orderNumberOptions.position === "BOTTOM" ? `<span class="comp-ph-expr-bottom-hint">${delim}${orderNumber}</span>${numbered.innerHTML}` : numbered.innerHTML;
 				}
 				if (!options.multipleSelectionEnabled) answr.classList.add("disabled");
 			});
@@ -2854,7 +2887,7 @@ var QuestionComponent = observer((props) => {
 		default: return absurd(question);
 	}
 	const wrapperClassName = [
-		"comp-ph-question-wrapper",
+		"comp-ph-question comp-ph-question-wrapper",
 		getFeedback()?.stepsLeft === 0 && "comp-ph-question-wrapper--finished" || "",
 		isFeedbackLoading && "comp-ph-question-wrapper--loading-feedback" || "",
 		isQuestionFreezed && "comp-ph-question-wrapper--freezed" || ""
@@ -3196,24 +3229,28 @@ var Question = observer((props) => {
 		className: "mt-2",
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Loader, {})
 	});
-	if (!questionData) return null;
+	if (!questionData) return store.storeState.tag === "ERROR" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(InlineError, { error: store.storeState.error }) : null;
 	const onChanged = async (newHistory) => {
 		if (await store.setFullAnswer(newHistory)) ParentOnChanged?.(newHistory);
 	};
 	const getAnswer = () => store.lastAnswer;
 	const getFeedback = () => store.feedback;
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(QuestionComponent, {
-		question: questionData,
-		answers: store.lastAnswer,
-		getAnswers: getAnswer,
-		onChanged,
-		getFeedback,
-		isFeedbackLoading: store.questionState === "ANSWER_EVALUATING",
-		isQuestionFreezed: store.isQuestionFreezed
-	}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Feedback, {
-		store,
-		showExtendedFeedback
-	})] });
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(QuestionComponent, {
+			question: questionData,
+			answers: store.lastAnswer,
+			getAnswers: getAnswer,
+			onChanged,
+			getFeedback,
+			isFeedbackLoading: store.questionState === "ANSWER_EVALUATING",
+			isQuestionFreezed: store.isQuestionFreezed
+		}),
+		store.storeState.tag === "ERROR" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(InlineError, { error: store.storeState.error }),
+		(store.storeState.tag !== "ERROR" || store.isQuestionFreezed) && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Feedback, {
+			store,
+			showExtendedFeedback
+		})
+	] });
 });
 //#endregion
 //#region src/main/js/components/exercise/current-question.tsx
@@ -3822,7 +3859,6 @@ var TourProvider = ({ steps, children }) => {
 	const tourRef = (0, import_react.useRef)(void 0);
 	const [isReady, setIsReady] = (0, import_react.useState)(false);
 	const isTourCompletedRef = (0, import_react.useRef)(false);
-	const { t } = useTranslation();
 	const bindActions = (tour, steps) => {
 		return steps.map((step) => {
 			const completeTour = () => {
@@ -3876,11 +3912,11 @@ var TourProvider = ({ steps, children }) => {
 				if (pendingSteps.length === 0) return;
 				for (let i = 0; i < pendingSteps.length; i++) {
 					const step = Object.assign({}, pendingSteps[i]);
-					step.title = t(step.title);
-					step.text = t(step.text);
+					step.title = instance.t(step.title);
+					step.text = instance.t(step.text);
 					step.buttons = step.buttons?.map((button) => ({
 						...button,
-						text: t(button.text)
+						text: instance.t(button.text)
 					}));
 					const selector = typeof step.attachTo === "object" ? step.attachTo?.element : null;
 					if (typeof selector === "string") {
@@ -3914,7 +3950,7 @@ var TourProvider = ({ steps, children }) => {
 			await showNextStep();
 		};
 		setIsReady(true);
-	}, [steps, t]);
+	}, [steps]);
 	const start = (0, import_react.useCallback)(() => tourRef.current?.start?.(), []);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TourContext.Provider, {
 		value: {
@@ -3932,14 +3968,25 @@ var useTour = () => {
 };
 //#endregion
 //#region src/main/js/utils/TourLauncher.tsx
-var TourLauncher = () => {
+var TourLauncher = observer(() => {
 	const { start, isReady } = useTour();
+	const { selectedLanguage } = useSession();
+	const { i18n } = useTranslation();
+	const isLanguageReady = selectedLanguage !== void 0 && i18n.language === selectedLanguage;
+	const hasStarted = (0, import_react.useRef)(false);
 	(0, import_react.useEffect)(() => {
-		if (!isReady) return;
-		if (localStorage.getItem("tour_completed") !== "true") start();
-	}, [isReady, start]);
+		if (!isReady || !isLanguageReady || hasStarted.current) return;
+		if (localStorage.getItem("tour_completed") !== "true") {
+			hasStarted.current = true;
+			start();
+		}
+	}, [
+		isReady,
+		isLanguageReady,
+		start
+	]);
 	return null;
-};
+});
 //#endregion
 //#region src/main/js/pages/exercise.tsx
 var Exercise = observer(() => {
@@ -7115,12 +7162,6 @@ var Home = () => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime
 		})
 	] }) })
 }) }) })] });
-/**
-* `npm run dev:mock` answers the whole api from src/main/js/mocks via a service worker.
-* The branch is dead code in a production build, so msw never reaches the bundle.
-*/
-async function startMocking() {}
 var container = document.getElementById("root");
-var root = (0, import_client.createRoot)(container);
-startMocking().catch((err) => console.error("[mocks] could not start, the api is NOT mocked:", err)).finally(() => root.render(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Home, {})));
+(0, import_client.createRoot)(container).render(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Home, {}));
 //#endregion

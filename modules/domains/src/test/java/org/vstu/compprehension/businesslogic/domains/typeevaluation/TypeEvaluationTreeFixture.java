@@ -34,7 +34,7 @@ final class TypeEvaluationTreeFixture {
     private static final DomainSolvingModel MODEL = DomainSolvingModelLoader.loadFromClasspath(
             TypeEvaluationTreeFixture.class.getClassLoader(),
             "domains/type-evaluation-domain-model/",
-            DomainSolvingModel.BuildMethod.LOQI).validate(false);
+            DomainSolvingModel.BuildMethod.LOQI, true);
 
     static final String TYPES = """
             obj t_int : py_int {}

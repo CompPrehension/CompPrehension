@@ -746,6 +746,7 @@ class operator_list : operator {
 	token2text = "]" ;
 	isComplex = true ;
 	RU.localizedName = "литерал коллекции" ;
+	RU.localizedNameCases = "литерал|литерала|литералу|литерал|литералом|литерале" ;
 	EN.localizedName = "collection operator" ;
 	TEMPLATING_ID = 5 ;
 ]

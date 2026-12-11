@@ -1,6 +1,7 @@
 import { Answer } from '../types/answer';
 import { Clarification, FeedbackMessage } from '../types/feedback';
 import { MatchingQuestion, Question } from '../types/question';
+import { expressionFollowUp } from './supplementary-question';
 
 const longAnswer = 'answer1 answer1 answer1answer1answer1answer1answer1 answer1answer1 answer1 answer1 answer1answer1answer1answer1answer1 answer1answer1 answer1 answer1 answer1answer1answer1answer1answer1 answer1answer1 answer1 answer1 answer1answer1answer1answer1answer1 answer1answer1 answer1 answer1 answer1answer1answer1answer1answer1 answer1answer1 ';
 const dragStyles = {
@@ -24,6 +25,7 @@ export type MockQuestion = {
     correctAnswers: [number, number][],
     // keyed by an answer pair that several hypotheses explain; a correct pair is clarified as the strategy "always" does
     clarifications?: Record<string, MockClarification>,
+    supplementaryQuestion?: Question,
 };
 
 export const mockQuestions: Record<number, MockQuestion> = {
@@ -43,6 +45,7 @@ export const mockQuestions: Record<number, MockQuestion> = {
             options: { requireContext: false, showSupplementaryQuestions: true, displayMode: 'radio' },
         },
         correctAnswers: [[1, 1]],
+        supplementaryQuestion: expressionFollowUp,
     },
     2: {
         question: {
@@ -310,7 +313,7 @@ export function gradeAnswers(questionId: number, submitted: Answer[], isHint = f
             : wrong.map(a => ({
                 type: 'ERROR',
                 message: `${key(a.answer)} is not one of the expected pairs`,
-                knowledge: [{ name: 'mocked_knowledge', canCreateSupplementaryQuestion: true }],
+                knowledge: [{ name: 'mocked_knowledge', canCreateSupplementaryQuestion: !!mockQuestions[questionId]?.supplementaryQuestion }],
             })),
     };
 }

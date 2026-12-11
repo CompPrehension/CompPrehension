@@ -26,6 +26,7 @@ import org.vstu.compprehension.businesslogic.SupplementaryFeedbackGenerationResu
 import org.vstu.compprehension.businesslogic.SupplementaryResponseGenerationResult;
 import org.vstu.compprehension.businesslogic.SupplementaryStepContext;
 import org.vstu.compprehension.businesslogic.Tag;
+import org.vstu.compprehension.businesslogic.backend.DecisionTreeExplanationCollector;
 import org.vstu.compprehension.businesslogic.backend.DecisionTreeReasonerBackend;
 import org.vstu.compprehension.businesslogic.backend.Fact;
 import org.vstu.compprehension.businesslogic.domains.helpers.DomainSolvingModelLoader;
@@ -89,7 +90,7 @@ public class TypeEvaluationDTDomain extends DecisionTreeReasoningDomain {
     private final DomainSolvingModel domainSolvingModel = DomainSolvingModelLoader.loadFromClasspath(
             getClass().getClassLoader(),
             DOMAIN_MODEL_LOCATION,
-            DomainSolvingModel.BuildMethod.LOQI).validate(false);
+            DomainSolvingModel.BuildMethod.LOQI, true);
     private final DecisionTreeInterface backendInterface = new DecisionTreeInterface();
     private final LocalizationService localizationService;
     private final QuestionBank qMetaStorage;
@@ -215,7 +216,7 @@ public class TypeEvaluationDTDomain extends DecisionTreeReasoningDomain {
         @Override
         public int countStepsLeft(@NotNull QuestionData judgedQuestion,
                                   @NotNull DecisionTreeReasonerBackend.Output backendOutput,
-                                  boolean isAnswerCorrect) {
+                                  boolean isAnswerCorrect, int submittedAnswerCount) {
             var unsolved = countUnsolvedOperations(backendOutput.situation().getDomainModel());
             return isAnswerCorrect ? unsolved - 1 : unsolved;
         }
@@ -353,8 +354,8 @@ public class TypeEvaluationDTDomain extends DecisionTreeReasoningDomain {
         var correctAnswer = new CorrectAnswer();
         correctAnswer.question = q;
         correctAnswer.answers = List.of(new AnswerData.Pair(slot, typeOption));
-        correctAnswer.explanation = DecisionTreeReasonerBackend.collectExplanationsFromTrace(
-                Explanation.Type.HINT, trace, model, this, language);
+        correctAnswer.explanation = DecisionTreeExplanationCollector.collect(
+                Explanation.Type.HINT, trace, model, getTermDictionary().orElse(null), language);
         correctAnswer.skillName = DecisionTreeReasonerBackend.nestedTraceElements(trace).stream()
                 .map(element -> element.getNode().getMetadata().getString("skill"))
                 .filter(skill -> skill != null)

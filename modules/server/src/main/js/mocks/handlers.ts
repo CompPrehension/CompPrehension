@@ -1,12 +1,12 @@
 import { HttpResponse, delay, http } from 'msw';
 import { ExerciseCard } from '../types/exercise-settings';
 import { Interaction } from '../types/interaction';
+import type { ClarificationAnswer } from '../types/feedback';
+import type { SupplementaryQuestionRequest } from '../types/supplementary-question';
+import { readApiDelayMs } from './api-delay';
 import { mockAnswerReactionSettings, mockBackends, mockCard, mockDomains, mockStrategies, saveMockCard } from './exercise-settings';
-import { ClarificationAnswer } from '../types/feedback';
 import { Grade, answerClarification, gradeAnswers, mockAttempt, mockQuestions, nextCorrectAnswer, recordAnswers, resetAnswers } from './questions';
-
-/** Pretend the backend is thinking, so loading states are actually visible. */
-const THINKING_MS = 800;
+import { expressionFollowUp, gradeExpressionFollowUp } from './supplementary-question';
 
 // stepsLeft counts steps of this question; FINISH would mean the whole attempt is over,
 // which makes the exercise page latch to 'completed' for every other question
@@ -20,6 +20,12 @@ const problem = (status: number, title: string, detail: string) =>
     });
 
 export const handlers = [
+    // Without a response, MSW continues to the matching route after the delay.
+    http.all('/api/*', () => {
+        const ms = readApiDelayMs();
+        if (ms > 0) return delay(ms);
+    }),
+
     http.get('/api/users/whoami', () => HttpResponse.json({
         id: 999999,
         displayName: 'front user',
@@ -69,17 +75,14 @@ export const handlers = [
     http.post('/api/exercise/:id/clone', () => HttpResponse.json(mockCard.id + 1)),
     http.delete('/api/exercise', () => new HttpResponse(null, { status: 200 })),
 
-    http.post('/api/question-bank/search', async () => {
-        await delay(THINKING_MS);
-        return HttpResponse.json({
-            count: 42,
-            topRatedCount: 12,
-            questions: [
-                { metadataId: 1, name: 'a + b * c' },
-                { metadataId: 2, name: 'a * b + c / d' },
-            ],
-        });
-    }),
+    http.post('/api/question-bank/search', () => HttpResponse.json({
+        count: 42,
+        topRatedCount: 12,
+        questions: [
+            { metadataId: 1, name: 'a + b * c' },
+            { metadataId: 2, name: 'a * b + c / d' },
+        ],
+    })),
 
     // ---- exercise attempt ----
 
@@ -98,15 +101,9 @@ export const handlers = [
     // no attempt in progress: the backend answers 200 with an empty body
     http.get('/api/exercise/getExistingExerciseAttempt', () => new HttpResponse(null, { status: 200 })),
 
-    http.get('/api/exercise/createExerciseAttempt', async () => {
-        await delay(THINKING_MS);
-        return HttpResponse.json(mockAttempt);
-    }),
+    http.get('/api/exercise/createExerciseAttempt', () => HttpResponse.json(mockAttempt)),
 
-    http.get('/api/exercise/createDebugExerciseAttempt', async () => {
-        await delay(THINKING_MS);
-        return HttpResponse.json(mockAttempt);
-    }),
+    http.get('/api/exercise/createDebugExerciseAttempt', () => HttpResponse.json(mockAttempt)),
 
     http.get('/api/exercise/getExerciseAttempt', () => HttpResponse.json(mockAttempt)),
 
@@ -122,8 +119,7 @@ export const handlers = [
         },
     ])),
 
-    http.get('/api/question', async ({ request }) => {
-        await delay(THINKING_MS);
+    http.get('/api/question', ({ request }) => {
         const questionId = Number(new URL(request.url).searchParams.get('questionId'));
         const fixture = mockQuestions[questionId];
         if (!fixture) {
@@ -135,20 +131,17 @@ export const handlers = [
 
     // the exercise hands out a fixed list of question ids, so generation only happens
     // when the ui asks for one more
-    http.get('/api/question/generate', async () => {
-        await delay(THINKING_MS);
+    http.get('/api/question/generate', () => {
         resetAnswers(1);
         return HttpResponse.json(mockQuestions[1].question);
     }),
 
-    http.get('/api/question/generateByMetadata', async () => {
-        await delay(THINKING_MS);
+    http.get('/api/question/generateByMetadata', () => {
         resetAnswers(1);
         return HttpResponse.json(mockQuestions[1].question);
     }),
 
-    http.get('/api/question/generateNextCorrectAnswer', async ({ request }) => {
-        await delay(THINKING_MS);
+    http.get('/api/question/generateNextCorrectAnswer', ({ request }) => {
         const questionId = Number(new URL(request.url).searchParams.get('questionId'));
         const answers = nextCorrectAnswer(questionId);
         const graded = gradeAnswers(questionId, answers, true);
@@ -157,7 +150,6 @@ export const handlers = [
     }),
 
     http.post('/api/question/addQuestionAnswer', async ({ request }) => {
-        await delay(THINKING_MS);
         const interaction = await request.json() as Interaction;
         const graded = gradeAnswers(interaction.questionId, interaction.answers);
         recordAnswers(interaction.questionId, interaction.answers);
@@ -165,17 +157,25 @@ export const handlers = [
     }),
 
     http.post('/api/question/answerClarification', async ({ request }) => {
-        await delay(THINKING_MS);
         const answer = await request.json() as ClarificationAnswer;
         return HttpResponse.json({ explanation: answerClarification(answer.questionId, answer.option) });
     }),
 
-    http.post('/api/question/addSupplementaryQuestionAnswer', async () => {
-        await delay(THINKING_MS);
-        return HttpResponse.json({
-            message: { type: 'SUCCESS', message: 'test', knowledge: [] },
-            action: 'CONTINUE_AUTO',
-        });
+    http.post('/api/question/generateSupplementaryQuestion', async ({ request }) => {
+        const { questionId } = await request.json() as SupplementaryQuestionRequest;
+        const question = mockQuestions[questionId]?.supplementaryQuestion;
+        if (!question) {
+            return problem(404, 'Not Found', `No mocked follow-up for question ${questionId}`);
+        }
+        return HttpResponse.json({ kind: 'QUESTION', question });
+    }),
+
+    http.post('/api/question/addSupplementaryQuestionAnswer', async ({ request }) => {
+        const { questionId, answers } = await request.json() as Interaction;
+        if (questionId !== expressionFollowUp.questionId) {
+            return problem(404, 'Not Found', `No mocked follow-up with id ${questionId}`);
+        }
+        return HttpResponse.json(gradeExpressionFollowUp(answers));
     }),
 
     http.get('/api/lti/registrations', () => HttpResponse.json([{

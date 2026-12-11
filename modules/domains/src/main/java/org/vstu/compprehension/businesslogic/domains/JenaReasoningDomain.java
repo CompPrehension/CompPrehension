@@ -84,7 +84,7 @@ public abstract class JenaReasoningDomain extends DomainBase {
     public @NotNull Judgement judgeAnswer(@NotNull QuestionData question, @NotNull List<? extends AnswerData> responses,
                                           @NotNull List<Tag> tags, @NotNull Language language) {
         var output = new JenaBackend().judge(backendInterface.prepareBackendInfoForJudge(question, responses, tags));
-        return backendInterface.interpretJudgeOutput(question, output, language);
+        return backendInterface.interpretJudgeOutput(question, output, responses.size(), language);
     }
 
     /** Вердикт по нарушениям, которые ризонер нашёл в ответе. */

@@ -44,7 +44,7 @@ export const QuestionComponent = observer((props: QuestionComponentProps) => {
     }
 
     const wrapperClassName = [
-        "comp-ph-question-wrapper",
+        "comp-ph-question comp-ph-question-wrapper",
         getFeedback()?.stepsLeft === 0 && "comp-ph-question-wrapper--finished" || "",
         isFeedbackLoading && "comp-ph-question-wrapper--loading-feedback" || "",
         isQuestionFreezed && "comp-ph-question-wrapper--freezed" || "",

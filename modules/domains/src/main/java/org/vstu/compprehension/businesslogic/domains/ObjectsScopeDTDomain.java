@@ -87,20 +87,20 @@ public class ObjectsScopeDTDomain extends DecisionTreeReasoningDomain {
     private final DomainSolvingModel domainLifeTimeSolvingModel = DomainSolvingModelLoader.loadFromClasspath(
             this.getClass().getClassLoader(),
             OBJECT_LIFE_TIME_DOMAIN_MODEL_LOCATION,
-            DomainSolvingModel.BuildMethod.DICT_RDF
-    ).validate(false);
+            DomainSolvingModel.BuildMethod.DICT_RDF, true
+    );
 
     private final DomainSolvingModel domainObjectVisibilitySolvingModel = DomainSolvingModelLoader.loadFromClasspath(
             this.getClass().getClassLoader(),
             OBJECT_VISIBILITY_DOMAIN_MODEL_LOCATION,
-            DomainSolvingModel.BuildMethod.DICT_RDF
-    ).validate(false);
+            DomainSolvingModel.BuildMethod.DICT_RDF, true
+    );
 
     private final DomainSolvingModel domainObjectsVisibilityInLineSolvingModel = DomainSolvingModelLoader.loadFromClasspath(
             this.getClass().getClassLoader(),
             OBJECTS_VISIBILITY_DOMAIN_MODEL_LOCATION,
-            DomainSolvingModel.BuildMethod.DICT_RDF
-    ).validate(false);
+            DomainSolvingModel.BuildMethod.DICT_RDF, true
+    );
 
     @Getter
     private final DecisionTreeInterface backendInterface = new DecisionTreeInterface();
@@ -775,7 +775,7 @@ public class ObjectsScopeDTDomain extends DecisionTreeReasoningDomain {
         }
 
         @Override
-        public Judgement interpretJudgeOutput(QuestionData judgedQuestion, DecisionTreeReasonerBackend.Output backendOutput, Language language) {
+        public Judgement interpretJudgeOutput(QuestionData judgedQuestion, DecisionTreeReasonerBackend.Output backendOutput, int submittedAnswerCount, Language language) {
             if(!backendOutput.isReasoningDone()){
                 return interpretJudgeNotPerformed(judgedQuestion, backendOutput.situation(), language);
             }
@@ -858,7 +858,7 @@ public class ObjectsScopeDTDomain extends DecisionTreeReasoningDomain {
         @Override
         public int countStepsLeft(@NotNull QuestionData judgedQuestion,
                                   @NotNull DecisionTreeReasonerBackend.Output backendOutput,
-                                  boolean isAnswerCorrect) {
+                                  boolean isAnswerCorrect, int submittedAnswerCount) {
             return countStepsLeft(judgedQuestion.getContent().getQuestionDomainType(), backendOutput.situation());
         }
 

@@ -131,6 +131,7 @@ public abstract class FactBackend implements Backend<FactBackend.Input, Collecti
         public Judgement interpretJudgeOutput(
             QuestionData judgedQuestion,
             Collection<Fact> backendOutput,
+            int submittedAnswerCount,
             Language language
         ) {
             return violationsInterpreter.apply(backendOutput, language);
