@@ -111,7 +111,8 @@ final class TypeEvaluationTreeFixture {
     }
 
     static @NotNull Verdict judgeSituation(@NotNull String situationLoqi) {
-        DomainModel model = MODEL.getMergedTagDomain("python");
+        var solvingModel = MODEL.forTag("python");
+        DomainModel model = solvingModel.getDomainModel();
         try (var reader = new StringReader(situationLoqi)) {
             model.addMerge(DomainLoqiBuilder.buildDomain(reader));
         }
@@ -120,8 +121,8 @@ final class TypeEvaluationTreeFixture {
         var variables = model.getVariables().stream().collect(Collectors.toMap(
                 variable -> variable.getName(),
                 variable -> variable.getValueObject().getReference()));
-        DecisionTreeTrace trace = DecisionTreeReasoner.solve(MODEL.getDecisionTree(),
-                new LearningSituation(model, variables, MODEL));
+        DecisionTreeTrace trace = DecisionTreeReasoner.solve(solvingModel.getDecisionTree(),
+                new LearningSituation(model, variables, solvingModel));
         renderExplanations(model, trace);
 
         var paths = DecisionTreeReasonerBackend.collectHypothesisPaths(trace);

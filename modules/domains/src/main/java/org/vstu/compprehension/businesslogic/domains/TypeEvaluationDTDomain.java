@@ -183,7 +183,8 @@ public class TypeEvaluationDTDomain extends DecisionTreeReasoningDomain {
         public DecisionTreeReasonerBackend.Input prepareBackendInfoForJudge(QuestionData question,
                                                                            List<? extends AnswerData> responses,
                                                                            List<Tag> tags) {
-            var model = prepareQuestionModel(question.getContent());
+            var solvingModel = prepareQuestionModel(question.getContent());
+            var model = solvingModel.getDomainModel();
             var judged = responses.getLast();
             markSolvedOperations(model, responses.subList(0, responses.size() - 1));
 
@@ -193,7 +194,7 @@ public class TypeEvaluationDTDomain extends DecisionTreeReasoningDomain {
                 model.getVariables().add(new VariableDef(OPERATION_VARIABLE, operation.getName()));
                 model.getVariables().add(new VariableDef(ANSWER_VARIABLE, judged.right().getDomainInfo()));
             }
-            return new DecisionTreeReasonerBackend.Input(model, domainSolvingModel.getDecisionTree(), domainSolvingModel);
+            return new DecisionTreeReasonerBackend.Input(model, solvingModel.getDecisionTree(), solvingModel);
         }
 
         @Override
@@ -233,8 +234,9 @@ public class TypeEvaluationDTDomain extends DecisionTreeReasoningDomain {
         }
     }
 
-    private @NotNull DomainModel prepareQuestionModel(@NotNull QuestionContentData question) {
-        var model = domainSolvingModel.getMergedTagDomain(findModelTag(question.getTags()));
+    private @NotNull DomainSolvingModel prepareQuestionModel(@NotNull QuestionContentData question) {
+        var solvingModel = domainSolvingModel.forTag(findModelTag(question.getTags()));
+        var model = solvingModel.getDomainModel();
         var situationLoqi = question.getStatementFacts().stream()
                 .filter(fact -> fact.getVerb().equals(SITUATION_FACT_VERB))
                 .map(BackendFactData::getObject)
@@ -244,7 +246,7 @@ public class TypeEvaluationDTDomain extends DecisionTreeReasoningDomain {
             model.addMerge(DomainLoqiBuilder.buildDomain(reader));
         }
         nameObjectsAsStudentSeesThem(model, question.getAnswerObjects());
-        return model;
+        return solvingModel;
     }
 
     // Объяснения дерева называют объекты так, как их видит студент: типы и части выражения — подписями вариантов
@@ -325,7 +327,8 @@ public class TypeEvaluationDTDomain extends DecisionTreeReasoningDomain {
     @Override
     public CorrectAnswer getAnyNextCorrectAnswer(QuestionData q, Language language) {
         var content = q.getContent();
-        var model = prepareQuestionModel(content);
+        var solvingModel = prepareQuestionModel(content);
+        var model = solvingModel.getDomainModel();
         markSolvedOperations(model, q.findLatestCorrectAnswers());
 
         // Среди готовых к ответу операций берём первую по порядку слотов в тексте.
@@ -348,8 +351,8 @@ public class TypeEvaluationDTDomain extends DecisionTreeReasoningDomain {
 
         model.getVariables().add(new VariableDef(OPERATION_VARIABLE, slot.getDomainInfo()));
         model.getVariables().add(new VariableDef(ANSWER_VARIABLE, expectedType));
-        var situation = new LearningSituation(model, LearningSituation.collectDecisionTreeVariables(model), domainSolvingModel);
-        var trace = DecisionTreeReasoner.solve(domainSolvingModel.getDecisionTree(), situation);
+        var situation = new LearningSituation(solvingModel);
+        var trace = DecisionTreeReasoner.solve(solvingModel.getDecisionTree(), situation);
 
         var correctAnswer = new CorrectAnswer();
         correctAnswer.question = q;
@@ -372,7 +375,7 @@ public class TypeEvaluationDTDomain extends DecisionTreeReasoningDomain {
         content.getAnswerObjects().stream()
                 .filter(AnswerObjectData::isRightCol)
                 .forEach(option -> typeNames.put(option.getDomainInfo(), option.getHyperText()));
-        var model = prepareQuestionModel(content);
+        var model = prepareQuestionModel(content).getDomainModel();
         return question.findLatestCorrectAnswers().stream()
                 .sorted(Comparator.comparingInt(answer -> answer.left().getAnswerId()))
                 .map(answer -> {
