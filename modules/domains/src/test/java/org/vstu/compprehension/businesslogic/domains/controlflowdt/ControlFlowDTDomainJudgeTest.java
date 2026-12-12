@@ -13,7 +13,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.vstu.compprehension.businesslogic.HyperText;
 import org.vstu.compprehension.businesslogic.domains.ControlFlowDTDomain;
-import org.vstu.compprehension.businesslogic.domains.Domain;
+import org.vstu.compprehension.businesslogic.domains.Judgement;
 import org.vstu.compprehension.businesslogic.domains.DomainFixtures;
 import org.vstu.compprehension.businesslogic.domains.controlflowdt.ControlFlowDtDomainFixture.BankQuestion;
 import org.vstu.compprehension.data.question.AnswerObjectData;
@@ -36,6 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.vstu.compprehension.businesslogic.domains.DomainFixtures.interaction;
+import static org.vstu.compprehension.businesslogic.domains.DomainFixtures.verdict;
 import static org.vstu.compprehension.businesslogic.domains.DomainFixtures.answers;
 import static org.vstu.compprehension.businesslogic.domains.DomainFixtures.violation;
 import static org.vstu.compprehension.businesslogic.domains.controlflowdt.ControlFlowDtDomainFixture.BANK;
@@ -107,13 +108,13 @@ class ControlFlowDTDomainJudgeTest {
         var extra = judge(question, extraAction);
 
         // Assert.
-        assertTrue(last.isAnswerCorrect);
-        assertEquals(0, last.IterationsLeft);
-        assertFalse(extra.isAnswerCorrect);
-        assertEquals(0, extra.IterationsLeft);
-        assertEquals(List.of("everything_evaluated"), lawNames(extra.violations));
-        assertTrue(extra.explanation.toHyperText(Language.RUSSIAN).getText().contains("уже закончилось"));
-        assertNull(extra.stateFacts);
+        assertTrue(last.isAnswerCorrect());
+        assertEquals(0, last.stepsLeft());
+        assertFalse(extra.isAnswerCorrect());
+        assertEquals(0, extra.stepsLeft());
+        assertEquals(List.of("everything_evaluated"), knowledgeNames(extra.violations()));
+        assertTrue(extra.explanation().toHyperText(Language.RUSSIAN).getText().contains("уже закончилось"));
+        assertNull(extra.stateFacts());
     }
 
     /** Переход по вычисленному условию засчитывает умение выбирать следующее действие по его значению. */
@@ -127,8 +128,8 @@ class ControlFlowDTDomainJudgeTest {
         var beforeCondition = judge(question, trace(question, IF_THEN, 2));
 
         // Assert.
-        assertTrue(afterCondition.domainSkills.contains(CONDITION_VALUE_SKILL));
-        assertFalse(beforeCondition.domainSkills.contains(CONDITION_VALUE_SKILL));
+        assertTrue(afterCondition.appliedKnowledge().contains(CONDITION_VALUE_SKILL));
+        assertFalse(beforeCondition.appliedKnowledge().contains(CONDITION_VALUE_SKILL));
     }
 
     /** Пропуск первого действия отклоняется как нарушение порядка действий. */
@@ -142,9 +143,9 @@ class ControlFlowDTDomainJudgeTest {
         var result = judge(question, List.of(action(question, bankQuestion.action(1))));
 
         // Assert.
-        assertFalse(result.isAnswerCorrect);
-        assertEquals(bankQuestion.steps(), result.IterationsLeft);
-        assertEquals(List.of(ACTIONS_IN_ORDER_SKILL), lawNames(result.violations));
+        assertFalse(result.isAnswerCorrect());
+        assertEquals(bankQuestion.steps(), result.stepsLeft());
+        assertEquals(List.of(ACTIONS_IN_ORDER_SKILL), knowledgeNames(result.violations()));
     }
 
     /** Повтор только что выполненного действия отклоняется. */
@@ -159,9 +160,9 @@ class ControlFlowDTDomainJudgeTest {
         var result = judge(question, List.of(first, first));
 
         // Assert.
-        assertFalse(result.isAnswerCorrect);
-        assertEquals(bankQuestion.steps() - 1, result.IterationsLeft);
-        assertEquals(List.of(REPEAT_SKILL), lawNames(result.violations));
+        assertFalse(result.isAnswerCorrect());
+        assertEquals(bankQuestion.steps() - 1, result.stepsLeft());
+        assertEquals(List.of(REPEAT_SKILL), knowledgeNames(result.violations()));
     }
 
     /** Ветка then при ложном условии отклоняется. */
@@ -174,9 +175,9 @@ class ControlFlowDTDomainJudgeTest {
         var result = judge(question, withMistake(question, IF_ELIF, 3, THEN_BODY_OF_IF_ELIF));
 
         // Assert.
-        assertFalse(result.isAnswerCorrect);
-        assertEquals(IF_ELIF.steps() - 3, result.IterationsLeft);
-        assertEquals(List.of(CONDITION_VALUE_SKILL), lawNames(result.violations));
+        assertFalse(result.isAnswerCorrect());
+        assertEquals(IF_ELIF.steps() - 3, result.stepsLeft());
+        assertEquals(List.of(CONDITION_VALUE_SKILL), knowledgeNames(result.violations()));
     }
 
     /** Тело цикла при ложном условии отклоняется. */
@@ -189,9 +190,9 @@ class ControlFlowDTDomainJudgeTest {
         var result = judge(question, withMistake(question, WHILE_NOT_ENTERED, 4, BODY_OF_WHILE_NOT_ENTERED));
 
         // Assert.
-        assertFalse(result.isAnswerCorrect);
-        assertEquals(1, result.IterationsLeft);
-        assertEquals(List.of(CONDITION_VALUE_SKILL), lawNames(result.violations));
+        assertFalse(result.isAnswerCorrect());
+        assertEquals(1, result.stepsLeft());
+        assertEquals(List.of(CONDITION_VALUE_SKILL), knowledgeNames(result.violations()));
     }
 
     /** Новая итерация после ложного условия цикла отклоняется. */
@@ -204,9 +205,9 @@ class ControlFlowDTDomainJudgeTest {
         var result = judge(question, withMistake(question, WHILE_ONE_ITERATION, 7, WHILE_ONE_ITERATION.action(3)));
 
         // Assert.
-        assertFalse(result.isAnswerCorrect);
-        assertEquals(1, result.IterationsLeft);
-        assertEquals(List.of(CONDITION_VALUE_SKILL), lawNames(result.violations));
+        assertFalse(result.isAnswerCorrect());
+        assertEquals(1, result.stepsLeft());
+        assertEquals(List.of(CONDITION_VALUE_SKILL), knowledgeNames(result.violations()));
     }
 
     /** Составные названия действий и конструкций склоняются по главному слову. */
@@ -221,9 +222,9 @@ class ControlFlowDTDomainJudgeTest {
         var skippedFirstInProgram = judge(question, List.of(action(question, WHILE_ONE_ITERATION.action(1))));
 
         // Assert.
-        var skippedBlockText = skippedFirstInBlock.explanation.toHyperText(Language.RUSSIAN).getText();
-        var enteredBlockText = enteredFirstInBlock.explanation.toHyperText(Language.RUSSIAN).getText();
-        var skippedProgramText = skippedFirstInProgram.explanation.toHyperText(Language.RUSSIAN).getText();
+        var skippedBlockText = skippedFirstInBlock.explanation().toHyperText(Language.RUSSIAN).getText();
+        var enteredBlockText = enteredFirstInBlock.explanation().toHyperText(Language.RUSSIAN).getText();
+        var skippedProgramText = skippedFirstInProgram.explanation().toHyperText(Language.RUSSIAN).getText();
         assertAll(
                 () -> assertTrue(skippedBlockText.contains("внутри блока кода на строке 5"), skippedBlockText),
                 () -> assertTrue(skippedBlockText.contains("Между началом блока кода на строке 5"), skippedBlockText),
@@ -243,9 +244,9 @@ class ControlFlowDTDomainJudgeTest {
         var result = judge(question, withMistake(question, BREAK_IN_FOR, 8, BREAK_IN_FOR.action(4)));
 
         // Assert.
-        assertFalse(result.isAnswerCorrect);
-        assertEquals(1, result.IterationsLeft);
-        assertEquals(List.of(INTERRUPTION_SKILL), lawNames(result.violations));
+        assertFalse(result.isAnswerCorrect());
+        assertEquals(1, result.stepsLeft());
+        assertEquals(List.of(INTERRUPTION_SKILL), knowledgeNames(result.violations()));
     }
 
     /** Выход из цикла по break засчитывает умение выходить из конструкций по прерыванию. */
@@ -258,9 +259,9 @@ class ControlFlowDTDomainJudgeTest {
         var result = judge(question, trace(question, BREAK_IN_FOR));
 
         // Assert.
-        assertTrue(result.isAnswerCorrect);
-        assertEquals(0, result.IterationsLeft);
-        assertTrue(result.domainSkills.contains(INTERRUPTION_SKILL));
+        assertTrue(result.isAnswerCorrect());
+        assertEquals(0, result.stepsLeft());
+        assertTrue(result.appliedKnowledge().contains(INTERRUPTION_SKILL));
     }
 
     /** Действие из тела функции до её вызова отклоняется: тело выполняется только при вызове. */
@@ -273,9 +274,9 @@ class ControlFlowDTDomainJudgeTest {
         var result = judge(question, withMistake(question, NESTED_CALLS, 0, BODY_OF_SQUARE));
 
         // Assert.
-        assertFalse(result.isAnswerCorrect);
-        assertEquals(NESTED_CALLS.steps(), result.IterationsLeft);
-        assertEquals(List.of(BODY_ON_CALL_SKILL), lawNames(result.violations));
+        assertFalse(result.isAnswerCorrect());
+        assertEquals(NESTED_CALLS.steps(), result.stepsLeft());
+        assertEquals(List.of(BODY_ON_CALL_SKILL), knowledgeNames(result.violations()));
     }
 
     /** Действие из тела функции после возврата из неё отклоняется: завершённый вызов не продолжается. */
@@ -288,9 +289,9 @@ class ControlFlowDTDomainJudgeTest {
         var result = judge(question, withMistake(question, NESTED_CALLS, 4, BODY_OF_SQUARE));
 
         // Assert.
-        assertFalse(result.isAnswerCorrect);
-        assertEquals(NESTED_CALLS.steps() - 4, result.IterationsLeft);
-        assertEquals(List.of(NOT_RESUMED_SKILL), lawNames(result.violations));
+        assertFalse(result.isAnswerCorrect());
+        assertEquals(NESTED_CALLS.steps() - 4, result.stepsLeft());
+        assertEquals(List.of(NOT_RESUMED_SKILL), knowledgeNames(result.violations()));
     }
 
     /** Возврат из внешнего рекурсивного вызова, пока не завершился самый внутренний, отклоняется. */
@@ -303,9 +304,9 @@ class ControlFlowDTDomainJudgeTest {
         var result = judge(question, withMistake(question, RECURSION_FACTORIAL, 8, INNER_CALL_RETURNS_FACT_2));
 
         // Assert.
-        assertFalse(result.isAnswerCorrect);
-        assertEquals(RECURSION_FACTORIAL.steps() - 8, result.IterationsLeft);
-        assertEquals(List.of(CALL_RETURN_SKILL), lawNames(result.violations));
+        assertFalse(result.isAnswerCorrect());
+        assertEquals(RECURSION_FACTORIAL.steps() - 8, result.stepsLeft());
+        assertEquals(List.of(CALL_RETURN_SKILL), knowledgeNames(result.violations()));
     }
 
     /** Возврат из рекурсивного вызова со значением требует выбрать конкретный вызов. */
@@ -324,11 +325,11 @@ class ControlFlowDTDomainJudgeTest {
         var hint = domain().getAnyNextCorrectAnswer(beforeReturn, Language.RUSSIAN);
 
         // Assert.
-        assertFalse(rejected.isAnswerCorrect);
-        assertEquals(List.of(CALL_RETURN_SKILL), lawNames(rejected.violations));
-        assertTrue(rejected.explanation.toHyperText(Language.RUSSIAN).getText().contains("из какого именно вызова"));
-        assertNull(rejected.stateFacts);
-        assertTrue(accepted.isAnswerCorrect);
+        assertFalse(rejected.isAnswerCorrect());
+        assertEquals(List.of(CALL_RETURN_SKILL), knowledgeNames(rejected.violations()));
+        assertTrue(rejected.explanation().toHyperText(Language.RUSSIAN).getText().contains("из какого именно вызова"));
+        assertNull(rejected.stateFacts());
+        assertTrue(accepted.isAnswerCorrect());
         assertEquals(specificReturn.getLast(), hint.answers.getFirst().left());
     }
 
@@ -350,7 +351,7 @@ class ControlFlowDTDomainJudgeTest {
         var hint = domain().getAnyNextCorrectAnswer(beforeReturn, Language.RUSSIAN);
 
         // Assert.
-        assertTrue(accepted.isAnswerCorrect);
+        assertTrue(accepted.isAnswerCorrect());
         assertEquals(genericReturn.getLast(), hint.answers.getFirst().left());
     }
 
@@ -365,9 +366,9 @@ class ControlFlowDTDomainJudgeTest {
         var afterReturn = judge(question, trace(question, RECURSION_FACTORIAL, 9));
 
         // Assert.
-        assertTrue(afterBodyEntry.domainSkills.contains(BODY_ON_CALL_SKILL));
-        assertTrue(afterReturn.domainSkills.contains(CALL_RETURN_SKILL));
-        assertTrue(afterReturn.domainSkills.contains(NOT_RESUMED_SKILL));
+        assertTrue(afterBodyEntry.appliedKnowledge().contains(BODY_ON_CALL_SKILL));
+        assertTrue(afterReturn.appliedKnowledge().contains(CALL_RETURN_SKILL));
+        assertTrue(afterReturn.appliedKnowledge().contains(NOT_RESUMED_SKILL));
     }
 
     /** Объяснение ошибки локализовано. */
@@ -378,8 +379,8 @@ class ControlFlowDTDomainJudgeTest {
         var wrong = answers(action(question, SEQUENCE.action(1)));
 
         // Act.
-        var english = domain().judgeQuestion(question, wrong, List.of(), Language.ENGLISH).explanation.toHyperText(Language.ENGLISH).getText();
-        var russian = domain().judgeQuestion(question, wrong, List.of(), Language.RUSSIAN).explanation.toHyperText(Language.RUSSIAN).getText();
+        var english = verdict(domain().judgeAnswer(question, wrong, List.of(), Language.ENGLISH)).explanation().toHyperText(Language.ENGLISH).getText();
+        var russian = verdict(domain().judgeAnswer(question, wrong, List.of(), Language.RUSSIAN)).explanation().toHyperText(Language.RUSSIAN).getText();
 
         // Assert.
         assertFalse(english.isBlank());
@@ -396,8 +397,8 @@ class ControlFlowDTDomainJudgeTest {
         var enteredBody = answers(withMistake(question, WHILE_NOT_ENTERED, 4, "block_structure_action_first_ast56"));
 
         // Act.
-        var english = domain().judgeQuestion(question, enteredBody, List.of(), Language.ENGLISH).explanation.toHyperText(Language.ENGLISH).getText();
-        var russian = domain().judgeQuestion(question, enteredBody, List.of(), Language.RUSSIAN).explanation.toHyperText(Language.RUSSIAN).getText();
+        var english = verdict(domain().judgeAnswer(question, enteredBody, List.of(), Language.ENGLISH)).explanation().toHyperText(Language.ENGLISH).getText();
+        var russian = verdict(domain().judgeAnswer(question, enteredBody, List.of(), Language.RUSSIAN)).explanation().toHyperText(Language.RUSSIAN).getText();
 
         // Assert.
         assertTrue(russian.contains("ложь"), russian);
@@ -431,20 +432,20 @@ class ControlFlowDTDomainJudgeTest {
 
         // Act.
         var rejected = judge(question, given);
-        var afterMistake = question.withInteraction(interaction(acceptedSteps + 1L, given, rejected.violations, rejected.IterationsLeft));
+        var afterMistake = question.withInteraction(interaction(acceptedSteps + 1L, given, rejected.violations(), rejected.stepsLeft()));
         var displayedTrace = texts(domain().getFullSolutionTrace(afterMistake, Language.RUSSIAN));
         var continued = judge(afterMistake, trace(question, RECURSION_RANGE_SUM, acceptedSteps + 1));
 
         // Assert.
-        assertFalse(rejected.isAnswerCorrect);
-        assertTrue(lawNames(rejected.violations).contains("inner_construct_finished_before_next"));
-        assertFalse(rejected.explanation.toHyperText(Language.RUSSIAN).getText().isBlank());
-        assertNull(rejected.stateFacts);
+        assertFalse(rejected.isAnswerCorrect());
+        assertTrue(knowledgeNames(rejected.violations()).contains("inner_construct_finished_before_next"));
+        assertFalse(rejected.explanation().toHyperText(Language.RUSSIAN).getText().isBlank());
+        assertNull(rejected.stateFacts());
         assertEquals(acceptedSteps, afterMistake.findLatestCorrectAnswers().size());
         assertEquals(acceptedSteps + 1, displayedTrace.size());
         assertTrue(displayedTrace.getLast().startsWith("<span class=\"warning\">"));
-        assertTrue(continued.isAnswerCorrect);
-        assertNotNull(continued.stateFacts);
+        assertTrue(continued.isAnswerCorrect());
+        assertNotNull(continued.stateFacts());
     }
 
     /** Сбой графа не превращается в засчитанный ответ без нарушений. */
@@ -477,7 +478,7 @@ class ControlFlowDTDomainJudgeTest {
         var given = answers(action(question, SEQUENCE.action(0)));
 
         var failure = assertThrows(ReasoningException.class,
-                () -> isolatedDomain.judgeQuestion(question, given, List.of(), Language.RUSSIAN));
+                () -> isolatedDomain.judgeAnswer(question, given, List.of(), Language.RUSSIAN));
         assertTrue(failure.getMessage().contains(markedException
                 ? "metadata id: " + question.getContent().getMetadata().getId()
                 : question.getContent().getQuestionName()));
@@ -501,8 +502,8 @@ class ControlFlowDTDomainJudgeTest {
         var wrong = judge(question, withMistake(question, IF_THEN, 1, IF_THEN.action(3)));
 
         // Assert.
-        assertNotNull(correct.stateFacts);
-        assertNull(wrong.stateFacts);
+        assertNotNull(correct.stateFacts());
+        assertNull(wrong.stateFacts());
     }
 
     /** Каждый шаг эталонной трассы засчитывается одинаково при продолжении из сохранённого состояния и при восстановлении по ответам. */
@@ -523,14 +524,14 @@ class ControlFlowDTDomainJudgeTest {
 
             // Assert.
             var stepDescription = bankQuestion.file() + " на шаге " + (step + 1);
-            assertTrue(replayed.isAnswerCorrect, stepDescription);
-            assertEquals(List.of(), replayed.violations, stepDescription);
-            assertEquals(bankQuestion.steps() - given.size(), replayed.IterationsLeft, stepDescription);
-            assertFalse(replayed.domainSkills.isEmpty(), stepDescription);
+            assertTrue(replayed.isAnswerCorrect(), stepDescription);
+            assertEquals(List.of(), replayed.violations(), stepDescription);
+            assertEquals(bankQuestion.steps() - given.size(), replayed.stepsLeft(), stepDescription);
+            assertFalse(replayed.appliedKnowledge().isEmpty(), stepDescription);
 
-            assertTrue(saved.isAnswerCorrect, stepDescription);
-            assertEquals(replayed.domainSkills, saved.domainSkills, stepDescription);
-            assertEquals(replayed.stateFacts.size(), saved.stateFacts.size(), stepDescription);
+            assertTrue(saved.isAnswerCorrect(), stepDescription);
+            assertEquals(replayed.appliedKnowledge(), saved.appliedKnowledge(), stepDescription);
+            assertEquals(replayed.stateFacts().size(), saved.stateFacts().size(), stepDescription);
             question = withAccepted(question, given, saved);
         }
     }
@@ -546,8 +547,8 @@ class ControlFlowDTDomainJudgeTest {
         var result = judge(withLaterState, trace(question, WHILE_ONE_ITERATION, 3));
 
         // Assert.
-        assertTrue(result.isAnswerCorrect);
-        assertEquals(WHILE_ONE_ITERATION.steps() - 3, result.IterationsLeft);
+        assertTrue(result.isAnswerCorrect());
+        assertEquals(WHILE_ONE_ITERATION.steps() - 3, result.stepsLeft());
     }
 
     // ---- getAnyNextCorrectAnswer ----
@@ -576,8 +577,8 @@ class ControlFlowDTDomainJudgeTest {
 
             given.add(answer.left());
             var judged = judge(question, given);
-            assertTrue(judged.isAnswerCorrect, stepDescription);
-            assertNotNull(judged.stateFacts, stepDescription);
+            assertTrue(judged.isAnswerCorrect(), stepDescription);
+            assertNotNull(judged.stateFacts(), stepDescription);
             question = withAccepted(question, given, judged);
         }
     }
@@ -732,7 +733,7 @@ class ControlFlowDTDomainJudgeTest {
             var given = new ArrayList<>(question.findLatestCorrectAnswers().stream().map(AnswerData::left).toList());
             given.add(action(question, clicks.get(step)));
             var result = judge(question, given);
-            question = question.withInteraction(interaction(step + 1, given, result.violations, result.IterationsLeft));
+            question = question.withInteraction(interaction(step + 1, given, result.violations(), result.stepsLeft()));
             var reference = texts(domain().getFullSolutionTrace(
                     withCorrectSteps(bankQuestion(IF_THEN), trace(question, IF_THEN, correctSteps.get(step)), IF_THEN), Language.RUSSIAN));
 
@@ -740,10 +741,10 @@ class ControlFlowDTDomainJudgeTest {
             var trace = texts(domain().getFullSolutionTrace(question, Language.RUSSIAN));
 
             // Assert.
-            assertEquals(correctSteps.get(step) == given.size(), result.isAnswerCorrect, "шаг " + step);
-            assertEquals(reference.size() + (result.isAnswerCorrect ? 0 : 1), trace.size(), "шаг " + step);
+            assertEquals(correctSteps.get(step) == given.size(), result.isAnswerCorrect(), "шаг " + step);
+            assertEquals(reference.size() + (result.isAnswerCorrect() ? 0 : 1), trace.size(), "шаг " + step);
             assertEquals(reference, trace.subList(0, reference.size()), "шаг " + step);
-            if (!result.isAnswerCorrect) {
+            if (!result.isAnswerCorrect()) {
                 assertTrue(trace.getLast().startsWith("<span class=\"warning\">"), trace.getLast());
             }
         }
@@ -794,8 +795,8 @@ class ControlFlowDTDomainJudgeTest {
             var result = judge(question, given);
 
             // Assert.
-            assertTrue(result.isAnswerCorrect, "на шаге " + step);
-            assertEquals(RECURSION_FACTORIAL_PARTIAL.steps() - given.size(), result.IterationsLeft);
+            assertTrue(result.isAnswerCorrect(), "на шаге " + step);
+            assertEquals(RECURSION_FACTORIAL_PARTIAL.steps() - given.size(), result.stepsLeft());
             question = withAccepted(question, given, result);
         }
         var trace = texts(domain().getFullSolutionTrace(question, Language.RUSSIAN));
@@ -809,8 +810,8 @@ class ControlFlowDTDomainJudgeTest {
 
     // ---- вспомогательное ----
 
-    private static Domain.InterpretSentenceResult judge(QuestionData question, List<AnswerObjectData> answers) {
-        return domain().judgeQuestion(question, answers(answers), List.of(), Language.RUSSIAN);
+    private static Judgement.Verdict judge(QuestionData question, List<AnswerObjectData> answers) {
+        return verdict(domain().judgeAnswer(question, answers(answers), List.of(), Language.RUSSIAN));
     }
 
     private static List<AnswerObjectData> withMistake(QuestionData question, BankQuestion bankQuestion, int correctSteps, String wrongAction) {
@@ -836,8 +837,8 @@ class ControlFlowDTDomainJudgeTest {
         return "<span class=\"value-hint\">" + value + "</span>";
     }
 
-    private static List<String> lawNames(List<ViolationData> violations) {
-        return violations.stream().map(ViolationData::getLawName).toList();
+    private static List<String> knowledgeNames(List<ViolationData> violations) {
+        return violations.stream().map(ViolationData::getKnowledgeName).toList();
     }
 
     private static QuestionData withCorrectSteps(QuestionData question, List<AnswerObjectData> given, BankQuestion bankQuestion) {
@@ -845,9 +846,9 @@ class ControlFlowDTDomainJudgeTest {
     }
 
     /** Вопрос после засчитанного ответа: верное взаимодействие с этими ответами и сохранённым состоянием решения. */
-    private static QuestionData withAccepted(QuestionData question, List<AnswerObjectData> given, Domain.InterpretSentenceResult judged) {
-        var accepted = interaction(question.getInteractions().size() + 1L, List.copyOf(given), List.of(), judged.IterationsLeft);
-        return question.withInteraction(accepted, judged.stateFacts);
+    private static QuestionData withAccepted(QuestionData question, List<AnswerObjectData> given, Judgement.Verdict judged) {
+        var accepted = interaction(question.getInteractions().size() + 1L, List.copyOf(given), List.of(), judged.stepsLeft());
+        return question.withInteraction(accepted, judged.stateFacts());
     }
 
     /** Вопрос, в котором ответы засчитаны по одному, как в тренажёре. */
@@ -855,7 +856,7 @@ class ControlFlowDTDomainJudgeTest {
         var result = question;
         for (int step = 1; step <= given.size(); step++) {
             var judged = judge(result, given.subList(0, step));
-            assertTrue(judged.isAnswerCorrect, "на шаге " + step);
+            assertTrue(judged.isAnswerCorrect(), "на шаге " + step);
             result = withAccepted(result, given.subList(0, step), judged);
         }
         return result;

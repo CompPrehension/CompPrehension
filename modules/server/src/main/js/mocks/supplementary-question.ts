@@ -37,7 +37,7 @@ export function gradeExpressionFollowUp(answers: Answer[]): SupplementaryFeedbac
             type: correct ? 'SUCCESS' : 'ERROR',
             message: correct ? 'Все утверждения оценены верно.' :
                 'Условие уже вычислено и ложно. Осталось вычислить <code>f.g &gt;&gt; h</code> и получить результат условного оператора.',
-            violationLaws: [],
+            knowledge: [],
         },
     };
 }

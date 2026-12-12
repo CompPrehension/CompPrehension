@@ -13,21 +13,25 @@ import org.vstu.compprehension.authorization.TestUserService;
 import org.vstu.compprehension.businesslogic.Explanation;
 import org.vstu.compprehension.businesslogic.domains.Domain;
 import org.vstu.compprehension.businesslogic.domains.DomainFactory;
-import org.vstu.compprehension.businesslogic.strategies.StrategyDecision;
+import org.vstu.compprehension.businesslogic.domains.Judgement;
+import org.vstu.compprehension.businesslogic.domains.Reasoning;
+import org.vstu.compprehension.businesslogic.domains.ReasoningInquiry;
 import org.vstu.compprehension.data.question.AnswerObjectData;
+import org.vstu.compprehension.data.question.Assumption;
 import org.vstu.compprehension.data.question.BackendFactData;
 import org.vstu.compprehension.data.question.QuestionContentData;
 import org.vstu.compprehension.data.question.QuestionData;
 import org.vstu.compprehension.data.question.ViolationData;
 import org.vstu.compprehension.data.questionoptions.MultiChoiceOptionsData;
-import org.vstu.compprehension.enums.Decision;
 import org.vstu.compprehension.enums.QuestionType;
 import org.vstu.compprehension.frontend.ExerciseAttemptFrontendService;
 import org.vstu.compprehension.frontend.dto.AnswerDto;
 import org.vstu.compprehension.frontend.dto.InteractionDto;
+import org.vstu.compprehension.frontend.dto.feedback.ClarificationAnswerDto;
 import org.vstu.compprehension.frontend.dto.feedback.FeedbackDto;
 import org.vstu.compprehension.infrastructure.AbstractIntegrationTest;
 import org.vstu.compprehension.infrastructure.TestData;
+import org.vstu.compprehension.repositories.data.QuestionDataRepository;
 import org.vstu.compprehension.strategies.StaticStrategy;
 
 import java.util.List;
@@ -37,7 +41,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
@@ -51,6 +54,7 @@ class QuestionStateFactsTest extends AbstractIntegrationTest {
     private static final List<BackendFactData> SECOND_STATE = List.of(new BackendFactData("act_2", "executesId", "2"));
 
     @Autowired private QuestionDataService questionService;
+    @Autowired private QuestionDataRepository questionRepository;
     @Autowired private ExerciseAttemptFrontendService attemptService;
     @MockitoSpyBean private DomainFactory domainFactory;
     @MockitoSpyBean private StaticStrategy strategy;
@@ -100,13 +104,13 @@ class QuestionStateFactsTest extends AbstractIntegrationTest {
         TestUserService.actAs(TestData.Users.GLOBAL_STUDENT_ID);
         var attempt = attemptService.createExerciseAttempt(
                 TestData.Exercises.EXPRESSION_DT_ID, TestData.Users.GLOBAL_STUDENT_ID, null);
-        var question = questionService.saveQuestion(newQuestion(null), null, attempt.getAttemptId());
+        var question = questionRepository.save(newQuestion(null), null, attempt.getAttemptId(), 0);
         var grade = 0.75f;
         questionService.getQuestion(question.getId());
         doAnswer(call -> {
             assertEquals(FIRST_STATE, questionService.getQuestion(question.getId()).getStateFacts());
-            return new StrategyDecision(grade, Decision.CONTINUE);
-        }).when(strategy).gradeAndDecide(eq(attempt.getAttemptId()), any());
+            return grade;
+        }).when(strategy).grade(any());
 
         // Act.
         var feedback = submitAnswer(question, List.of(), FIRST_STATE);
@@ -135,6 +139,27 @@ class QuestionStateFactsTest extends AbstractIntegrationTest {
         assertEquals(SECOND_STATE, reloaded.getStateFacts());
     }
 
+    /** Если студент пришёл к верному ответу по ошибочной причине, уточнение сохраняет трассу засчитанного шага. */
+    @Test
+    void clarifyingMisconceptionBehindCorrectAnswerKeepsAcceptedState() {
+        // Arrange.
+        TestUserService.actAs(TestData.Users.GLOBAL_STUDENT_ID);
+        var question = singleOptionQuestion(FIRST_STATE);
+        var correct = new Reasoning(0, List.of(new Assumption("rule", true)), "По правилу",
+                Explanation.empty(Explanation.Type.HINT), List.of(), List.of("rule"));
+        var mistaken = new Reasoning(1, List.of(new Assumption("guess", false)), "По догадке",
+                new Explanation(Explanation.Type.ERROR, "Совпадение"), List.of(), List.of());
+        var inquiry = new ReasoningInquiry("Почему?", Explanation.empty(Explanation.Type.ERROR));
+        submitAnswer(question, new Judgement.Reasoned(List.of(correct, mistaken), inquiry, 1, SECOND_STATE));
+
+        // Act.
+        attemptService.answerClarification(new ClarificationAnswerDto(question.getId(), mistaken.id()));
+        entityManager.clear();
+
+        // Assert.
+        assertEquals(SECOND_STATE, questionService.getQuestion(question.getId()).getStateFacts());
+    }
+
     /** Неверный ответ не меняет состояние решения. */
     @Test
     void wrongAnswerKeepsState() {
@@ -143,7 +168,7 @@ class QuestionStateFactsTest extends AbstractIntegrationTest {
         var question = singleOptionQuestion(FIRST_STATE);
 
         // Act.
-        var feedback = submitAnswer(question, List.of(ViolationData.builder().lawName("some_law").build()), null);
+        var feedback = submitAnswer(question, List.of(ViolationData.builder().knowledgeName("some_law").build()), null);
         entityManager.clear();
         var reloaded = questionService.getQuestion(question.getId());
 
@@ -171,16 +196,15 @@ class QuestionStateFactsTest extends AbstractIntegrationTest {
 
     private @NotNull FeedbackDto submitAnswer(@NotNull QuestionData question, @NotNull List<ViolationData> violations,
                                               @Nullable List<BackendFactData> stateFacts) {
+        var result = new Judgement.Verdict(violations.isEmpty(), new Explanation(Explanation.Type.ERROR, "Неверный ответ"),
+                violations, List.of(), 1, stateFacts);
+        return submitAnswer(question, result);
+    }
+
+    private @NotNull FeedbackDto submitAnswer(@NotNull QuestionData question, @NotNull Judgement result) {
         var domain = mock(Domain.class);
-        var result = new Domain.InterpretSentenceResult();
-        result.violations = violations;
-        result.correctlyAppliedLaws = List.of();
-        result.isAnswerCorrect = violations.isEmpty();
-        result.explanation = new Explanation(Explanation.Type.ERROR, "Неверный ответ");
-        result.IterationsLeft = 1;
-        result.stateFacts = stateFacts;
         when(domain.resolveTags(List.of())).thenReturn(List.of());
-        when(domain.judgeQuestion(any(), any(), any(), any())).thenReturn(result);
+        when(domain.judgeAnswer(any(), any(), any(), any())).thenReturn(result);
         doReturn(domain).when(domainFactory).getDomain(TestData.Exercises.DOMAIN_ID);
 
         var answer = new AnswerDto((long) OPTION_ID, (long) MultiChoiceOptionsData.SWITCH_ON, true, null);

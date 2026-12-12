@@ -33,9 +33,9 @@ export const Question = observer((props: QuestionOptions) => {
     return (
         <>
             <QuestionComponent question={questionData} answers={store.lastAnswer as Answer[]} getAnswers={getAnswer} onChanged={onChanged} getFeedback={getFeedback} isFeedbackLoading={store.questionState === 'ANSWER_EVALUATING'} isQuestionFreezed={store.isQuestionFreezed}/>
-            {store.storeState.tag === 'ERROR'
-                ? <InlineError error={store.storeState.error}/>
-                : <Feedback store={store} showExtendedFeedback={showExtendedFeedback}/>}
+            {store.storeState.tag === 'ERROR' && <InlineError error={store.storeState.error}/>}
+            {(store.storeState.tag !== 'ERROR' || store.isQuestionFreezed) &&
+                <Feedback store={store} showExtendedFeedback={showExtendedFeedback}/>}
         </>
     );
 })

@@ -10,6 +10,7 @@ import its.model.nodes.BranchResultNode;
 import its.model.nodes.DecisionTree;
 import its.questions.gen.formulations.TemplatingUtils;
 import its.reasoner.LearningSituation;
+import its.reasoner.nodes.AggregationDecisionTreeTraceElement;
 import its.reasoner.nodes.DecisionTreeTrace;
 import its.reasoner.nodes.DecisionTreeTraceElement;
 import org.jetbrains.annotations.NotNull;
@@ -25,6 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.ResourceBundle;
 import java.util.Set;
 
@@ -68,7 +70,7 @@ public final class DecisionTreeExplanationCollector {
             }
             result.setRawMessage(new HyperText(header.concat(":")));
         }
-        propagateCommonDomainLawName(result);
+        propagateCommonKnowledgeName(result);
         reduceSimilarExplanations(result.getChildren(), type, lang);
         return result;
     }
@@ -92,9 +94,7 @@ public final class DecisionTreeExplanationCollector {
                 LearningSituation learningSituation = new LearningSituation(domain, element.getVariablesSnapshot());
                 Explanation explanation = extractExplanation(res, lang, learningSituation);
                 if (annotationProcessor != null) {
-                    String annotatedMessage = annotationProcessor.apply(
-                            explanation.getRawMessage().toString(), TOOLTIP_VISUALIZER);
-                    explanation.setRawMessage(new HyperText(annotatedMessage));
+                    annotateTerms(explanation, annotationProcessor);
                 }
                 traceExplanations.add(explanation);
             } else {
@@ -122,7 +122,7 @@ public final class DecisionTreeExplanationCollector {
                     }
                 }
                 if (hasNested) {
-                    for (DecisionTreeTrace subTrace : nestedTraces) {
+                    for (DecisionTreeTrace subTrace : getExplainingTraces(element)) {
                         traceExplanations.addAll(collectExplanations(
                                 type, subTrace, branchParent, newPolicy, domain, annotationProcessor, lang));
                     }
@@ -134,7 +134,7 @@ public final class DecisionTreeExplanationCollector {
                             traceExplanations.add(branchParent.getChildren().getFirst());
                         }
                     } else {
-                        propagateCommonDomainLawName(branchParent);
+                        propagateCommonKnowledgeName(branchParent);
                         reduceSimilarExplanations(branchParent.getChildren(), type, lang);
                     }
                 }
@@ -158,6 +158,29 @@ public final class DecisionTreeExplanationCollector {
         return List.of();
     }
 
+    static void annotateTerms(@NotNull Explanation explanation, @NotNull DomainTermAnnotationProcessor annotationProcessor) {
+        String annotated = annotationProcessor.apply(explanation.getRawMessage().toString(), TOOLTIP_VISUALIZER);
+        explanation.setRawMessage(new HyperText(annotated));
+    }
+
+    // Агрегацию объясняют только ветви с её же итогом: при верном итоге or/hyp ошибки неподошедших ветвей
+    // не показываются, при ошибочном итоге and — подсказки удачных ветвей. And без вывода с ошибочной частью —
+    // чужое допущение, к ответу не ведущее: объяснять в нём нечего, иначе необъяснённый ответ получил бы объяснения
+    // чужих допущений. Без ошибочной части это рассуждение правильного решения, и его запасной вывод объясняет ответ.
+    static @NotNull Collection<DecisionTreeTrace> getExplainingTraces(@NotNull DecisionTreeTraceElement<?, ?> element) {
+        if (element instanceof AggregationDecisionTreeTraceElement<?> aggregation) {
+            if (aggregation.getNode().getAggregationMethod() == AggregationMethod.AND
+                    && aggregation.getNodeResult() == BranchResult.NULL
+                    && aggregation.nestedTraces().stream().anyMatch(branch -> branch.getBranchResult() == BranchResult.ERROR)) {
+                return List.of();
+            }
+            return aggregation.nestedTraces().stream()
+                    .filter(branch -> branch.getBranchResult() == aggregation.getNodeResult())
+                    .toList();
+        }
+        return Objects.requireNonNullElse(element.nestedTraces(), List.of());
+    }
+
     private static @NotNull Explanation extractExplanation(
             @NotNull BranchResultNode resultNode,
             @NotNull Language lang,
@@ -178,7 +201,7 @@ public final class DecisionTreeExplanationCollector {
         Explanation result = new Explanation(type, expanded);
         String skillName = resultNode.getMetadata().getString("skill");
         if (skillName != null) {
-            result.setCurrentDomainLawName(skillName);
+            result.setCurrentKnowledgeName(skillName);
         }
         Object muted = resultNode.getMetadata().get("muted");
         if (Boolean.TRUE.equals(muted)
@@ -188,7 +211,7 @@ public final class DecisionTreeExplanationCollector {
         return result;
     }
 
-    private static @NotNull String resolveCommonExplanationPrefixTemplate(
+    static @NotNull String resolveCommonExplanationPrefixTemplate(
             @Nullable DecisionTree dt,
             @NotNull Explanation.Type type,
             @NotNull String localizationCode) {
@@ -200,18 +223,18 @@ public final class DecisionTreeExplanationCollector {
         return meta != null ? meta.toString() : "";
     }
 
-    private static void propagateCommonDomainLawName(@NotNull Explanation branch) {
+    private static void propagateCommonKnowledgeName(@NotNull Explanation branch) {
         if (branch.getChildren().isEmpty()) {
             return;
         }
         Explanation first = branch.getChildren().getFirst();
-        Set<String> expectedLaws = first.getDomainLawNames();
+        Set<String> expectedKnowledge = first.getKnowledgeNames();
         for (Explanation child : branch.getChildren()) {
-            if (!child.getDomainLawNames().equals(expectedLaws)) {
+            if (!child.getKnowledgeNames().equals(expectedKnowledge)) {
                 return;
             }
         }
-        branch.setCurrentDomainLawName(first.getCurrentDomainLawName());
+        branch.setCurrentKnowledgeName(first.getCurrentKnowledgeName());
     }
 
     private static void reduceSimilarExplanations(
@@ -221,11 +244,11 @@ public final class DecisionTreeExplanationCollector {
         Map<String, Integer> skillCounter = new HashMap<>();
         List<Explanation> deleteCandidates = new ArrayList<>();
         for (Explanation item : explanations) {
-            String lawName = item.getCurrentDomainLawName();
-            if (lawName == null) {
+            String knowledgeName = item.getCurrentKnowledgeName();
+            if (knowledgeName == null) {
                 continue;
             }
-            int total = skillCounter.merge(lawName, 1, Integer::sum);
+            int total = skillCounter.merge(knowledgeName, 1, Integer::sum);
             if (total > MAX_SIMILAR_EXPLANATION_COUNT) {
                 deleteCandidates.add(item);
             }
@@ -253,7 +276,7 @@ public final class DecisionTreeExplanationCollector {
         return bundle != null ? bundle : BUNDLES.get(Language.ENGLISH);
     }
 
-    private static @NotNull String getMessage(@NotNull String key, @NotNull Language lang) {
+    static @NotNull String getMessage(@NotNull String key, @NotNull Language lang) {
         return resolveBundle(lang).getString(key);
     }
 
