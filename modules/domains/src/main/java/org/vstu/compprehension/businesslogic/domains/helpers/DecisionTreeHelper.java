@@ -1,7 +1,7 @@
 package org.vstu.compprehension.businesslogic.domains.helpers;
 
 
-import its.model.DomainSolvingModel;
+import tpg.model.DomainSolvingModel;
 
 import java.net.URL;
 import java.util.concurrent.Callable;

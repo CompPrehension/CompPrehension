@@ -1,6 +1,6 @@
 package org.vstu.compprehension.businesslogic.domains.expressiondt;
 
-import its.model.nodes.DecisionTreeElement;
+import tpg.model.nodes.DecisionTreeElement;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.vstu.compprehension.businesslogic.Law;

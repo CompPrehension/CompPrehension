@@ -63,16 +63,16 @@
             <scope>compile</scope>
         </dependency>
         <dependency>
-            <groupId>com.github.CompPrehension</groupId>
-            <artifactId>its_DomainModel</artifactId>
+            <groupId>com.github.CompPrehension.tpg</groupId>
+            <artifactId>model</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.github.CompPrehension</groupId>
-            <artifactId>its_Reasoner</artifactId>
+            <groupId>com.github.CompPrehension.tpg</groupId>
+            <artifactId>reasoner</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.github.CompPrehension</groupId>
-            <artifactId>its_QuestionGen</artifactId>
+            <groupId>com.github.CompPrehension.tpg</groupId>
+            <artifactId>questions</artifactId>
         </dependency>
     </dependencies>
 

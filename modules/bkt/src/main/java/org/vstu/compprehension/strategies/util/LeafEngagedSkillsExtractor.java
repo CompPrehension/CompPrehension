@@ -1,11 +1,11 @@
 package org.vstu.compprehension.strategies.util;
 
-import its.model.nodes.BranchResult;
-import its.model.nodes.DecisionTreeElement;
-import its.reasoner.nodes.AggregationDecisionTreeTraceElement;
-import its.reasoner.nodes.DecisionTreeTrace;
-import its.reasoner.nodes.DecisionTreeTraceElement;
-import its.reasoner.nodes.WhileCycleDecisionTreeTraceElement;
+import tpg.model.nodes.BranchResult;
+import tpg.model.nodes.DecisionTreeElement;
+import tpg.reasoner.nodes.AggregationDecisionTreeTraceElement;
+import tpg.reasoner.nodes.DecisionTreeTrace;
+import tpg.reasoner.nodes.DecisionTreeTraceElement;
+import tpg.reasoner.nodes.WhileCycleDecisionTreeTraceElement;
 import lombok.Getter;
 import lombok.Setter;
 

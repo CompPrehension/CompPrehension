@@ -3,10 +3,10 @@ package org.vstu.compprehension.businesslogic.domains.helpers.meaningtree;
 
 import org.vstu.compprehension.data.question.AnswerData;
 import org.vstu.compprehension.data.question.BackendFactData;
-import its.model.DomainSolvingModel;
-import its.model.definition.*;
-import its.model.definition.loqi.DomainLoqiWriter;
-import its.model.nodes.DecisionTree;
+import tpg.model.DomainSolvingModel;
+import tpg.model.definition.*;
+import tpg.model.definition.loqi.DomainLoqiWriter;
+import tpg.model.nodes.DecisionTree;
 import org.apache.jena.rdf.model.Model;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -25,7 +25,7 @@ import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.util.*;
 
-import static its.model.definition.build.DomainBuilderUtils.*;
+import static tpg.model.definition.build.DomainBuilderUtils.*;
 
 
 public class MeaningTreeRDFTransformer {
