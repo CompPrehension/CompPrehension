@@ -10,18 +10,14 @@ import { InviteModal } from '../components/lti-registrations/invite-modal';
 import { ManualRegistrationModal } from '../components/lti-registrations/manual-registration-modal';
 import { DescriptionModal } from '../components/lti-registrations/description-modal';
 import { ToolSetupModal } from '../components/lti-registrations/tool-setup-modal';
-import { useCurrentUser } from '../hooks/session-context';
 import { LtiRegistrationsStore } from '../stores/lti-registrations-store';
 
 /** Admin page: the connected LMS tools and connecting new ones by a registration link or by hand. */
 export const LtiRegistrationsPage = observer(() => {
     const { t } = useTranslation();
-    const user = useCurrentUser();
     const [store] = useState(() => new LtiRegistrationsStore());
 
     useEffect(() => { store.loadRegistrations(); }, [store]);
-
-    if (!user) return <Loader />;
 
     const { registrations, inviteForm, manualForm, setupHint, descriptionForm, registrationToDelete } = store;
 

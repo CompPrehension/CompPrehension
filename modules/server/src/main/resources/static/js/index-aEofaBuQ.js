@@ -778,12 +778,15 @@ var LoadFailure = observer(({ error, onRetry }) => {
 });
 //#endregion
 //#region src/main/js/components/common/loader.tsx
+var DEFAULT_DELAY_MS = 200;
 var Loader = observer((props) => {
-	const delay = props.delay ?? 0;
+	const delay = props.delay ?? DEFAULT_DELAY_MS;
 	const [enabled, setEnabled] = (0, import_react.useState)(delay === 0);
 	(0, import_react.useEffect)(() => {
-		if (delay > 0) setTimeout(() => !enabled && setEnabled(true), delay);
-	});
+		if (delay === 0) return;
+		const timer = setTimeout(() => setEnabled(true), delay);
+		return () => clearTimeout(timer);
+	}, [delay]);
 	if (!enabled) return null;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Spinner, {
 		style: { ...props.styleOverride },
@@ -4773,9 +4776,8 @@ var ExerciseSettings = observer(() => {
 		navigate(`?exerciseId=${importedExerciseId}&courseId=${courseId}`);
 		await exerciseStore.loadImportedExercise(importedExerciseId);
 	};
-	if (exerciseStore.exercisesLoadStatus === "LOADING") return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Loader, {});
-	if (!user) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Loader, {});
-	const canOpenGlobalPool = user.permissions.canViewGlobalPool && courseId != null;
+	const isLoading = exerciseStore.exercisesLoadStatus === "LOADING";
+	const canOpenGlobalPool = user != null && user.permissions.canViewGlobalPool && courseId != null;
 	const parent = courseId != null ? {
 		label: t("course_page_title", { id: courseId }),
 		to: `/pages/course?courseId=${courseId}`
@@ -4783,67 +4785,70 @@ var ExerciseSettings = observer(() => {
 		label: t("globalPool_page_title"),
 		to: "/pages/global-pool"
 	};
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(PageLayout, {
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PageLayout, {
 		title: t("exercisesettings_title"),
 		parent,
-		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: "flex-xl-nowrap row",
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(LoadingWrapper, {
+			isLoading,
 			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "col-xl-3 col-md-3 col-12 d-flex flex-column",
-				children: [
-					canCreate && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
-						variant: "primary",
-						className: "mb-3",
-						onClick: onNewExerciseClicked,
-						children: t("exercisesettings_createNew")
-					}),
-					(canImport || canOpenGlobalPool) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Dropdown_default, {
-						className: "mb-3",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Dropdown_default.Toggle, {
-							variant: "outline-secondary",
-							className: "w-100",
-							children: t("exercisesettings_globalPoolMenu")
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Dropdown_default.Menu, {
-							className: "w-100",
-							children: [canImport && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Dropdown_default.Item, {
-								className: "text-wrap",
-								onClick: () => setShowImportModal(true),
-								children: t("course_page_importBtn")
-							}), canOpenGlobalPool && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Dropdown_default.Item, {
-								className: "text-wrap",
-								onClick: () => window.open(`${window.location.origin}/pages/global-pool`, "_blank")?.focus(),
-								children: t("exercisesettings_openGlobalPool")
+				className: "flex-xl-nowrap row",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "col-xl-3 col-md-3 col-12 d-flex flex-column",
+					children: [
+						canCreate && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+							variant: "primary",
+							className: "mb-3",
+							onClick: onNewExerciseClicked,
+							children: t("exercisesettings_createNew")
+						}),
+						(canImport || canOpenGlobalPool) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Dropdown_default, {
+							className: "mb-3",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Dropdown_default.Toggle, {
+								variant: "outline-secondary",
+								className: "w-100",
+								children: t("exercisesettings_globalPoolMenu")
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Dropdown_default.Menu, {
+								className: "w-100",
+								children: [canImport && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Dropdown_default.Item, {
+									className: "text-wrap",
+									onClick: () => setShowImportModal(true),
+									children: t("course_page_importBtn")
+								}), canOpenGlobalPool && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Dropdown_default.Item, {
+									className: "text-wrap",
+									onClick: () => window.open(`${window.location.origin}/pages/global-pool`, "_blank")?.focus(),
+									children: t("exercisesettings_openGlobalPool")
+								})]
 							})]
-						})]
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "list-group",
-						children: exerciseStore.exercises?.map((e) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Link, {
-							className: `list-group-item ${e.id === exerciseStore.currentCard?.id && "active" || ""}`,
-							to: `?exerciseId=${e.id}${courseId != null ? `&courseId=${courseId}` : ""}`,
-							onClick: () => exerciseStore.loadExercise(e.id),
-							title: e.name,
-							children: e.name.length > 22 ? `${e.name.substring(0, 22)}...` : e.name
-						}, e.id))
-					})
-				]
-			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "col-xl-9 col-md-9 col-12",
-				children: [exerciseStore.storeState.tag === "ERROR" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoadFailure, { error: exerciseStore.storeState.error }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ExerciseCardElement, {
-					store: exerciseStore,
-					card: exerciseStore.currentCard,
-					domains: exerciseStore.domains ?? [],
-					backends: exerciseStore.backends ?? [],
-					strategies: exerciseStore.strategies ?? []
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "list-group",
+							children: exerciseStore.exercises?.map((e) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Link, {
+								className: `list-group-item ${e.id === exerciseStore.currentCard?.id && "active" || ""}`,
+								to: `?exerciseId=${e.id}${courseId != null ? `&courseId=${courseId}` : ""}`,
+								onClick: () => exerciseStore.loadExercise(e.id),
+								title: e.name,
+								children: e.name.length > 22 ? `${e.name.substring(0, 22)}...` : e.name
+							}, e.id))
+						})
+					]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "col-xl-9 col-md-9 col-12",
+					children: [exerciseStore.storeState.tag === "ERROR" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoadFailure, { error: exerciseStore.storeState.error }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ExerciseCardElement, {
+						store: exerciseStore,
+						card: exerciseStore.currentCard,
+						domains: exerciseStore.domains ?? [],
+						backends: exerciseStore.backends ?? [],
+						strategies: exerciseStore.strategies ?? []
+					})]
 				})]
+			}), canImport && showImportModal && courseId != null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ImportFromGlobalModal, {
+				courseId,
+				canInherit: canImportInherit,
+				canClone: canImportClone,
+				onClose: () => setShowImportModal(false),
+				onImported: onExerciseImported
 			})]
-		}), canImport && showImportModal && courseId != null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ImportFromGlobalModal, {
-			courseId,
-			canInherit: canImportInherit,
-			canClone: canImportClone,
-			onClose: () => setShowImportModal(false),
-			onImported: onExerciseImported
-		})]
+		})
 	});
 });
 var ExerciseCardElement = observer((props) => {
@@ -5796,39 +5801,41 @@ var QuestionPage = observer(() => {
 var GlobalPool = observer(() => {
 	const [store] = (0, import_react.useState)(() => new GlobalPoolStore());
 	const navigate = useNavigate();
-	const user = useCurrentUser();
 	const { t } = useTranslation();
 	(0, import_react.useEffect)(() => {
 		store.loadGlobalPool();
 	}, [store]);
-	if (!user || store.loadStatus === "LOADING") return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Loader, {});
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(PageLayout, {
+	const isLoading = store.loadStatus === "NONE" || store.loadStatus === "LOADING";
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PageLayout, {
 		title: t("globalPool_page_title"),
-		children: [
-			store.loadStatus === "FAILED" && store.error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoadFailure, {
-				error: store.error,
-				onRetry: () => store.loadGlobalPool()
-			}),
-			store.permissions.canCreateExercise && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-				className: "mb-3",
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
-					variant: "primary",
-					onClick: () => navigate("/pages/exercise-settings"),
-					children: t("globalPool_page_createBtn")
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(LoadingWrapper, {
+			isLoading,
+			children: [
+				store.loadStatus === "FAILED" && store.error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoadFailure, {
+					error: store.error,
+					onRetry: () => store.loadGlobalPool()
+				}),
+				store.permissions.canCreateExercise && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "mb-3",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+						variant: "primary",
+						onClick: () => navigate("/pages/exercise-settings"),
+						children: t("globalPool_page_createBtn")
+					})
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "list-group",
+					children: [store.exercises.map((e) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Link, {
+						className: "list-group-item",
+						to: `/pages/exercise-settings?exerciseId=${e.id}`,
+						children: e.name
+					}, e.id)), store.exercises.length === 0 && store.loadStatus === "LOADED" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
+						className: "list-group-item text-muted",
+						children: t("globalPool_page_empty")
+					})]
 				})
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "list-group",
-				children: [store.exercises.map((e) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Link, {
-					className: "list-group-item",
-					to: `/pages/exercise-settings?exerciseId=${e.id}`,
-					children: e.name
-				}, e.id)), store.exercises.length === 0 && store.loadStatus === "LOADED" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
-					className: "list-group-item text-muted",
-					children: t("globalPool_page_empty")
-				})]
-			})
-		]
+			]
+		})
 	});
 });
 //#endregion
@@ -6286,12 +6293,10 @@ var LtiRegistrationsStore = class {
 /** Admin page: the connected LMS tools and connecting new ones by a registration link or by hand. */
 var LtiRegistrationsPage = observer(() => {
 	const { t } = useTranslation();
-	const user = useCurrentUser();
 	const [store] = (0, import_react.useState)(() => new LtiRegistrationsStore());
 	(0, import_react.useEffect)(() => {
 		store.loadRegistrations();
 	}, [store]);
-	if (!user) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Loader, {});
 	const { registrations, inviteForm, manualForm, setupHint, descriptionForm, registrationToDelete } = store;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(PageLayout, {
 		title: t("ltiRegistrations_page_title"),
@@ -6560,7 +6565,6 @@ var DeepLinkSelection = ({ exercises }) => {
 var CoursePage = observer(() => {
 	const [store] = (0, import_react.useState)(() => new CourseStore());
 	const navigate = useNavigate();
-	const user = useCurrentUser();
 	const courseId = useCourseId();
 	const [searchParams] = useSearchParams();
 	const [showImportModal, setShowImportModal] = (0, import_react.useState)(false);
@@ -6570,58 +6574,60 @@ var CoursePage = observer(() => {
 	(0, import_react.useEffect)(() => {
 		if (courseId != null) store.loadCourse(courseId);
 	}, [courseId, store]);
-	if (!user) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Loader, {});
 	if (courseId == null) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: t("course_page_courseIdRequired") });
-	if (store.loadStatus === "LOADING") return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Loader, {});
-	if (isDeepLink && inIframe) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DeepLinkSelection, { exercises: store.exercises });
+	const isLoading = store.loadStatus === "NONE" || store.loadStatus === "LOADING";
+	if (isDeepLink && inIframe) return isLoading ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Loader, {}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DeepLinkSelection, { exercises: store.exercises });
 	const { canCreateExercise, canImportInherit, canImportClone } = store.permissions;
 	const canImport = canImportInherit || canImportClone;
 	const reload = () => store.loadCourse(courseId);
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(PageLayout, {
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PageLayout, {
 		title: t("course_page_title", { id: courseId }),
-		children: [
-			isDeepLink && !inIframe && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-				className: "alert alert-info",
-				children: t("deeplink_blockHint")
-			}),
-			store.loadStatus === "FAILED" && store.error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoadFailure, {
-				error: store.error,
-				onRetry: reload
-			}),
-			(canCreateExercise || canImport) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "mb-3 d-flex",
-				style: { gap: "0.5rem" },
-				children: [canCreateExercise && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
-					variant: "primary",
-					onClick: () => navigate(`/pages/exercise-settings?courseId=${courseId}`),
-					children: t("course_page_createExerciseBtn")
-				}), canImport && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
-					variant: "secondary",
-					onClick: () => setShowImportModal(true),
-					children: t("course_page_importBtn")
-				})]
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("ul", {
-				className: "list-group",
-				children: [store.exercises.map((e) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", {
-					className: "list-group-item",
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Link, {
-						to: `/pages/exercise-settings?exerciseId=${e.id}&courseId=${courseId}`,
-						children: e.name
-					})
-				}, e.id)), store.exercises.length === 0 && store.loadStatus === "LOADED" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", {
-					className: "list-group-item text-muted",
-					children: t("course_page_empty")
-				}, "undefined")]
-			}),
-			canImport && showImportModal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ImportFromGlobalModal, {
-				courseId,
-				canInherit: canImportInherit,
-				canClone: canImportClone,
-				onClose: () => setShowImportModal(false),
-				onImported: reload
-			})
-		]
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(LoadingWrapper, {
+			isLoading,
+			children: [
+				isDeepLink && !inIframe && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "alert alert-info",
+					children: t("deeplink_blockHint")
+				}),
+				store.loadStatus === "FAILED" && store.error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoadFailure, {
+					error: store.error,
+					onRetry: reload
+				}),
+				(canCreateExercise || canImport) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "mb-3 d-flex",
+					style: { gap: "0.5rem" },
+					children: [canCreateExercise && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+						variant: "primary",
+						onClick: () => navigate(`/pages/exercise-settings?courseId=${courseId}`),
+						children: t("course_page_createExerciseBtn")
+					}), canImport && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+						variant: "secondary",
+						onClick: () => setShowImportModal(true),
+						children: t("course_page_importBtn")
+					})]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("ul", {
+					className: "list-group",
+					children: [store.exercises.map((e) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", {
+						className: "list-group-item",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Link, {
+							to: `/pages/exercise-settings?exerciseId=${e.id}&courseId=${courseId}`,
+							children: e.name
+						})
+					}, e.id)), store.exercises.length === 0 && store.loadStatus === "LOADED" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", {
+						className: "list-group-item text-muted",
+						children: t("course_page_empty")
+					}, "undefined")]
+				}),
+				canImport && showImportModal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ImportFromGlobalModal, {
+					courseId,
+					canInherit: canImportInherit,
+					canClone: canImportClone,
+					onClose: () => setShowImportModal(false),
+					onImported: reload
+				})
+			]
+		})
 	});
 });
 //#endregion
@@ -6656,46 +6662,49 @@ var CoursesPage = observer(() => {
 	(0, import_react.useEffect)(() => {
 		store.loadMyCourses();
 	}, [store]);
-	if (!user || store.loadStatus === "LOADING") return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Loader, {});
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(PageLayout, { children: [(user.permissions.canViewGlobalPool || user.permissions.canRegisterLms) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: "mb-3 d-flex",
-		style: { gap: "0.5rem" },
-		children: [user.permissions.canViewGlobalPool && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
-			variant: "outline-primary",
-			onClick: () => navigate("/pages/global-pool"),
-			children: t("globalPool_page_title")
-		}), user.permissions.canRegisterLms && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
-			variant: "outline-secondary",
-			onClick: () => navigate("/pages/lti-registrations"),
-			children: t("ltiRegistrations_page_title")
-		})]
-	}), store.loadStatus === "FAILED" && store.error ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoadFailure, {
-		error: store.error,
-		onRetry: () => store.loadMyCourses()
-	}) : store.courses.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-		className: "alert alert-info",
-		children: t("courses_page_empty")
-	}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-		className: "row row-cols-1 row-cols-md-2 row-cols-lg-3",
-		children: store.courses.map((c) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-			className: "col mb-4",
-			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-				className: "card h-100",
-				role: "button",
-				onClick: () => navigate(`/pages/course?courseId=${c.id}`),
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "card-body",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h5", {
-						className: "card-title",
-						children: c.name
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h6", {
-						className: "card-subtitle text-muted",
-						children: c.educationResourceUrl || `#${c.educationResourceId}`
-					})]
+	const isLoading = !user || store.loadStatus === "NONE" || store.loadStatus === "LOADING";
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PageLayout, { children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(LoadingWrapper, {
+		isLoading,
+		children: [(user?.permissions.canViewGlobalPool || user?.permissions.canRegisterLms) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "mb-3 d-flex",
+			style: { gap: "0.5rem" },
+			children: [user?.permissions.canViewGlobalPool && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+				variant: "outline-primary",
+				onClick: () => navigate("/pages/global-pool"),
+				children: t("globalPool_page_title")
+			}), user?.permissions.canRegisterLms && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+				variant: "outline-secondary",
+				onClick: () => navigate("/pages/lti-registrations"),
+				children: t("ltiRegistrations_page_title")
+			})]
+		}), store.loadStatus === "FAILED" && store.error ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoadFailure, {
+			error: store.error,
+			onRetry: () => store.loadMyCourses()
+		}) : store.courses.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			className: "alert alert-info",
+			children: t("courses_page_empty")
+		}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			className: "row row-cols-1 row-cols-md-2 row-cols-lg-3",
+			children: store.courses.map((c) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "col mb-4",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "card h-100",
+					role: "button",
+					onClick: () => navigate(`/pages/course?courseId=${c.id}`),
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "card-body",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h5", {
+							className: "card-title",
+							children: c.name
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h6", {
+							className: "card-subtitle text-muted",
+							children: c.educationResourceUrl || `#${c.educationResourceId}`
+						})]
+					})
 				})
-			})
-		}, c.id))
-	})] });
+			}, c.id))
+		})]
+	}) });
 });
 //#endregion
 //#region src/main/js/components/common/error-boundary.tsx
