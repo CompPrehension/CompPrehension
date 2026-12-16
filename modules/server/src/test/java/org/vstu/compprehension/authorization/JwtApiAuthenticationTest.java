@@ -63,7 +63,6 @@ import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.http.HttpHeaders.SET_COOKIE;
 import static org.springframework.http.HttpHeaders.WWW_AUTHENTICATE;
@@ -186,45 +185,51 @@ class JwtApiAuthenticationTest extends AbstractIntegrationTest {
     @Test
     void accessTokenForAlternateAudienceOpensAccount() throws Exception {
         // Arrange.
-        // Создать существующий аккаунт и подписать токен со второй допустимой аудиторией ALTERNATE_AUDIENCE.
+        long userId = createExistingAccount();
+        String bearer = signAccessToken(accessClaims().audience(ALTERNATE_AUDIENCE));
 
         // Act.
-        // Выполнить GET WHOAMI с заголовком AUTHORIZATION.
+        var result = mvc.perform(get(WHOAMI).header(AUTHORIZATION, bearer));
 
         // Assert.
-        // Ответ 200 OK и $.id == userId.
-        fail("TODO");
+        result.andExpect(status().isOk()).andExpect(jsonPath("$.id").value(userId));
     }
 
     /** Смена языка через API сохраняется в БД и видна уже открытой браузерной сессии. */
     @Test
     void accessTokenCanUpdateOwnLanguage() throws Exception {
         // Arrange.
-        // Создать существующий аккаунт, открыть браузерную сессию oidcSession() и выполнить GET WHOAMI (проверить 200 OK и $.language == "EN").
-        // Подписать валидный Bearer-токен.
+        createExistingAccount();
+        var session = oidcSession();
+        mvc.perform(get(WHOAMI).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.language").value("EN"));
+        String bearer = signAccessToken(accessClaims());
 
         // Act.
-        // Выполнить POST /api/users/language с Bearer-токеном, Content-Type application/json и телом {"language":"pl"}.
+        var change = mvc.perform(post("/api/users/language").header(AUTHORIZATION, bearer)
+                .contentType(APPLICATION_JSON).content("{\"language\":\"pl\"}"));
 
         // Assert.
-        // Ответ 200 OK, тело ответа "PL", HTTP-сессия при Bearer-запросе не создана (getSession(false) == null).
-        // Повторный GET WHOAMI в той же браузерной сессии возвращает 200 OK и $.language == "PL".
-        fail("TODO");
+        change.andExpect(status().isOk()).andExpect(content().string("PL"));
+        assertNull(change.andReturn().getRequest().getSession(false));
+        mvc.perform(get(WHOAMI).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.language").value("PL"));
     }
 
     /** Группы из access token не дают прав на редактирование курса. */
     @Test
     void accessTokenGroupsClaimDoesNotGrantCoursePermissions() throws Exception {
         // Arrange.
-        // Создать существующий аккаунт и подписать access token с claim("groups", List.of("Administrator")).
+        createExistingAccount();
+        String bearer = signAccessToken(accessClaims().claim("groups", List.of("Administrator")));
 
         // Act.
-        // Выполнить POST /api/course/exercise/add с Bearer-токеном и параметрами
-        // exerciseId = TestData.Exercises.GLOBAL_POOL_ID, courseId = TestData.Courses.MAIN_ID.
+        var result = mvc.perform(post("/api/course/exercise/add").header(AUTHORIZATION, bearer)
+                .param("exerciseId", String.valueOf(TestData.Exercises.GLOBAL_POOL_ID))
+                .param("courseId", String.valueOf(TestData.Courses.MAIN_ID)));
 
         // Assert.
-        // Ответ 403 Forbidden.
-        fail("TODO");
+        result.andExpect(status().isForbidden());
     }
 
     /** После смены языка в браузере тот же сеанс показывает новый язык на следующем запросе. */
@@ -263,14 +268,17 @@ class JwtApiAuthenticationTest extends AbstractIntegrationTest {
             case EXPIRED -> signAccessToken(claims.issueTime(Date.from(Instant.now().minusSeconds(600)))
                     .expirationTime(Date.from(Instant.now().minusSeconds(300))));
             case MALFORMED_HEADER -> "Bearer";
-            // TODO: реализовать оставшиеся случаи InvalidToken:
-            // - WRONG_ISSUER: issuer + "-other" (создать аккаунт и для чужого issuer с тем же SUBJECT, чтобы отказ обеспечивал именно JwtIssuerValidator);
-            // - MISSING_EXP: expirationTime(null);
-            // - MISSING_SUB: subject(null);
-            // - ID_TOKEN: audience(OIDC_CLIENT_ID), typ = "JWT";
-            // - WRONG_JWT_TYPE: typ = "dpop+jwt";
-            // - WRONG_SIGNATURE: подписан новым ключом generateKey(), typ = null.
-            case WRONG_ISSUER, MISSING_EXP, MISSING_SUB, ID_TOKEN, WRONG_JWT_TYPE, WRONG_SIGNATURE -> fail("TODO");
+            // Аккаунт для чужого issuer создаётся, чтобы отказ обеспечивал именно JwtIssuerValidator, а не поиск аккаунта.
+            case WRONG_ISSUER -> {
+                users.createIdpUser(issuer + "-other", SUBJECT,
+                        new UserAccountUpdateData(EMAIL, "API User", Language.ENGLISH));
+                yield signAccessToken(claims.issuer(issuer + "-other"));
+            }
+            case MISSING_EXP -> signAccessToken(claims.expirationTime(null));
+            case MISSING_SUB -> signAccessToken(claims.subject(null));
+            case ID_TOKEN -> signBearerToken(claims.audience(OIDC_CLIENT_ID), OIDC_SIGNING_KEY, "JWT");
+            case WRONG_JWT_TYPE -> signBearerToken(claims, OIDC_SIGNING_KEY, "dpop+jwt");
+            case WRONG_SIGNATURE -> signBearerToken(claims, generateKey(), null);
         };
 
         // Act.
@@ -288,52 +296,60 @@ class JwtApiAuthenticationTest extends AbstractIntegrationTest {
     @Test
     void accessTokenRequiresAnExistingSubject() throws Exception {
         // Arrange.
-        // Создать существующий аккаунт (SUBJECT, EMAIL).
-        // Подписать токен с новым sub ("new-user") и тем же claim("email", EMAIL).
+        createExistingAccount();
+        String bearer = signAccessToken(accessClaims().subject("new-user").claim("email", EMAIL));
 
         // Act.
-        // Выполнить GET WHOAMI с этим токеном.
+        var result = mvc.perform(get(WHOAMI).header(AUTHORIZATION, bearer));
 
         // Assert.
-        // Ответ 401 Unauthorized и аккаунт для (issuer, "new-user") в БД не создан (users.findByIdpIdentity(...).isEmpty()).
-        fail("TODO");
+        result.andExpect(status().isUnauthorized());
+        assertTrue(users.findByIdpIdentity(issuer, "new-user").isEmpty());
     }
 
     /** Запуск Moodle сохраняет свой профиль и LTI-контекст, даже если с той же cookie пришёл Bearer-запрос. */
     @Test
     void accessTokenDoesNotUseOrReplaceMoodleSession() throws Exception {
         // Arrange.
-        // Создать существующий аккаунт, подписать валидный Bearer-токен и получить LTI-сессию через launchFromMoodle().
+        long userId = createExistingAccount();
+        String bearer = signAccessToken(accessClaims());
+        var ltiSession = launchFromMoodle();
 
         // Act & Assert.
-        // GET WHOAMI с ltiSession и Bearer-токеном: 200 OK, $.id == userId, $.permissions.isLtiMode == false.
-        // GET WHOAMI только с ltiSession: 200 OK, $.email == "moodle-user@test.local", $.permissions.isLtiMode == true.
-        fail("TODO");
+        // Bearer-запрос аутентифицирует API-пользователя и не трогает LTI-контекст сессии.
+        mvc.perform(get(WHOAMI).session(ltiSession).header(AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(userId))
+                .andExpect(jsonPath("$.permissions.isLtiMode").value(false));
+        mvc.perform(get(WHOAMI).session(ltiSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("moodle-user@test.local"))
+                .andExpect(jsonPath("$.permissions.isLtiMode").value(true));
     }
 
     /** Access token даёт доступ только к API, а браузерный маршрут без сессии ведёт на вход. */
     @Test
     void accessTokenDoesNotOpenBrowserPages() throws Exception {
         // Arrange.
-        // Создать существующий аккаунт и подписать валидный Bearer-токен.
+        createExistingAccount();
+        String bearer = signAccessToken(accessClaims());
 
         // Act.
-        // Выполнить GET /pages/courses с Accept: text/html и заголовком AUTHORIZATION.
+        var result = mvc.perform(get("/pages/courses").accept(TEXT_HTML).header(AUTHORIZATION, bearer));
 
         // Assert.
-        // 3xx-редирект на "/oauth2/authorization/" + OIDC_REGISTRATION_ID.
-        fail("TODO");
+        result.andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/oauth2/authorization/" + OIDC_REGISTRATION_ID));
     }
 
     /** Запрос к API без токена и без сессии получает 401, а не редирект на вход. */
     @Test
     void apiWithoutCredentialsReturnsUnauthorized() throws Exception {
         // Act.
-        // Выполнить GET WHOAMI без сессии и без заголовка AUTHORIZATION.
+        var result = mvc.perform(get(WHOAMI));
 
         // Assert.
-        // Ответ 401 Unauthorized.
-        fail("TODO");
+        result.andExpect(status().isUnauthorized());
     }
 
     private enum InvalidToken {
