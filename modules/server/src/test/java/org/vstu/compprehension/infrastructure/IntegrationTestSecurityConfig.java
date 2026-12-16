@@ -14,12 +14,14 @@ import org.springframework.security.oauth2.core.AuthorizationGrantType;
 @Configuration
 @Profile("test")
 public class IntegrationTestSecurityConfig {
+    public static final String OIDC_REGISTRATION_ID = "keycloak";
+    public static final String OIDC_CLIENT_ID = "integration-test";
 
     @Bean
     ClientRegistrationRepository clientRegistrationRepository() {
         return new InMemoryClientRegistrationRepository(
-                ClientRegistration.withRegistrationId("keycloak")
-                        .clientId("integration-test")
+                ClientRegistration.withRegistrationId(OIDC_REGISTRATION_ID)
+                        .clientId(OIDC_CLIENT_ID)
                         .clientSecret("integration-test")
                         .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
                         .redirectUri("{baseUrl}/login/oauth2/code/{registrationId}")

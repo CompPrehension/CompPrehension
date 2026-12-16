@@ -4,6 +4,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
@@ -31,6 +33,8 @@ import java.util.Arrays;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @Transactional
 class UserSignInTest extends AbstractIntegrationTest {
@@ -47,12 +51,14 @@ class UserSignInTest extends AbstractIntegrationTest {
     @Autowired private Mapper<UserAccountData, UserData> currentUserMapper;
     @Autowired private AuthFrontendService authService;
 
+    private MockHttpServletRequest request;
     private UserServiceImpl signIn;
 
     @BeforeEach
     void createSignIn() {
+        request = new MockHttpServletRequest();
         signIn = new UserServiceImpl(users, educationResourceService, ltiContextProvider,
-                courseService, roleAssignmentService, currentUserMapper);
+                courseService, roleAssignmentService, currentUserMapper, request);
     }
 
     @AfterEach
@@ -156,6 +162,21 @@ class UserSignInTest extends AbstractIntegrationTest {
 
         // Assert.
         assertNotEquals(fromFirstIdp, fromSecondIdp);
+    }
+
+    /** Анонимный запрос не создаёт HTTP-сессию при попытке получить текущего пользователя. */
+    @Test
+    void anonymousAccessDoesNotCreateSession() {
+        // Arrange.
+        SecurityContextHolder.getContext().setAuthentication(new AnonymousAuthenticationToken(
+                "key", "anonymousUser", java.util.List.of(new SimpleGrantedAuthority("ROLE_ANONYMOUS"))));
+
+        // Act.
+        var currentUser = signIn.tryGetCurrentUser();
+
+        // Assert.
+        assertTrue(currentUser.isEmpty());
+        assertNull(request.getSession(false));
     }
 
     private UserData signInFromIdp(String issuer, String subject, String email) {
