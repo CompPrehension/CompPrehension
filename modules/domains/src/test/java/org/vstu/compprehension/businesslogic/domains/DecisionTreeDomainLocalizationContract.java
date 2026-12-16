@@ -1,8 +1,8 @@
 package org.vstu.compprehension.businesslogic.domains;
 
-import its.model.definition.MetadataPropertyValue;
-import its.model.nodes.CycleAggregationNode;
-import its.model.nodes.DecisionTreeElement;
+import tpg.model.definition.MetadataPropertyValue;
+import tpg.model.nodes.CycleAggregationNode;
+import tpg.model.nodes.DecisionTreeElement;
 import org.junit.jupiter.api.Test;
 import org.vstu.compprehension.businesslogic.DomainItemFlag;
 import org.vstu.compprehension.enums.Language;

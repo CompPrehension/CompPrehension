@@ -1,11 +1,11 @@
 package org.vstu.compprehension.businesslogic.domains.helpers;
 
-import its.model.definition.DomainModel;
-import its.model.definition.ObjectDef;
-import its.model.definition.ObjectRef;
-import its.model.nodes.BranchResult;
-import its.model.nodes.BranchResultNode;
-import its.reasoner.nodes.DecisionTreeTrace;
+import tpg.model.definition.DomainModel;
+import tpg.model.definition.ObjectDef;
+import tpg.model.definition.ObjectRef;
+import tpg.model.nodes.BranchResult;
+import tpg.model.nodes.BranchResultNode;
+import tpg.reasoner.nodes.DecisionTreeTrace;
 import org.vstu.compprehension.businesslogic.Explanation;
 import org.vstu.compprehension.enums.Language;
 

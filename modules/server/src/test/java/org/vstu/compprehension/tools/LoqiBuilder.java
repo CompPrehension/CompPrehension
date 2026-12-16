@@ -13,8 +13,8 @@ import org.vstu.compprehension.businesslogic.*;
 
 import org.vstu.compprehension.infrastructure.AbstractIntegrationTest;
 
-import its.model.DomainSolvingModel;
-import its.model.definition.DomainModel;
+import tpg.model.DomainSolvingModel;
+import tpg.model.definition.DomainModel;
 import jakarta.transaction.Transactional;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;

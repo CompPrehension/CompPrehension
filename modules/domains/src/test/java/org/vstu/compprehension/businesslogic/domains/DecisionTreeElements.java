@@ -1,6 +1,6 @@
 package org.vstu.compprehension.businesslogic.domains;
 
-import its.model.nodes.DecisionTreeElement;
+import tpg.model.nodes.DecisionTreeElement;
 
 import java.util.ArrayList;
 import java.util.HashSet;

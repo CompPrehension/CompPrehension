@@ -3,7 +3,7 @@ package org.vstu.compprehension.businesslogic.domains;
 import java.util.Collection;
 import org.vstu.compprehension.businesslogic.DomainKnowledge;
 import io.brookite.termannotations.DomainTermDictionary;
-import its.model.DomainSolvingModel;
+import tpg.model.DomainSolvingModel;
 import org.jetbrains.annotations.NotNull;
 import org.vstu.compprehension.data.question.AnswerData;
 import org.vstu.compprehension.data.question.QuestionContentData;

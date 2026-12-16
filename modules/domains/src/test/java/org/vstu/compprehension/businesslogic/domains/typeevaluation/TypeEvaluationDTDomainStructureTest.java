@@ -1,6 +1,6 @@
 package org.vstu.compprehension.businesslogic.domains.typeevaluation;
 
-import its.model.nodes.DecisionTreeElement;
+import tpg.model.nodes.DecisionTreeElement;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 import org.vstu.compprehension.businesslogic.Skill;

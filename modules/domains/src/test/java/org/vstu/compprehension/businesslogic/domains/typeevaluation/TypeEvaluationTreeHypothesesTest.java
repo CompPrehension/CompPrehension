@@ -1,17 +1,17 @@
 package org.vstu.compprehension.businesslogic.domains.typeevaluation;
 
-import its.model.nodes.AggregationMethod;
-import its.model.nodes.AggregationNode;
-import its.model.nodes.BranchAggregationNode;
-import its.model.nodes.BranchResult;
-import its.model.nodes.BranchResultNode;
-import its.model.nodes.BranchResultRedirectingNode;
-import its.model.nodes.CycleAggregationNode;
-import its.model.nodes.DecisionTree;
-import its.model.nodes.DecisionTreeNode;
-import its.model.nodes.LinkNode;
-import its.model.nodes.Outcome;
-import its.model.nodes.ThoughtBranch;
+import tpg.model.nodes.AggregationMethod;
+import tpg.model.nodes.AggregationNode;
+import tpg.model.nodes.BranchAggregationNode;
+import tpg.model.nodes.BranchResult;
+import tpg.model.nodes.BranchResultNode;
+import tpg.model.nodes.BranchResultRedirectingNode;
+import tpg.model.nodes.CycleAggregationNode;
+import tpg.model.nodes.DecisionTree;
+import tpg.model.nodes.DecisionTreeNode;
+import tpg.model.nodes.LinkNode;
+import tpg.model.nodes.Outcome;
+import tpg.model.nodes.ThoughtBranch;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 

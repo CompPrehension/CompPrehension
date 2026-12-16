@@ -1,6 +1,6 @@
 package org.vstu.compprehension.tools.reclassify;
 
-import its.model.nodes.DecisionTreeElement;
+import tpg.model.nodes.DecisionTreeElement;
 import org.jetbrains.annotations.NotNull;
 import org.vstu.compprehension.businesslogic.Concept;
 import org.vstu.compprehension.businesslogic.Law;
@@ -11,8 +11,6 @@ import org.vstu.compprehension.businesslogic.domains.helpers.meaningtree.Meaning
 import org.vstu.compprehension.businesslogic.domains.helpers.meaningtree.MeaningTreeUtils;
 import org.vstu.compprehension.businesslogic.storage.SerializableQuestion;
 import org.vstu.compprehension.common.MathHelper;
-import org.vstu.compprehension.data.domain.DomainData;
-import org.vstu.compprehension.data.domain.DomainOptionsData;
 import org.vstu.compprehension.data.question.AnswerData;
 import org.vstu.compprehension.data.question.AnswerObjectData;
 import org.vstu.compprehension.data.question.QuestionData;

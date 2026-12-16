@@ -1,6 +1,6 @@
 package org.vstu.compprehension.businesslogic.domains.typeevaluation;
 
-import its.model.nodes.BranchResult;
+import tpg.model.nodes.BranchResult;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;

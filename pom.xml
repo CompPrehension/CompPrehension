@@ -57,9 +57,7 @@
         <commons-dbcp2.version>2.14.0</commons-dbcp2.version>
         <docker.api.version>1.40</docker.api.version>
         <meaningtree.version>396d39c63f</meaningtree.version>
-        <its.domainmodel.version>3.2.0</its.domainmodel.version>
-        <its.reasoner.version>3.2.0</its.reasoner.version>
-        <its.questiongen.version>3.2.0</its.questiongen.version>
+        <tpg.version>4.0.0</tpg.version>
 
         <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
         <maven-surefire-plugin.version>3.6.0</maven-surefire-plugin.version>
@@ -220,21 +218,21 @@
                 <artifactId>archunit-junit5</artifactId>
                 <version>${archunit.version}</version>
             </dependency>
-            <!-- ITS libraries -->
+            <!-- TPG libraries -->
             <dependency>
-                <groupId>com.github.CompPrehension</groupId>
-                <artifactId>its_DomainModel</artifactId>
-                <version>${its.domainmodel.version}</version>
+                <groupId>com.github.CompPrehension.tpg</groupId>
+                <artifactId>model</artifactId>
+                <version>${tpg.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.github.CompPrehension</groupId>
-                <artifactId>its_Reasoner</artifactId>
-                <version>${its.reasoner.version}</version>
+                <groupId>com.github.CompPrehension.tpg</groupId>
+                <artifactId>reasoner</artifactId>
+                <version>${tpg.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.github.CompPrehension</groupId>
-                <artifactId>its_QuestionGen</artifactId>
-                <version>${its.questiongen.version}</version>
+                <groupId>com.github.CompPrehension.tpg</groupId>
+                <artifactId>questions</artifactId>
+                <version>${tpg.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.github.bardoor</groupId>

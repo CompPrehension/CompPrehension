@@ -1,21 +1,21 @@
 package org.vstu.compprehension.businesslogic.backend;
 
 import io.brookite.termannotations.DomainTermAnnotationProcessor;
-import its.model.DomainSolvingModel;
-import its.model.TypedVariable;
-import its.model.definition.DomainModel;
-import its.model.nodes.AggregationMethod;
-import its.model.nodes.BranchResult;
-import its.model.nodes.BranchResultNode;
-import its.model.nodes.DecisionTree;
-import its.questions.gen.formulations.TemplatingUtils;
-import its.reasoner.LearningSituation;
-import its.reasoner.ReasoningException;
-import its.reasoner.nodes.AggregationDecisionTreeTraceElement;
-import its.reasoner.nodes.DecisionTreeReasoner;
-import its.reasoner.nodes.DecisionTreeTrace;
-import its.reasoner.nodes.DecisionTreeTraceElement;
-import its.reasoner.nodes.RedirectedBranchResultDecisionTreeTraceElement;
+import tpg.model.DomainSolvingModel;
+import tpg.model.TypedVariable;
+import tpg.model.definition.DomainModel;
+import tpg.model.nodes.AggregationMethod;
+import tpg.model.nodes.BranchResult;
+import tpg.model.nodes.BranchResultNode;
+import tpg.model.nodes.DecisionTree;
+import tpg.questions.formulations.TemplatingUtils;
+import tpg.reasoner.LearningSituation;
+import tpg.reasoner.ReasoningException;
+import tpg.reasoner.nodes.AggregationDecisionTreeTraceElement;
+import tpg.reasoner.nodes.DecisionTreeReasoner;
+import tpg.reasoner.nodes.DecisionTreeTrace;
+import tpg.reasoner.nodes.DecisionTreeTraceElement;
+import tpg.reasoner.nodes.RedirectedBranchResultDecisionTreeTraceElement;
 import lombok.extern.log4j.Log4j2;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -47,7 +47,7 @@ import java.util.stream.Stream;
  * A reasoning backend that works with decision-tree based reasoning;<br>
  * Uses {@link DomainModel} objects to encode data, and {@link DecisionTree}s to encode reasoning processes.<br>
  * Domains aiming to support this backend should have a corresponding {@link Interface}
- * @see its.model.DomainSolvingModel
+ * @see tpg.model.DomainSolvingModel
  */
 @Primary
 @Component

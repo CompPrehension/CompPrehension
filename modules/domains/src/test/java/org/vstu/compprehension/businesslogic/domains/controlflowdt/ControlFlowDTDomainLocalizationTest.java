@@ -1,7 +1,7 @@
 package org.vstu.compprehension.businesslogic.domains.controlflowdt;
 
-import its.model.nodes.BranchResult;
-import its.model.nodes.BranchResultNode;
+import tpg.model.nodes.BranchResult;
+import tpg.model.nodes.BranchResultNode;
 import org.junit.jupiter.api.Test;
 import org.vstu.compprehension.businesslogic.domains.DecisionTreeDomainLocalizationContract;
 import org.vstu.compprehension.businesslogic.domains.DecisionTreeReasoningDomain;

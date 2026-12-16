@@ -1,14 +1,14 @@
 package org.vstu.compprehension.businesslogic.domains;
 
-import its.model.DomainSolvingModel;
-import its.model.definition.DomainModel;
-import its.model.definition.ObjectDef;
-import its.model.definition.ParamsValues;
-import its.model.definition.RelationshipLinkStatement;
-import its.model.definition.VariableDef;
-import its.model.definition.loqi.DomainLoqiBuilder;
-import its.reasoner.LearningSituation;
-import its.reasoner.nodes.DecisionTreeReasoner;
+import tpg.model.DomainSolvingModel;
+import tpg.model.definition.DomainModel;
+import tpg.model.definition.ObjectDef;
+import tpg.model.definition.ParamsValues;
+import tpg.model.definition.RelationshipLinkStatement;
+import tpg.model.definition.VariableDef;
+import tpg.model.definition.loqi.DomainLoqiBuilder;
+import tpg.reasoner.LearningSituation;
+import tpg.reasoner.nodes.DecisionTreeReasoner;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.vstu.compprehension.businesslogic.Concept;

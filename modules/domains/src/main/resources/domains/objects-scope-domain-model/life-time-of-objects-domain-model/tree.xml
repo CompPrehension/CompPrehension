@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<StartNode>
+<DecisionTree>
     <InputVariables>
         <DecisionTreeVarDecl name="step" type="Step"/>
         <DecisionTreeVarDecl name="stepVar" type="Step"/>
@@ -16,13 +16,11 @@
                       _EN_endingCause="the ${`var`.typeNameEn} exists during the entire program execution time">
             <Expression>
                 <LogicalOr>
-                    <GetPropertyValue>
+                    <GetPropertyValue propertyName="isStatic">
                         <DecisionTreeVar name="var"/>
-                        <Property name="isStatic"/>
                     </GetPropertyValue>
-                    <GetPropertyValue>
+                    <GetPropertyValue propertyName="isGlobal">
                         <DecisionTreeVar name="var"/>
-                        <Property name="isGlobal"/>
                     </GetPropertyValue>
                 </LogicalOr>
             </Expression>
@@ -37,9 +35,8 @@
                                   _EN_explanation="In step {step.number} of the trace, the {var.typeNameEn} &quot;{var.text}&quot; exists because it is {var.lifeTimeTypeNameEn} and exists during the entire execution time of the program."
                                   value="correct">
                     <Expression>
-                        <AssignToProperty>
+                        <AssignToProperty propertyName="isEvaluated">
                             <DecisionTreeVar name="step"/>
-                            <Property name="isEvaluated"/>
                             <Boolean value="TRUE"/>
                         </AssignToProperty>
                     </Expression>
@@ -68,8 +65,7 @@
                                       isSwitch="false">
                             <Expression>
                                 <LogicalOr>
-                                    <CheckRelationship>
-                                        <Relationship name="next"/>
+                                    <CheckRelationship relationshipName="next">
                                         <DecisionTreeVar name="stepVar"/>
                                         <DecisionTreeVar name="step"/>
                                     </CheckRelationship>
@@ -98,9 +94,8 @@
                                           _EN_explanation="In step {step.number} of the trace, the {var.typeNameEn} &quot;{var.text}&quot; exists because it is inside the execution of the {stepVar->belongsTo->endsIn-&gt;belongsTo.textEn}, which contains the variable creation step."
                                           value="correct">
                             <Expression>
-                                <AssignToProperty>
+                                <AssignToProperty propertyName="isEvaluated">
                                     <DecisionTreeVar name="step"/>
-                                    <Property name="isEvaluated"/>
                                     <Boolean value="TRUE"/>
                                 </AssignToProperty>
                             </Expression>
@@ -112,15 +107,12 @@
                         <QuestionNode _id="7" _skill="context skill" _alias="endStep находится после step?" type="bool"
                                       isSwitch="false">
                             <Expression>
-                                <CheckRelationship>
-                                    <Relationship name="next"/>
+                                <CheckRelationship relationshipName="next">
                                     <DecisionTreeVar name="step"/>
-                                    <GetByRelationship varName="">
-                                        <GetByRelationship varName="">
+                                    <GetByRelationship relationshipName="endsIn">
+                                        <GetByRelationship relationshipName="belongsTo">
                                             <DecisionTreeVar name="stepVar"/>
-                                            <Relationship name="belongsTo"/>
                                         </GetByRelationship>
-                                        <Relationship name="endsIn"/>
                                     </GetByRelationship>
                                 </CheckRelationship>
                             </Expression>
@@ -140,4 +132,4 @@
             </Outcome>
         </QuestionNode>
     </ThoughtBranch>
-</StartNode>
+</DecisionTree>

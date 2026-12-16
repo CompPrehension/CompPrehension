@@ -1,11 +1,12 @@
 # Шпаргалка по LOQI: модель предметной области и граф мыслительных процессов
 
-LOQI — язык its_DomainModel. На нём описываются модель предметной области (классы, объекты, связи) и граф мыслительных
-процессов (ГМП, `tpg`): дерево решений, по которому ризонер (its_Reasoner) проходит от корня через развилки к выводу
+LOQI — язык модуля `tpg.model`. На нём описываются модель предметной области (классы, объекты, связи) и граф мыслительных
+процессов (ГМП, `tpg`): дерево решений, по которому ризонер из модуля `tpg.reasoner` проходит от корня через развилки к выводу
 `correct`, `error` или `null` и оставляет трассу.
 
-Источники истины: грамматика `its_DomainModel/src/main/antlr4/its/model/definition/loqi/LoqiGrammar.g4`,
-сборка дерева — `TreeLoqiBuilder`, вычисление — `its_Reasoner/.../nodes/DecisionTreeReasoner.kt`.
+В репозитории `tpg` грамматика лежит в `tpg.model/src/main/antlr4/tpg/model/definition/loqi/LoqiGrammar.g4`.
+Дерево строит `TreeLoqiBuilder`, вычисления выполняет `DecisionTreeReasoner`
+(`tpg.reasoner/src/main/kotlin/tpg/reasoner/nodes/DecisionTreeReasoner.kt`).
 Комментарии — `//` и `/* */`.
 
 ## Файлы модели

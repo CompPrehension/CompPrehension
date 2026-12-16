@@ -1,13 +1,13 @@
 package org.vstu.compprehension.businesslogic.backend;
 
-import its.model.definition.DomainModel;
-import its.model.nodes.AggregationMethod;
-import its.model.nodes.BranchAggregationNode;
-import its.model.nodes.BranchResult;
-import its.model.nodes.BranchResultNode;
-import its.model.nodes.DecisionTree;
-import its.model.nodes.Outcomes;
-import its.model.nodes.ThoughtBranch;
+import tpg.model.definition.DomainModel;
+import tpg.model.nodes.AggregationMethod;
+import tpg.model.nodes.BranchAggregationNode;
+import tpg.model.nodes.BranchResult;
+import tpg.model.nodes.BranchResultNode;
+import tpg.model.nodes.DecisionTree;
+import tpg.model.nodes.Outcomes;
+import tpg.model.nodes.ThoughtBranch;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;

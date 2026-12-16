@@ -11,7 +11,7 @@ import org.vstu.compprehension.data.questionoptions.QuestionOptionsData;
 import org.vstu.compprehension.data.questionoptions.MultiChoiceOptionsData;
 import org.vstu.compprehension.data.questionoptions.MatchingQuestionOptionsData;
 import org.vstu.compprehension.data.questionoptions.SingleChoiceOptionsData;
-import its.model.definition.DomainModel;
+import tpg.model.definition.DomainModel;
 import lombok.SneakyThrows;
 import lombok.extern.log4j.Log4j2;
 import lombok.val;
