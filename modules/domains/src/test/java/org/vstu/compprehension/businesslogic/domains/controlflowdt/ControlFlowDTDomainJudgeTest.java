@@ -1,10 +1,10 @@
 package org.vstu.compprehension.businesslogic.domains.controlflowdt;
 
-import its.model.nodes.BranchResult;
-import its.model.nodes.BranchResultNode;
-import its.model.nodes.DecisionTree;
-import its.model.nodes.ThoughtBranch;
-import its.reasoner.ReasoningException;
+import tpg.model.nodes.BranchResult;
+import tpg.model.nodes.BranchResultNode;
+import tpg.model.nodes.DecisionTree;
+import tpg.model.nodes.ThoughtBranch;
+import tpg.reasoner.ReasoningException;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

@@ -1,15 +1,15 @@
 package org.vstu.compprehension.businesslogic.domains.helpers;
 
-import its.model.definition.DomainModel;
-import its.model.definition.EnumValueRef;
-import its.model.definition.ObjectDef;
-import its.model.nodes.BranchResult;
-import its.model.nodes.DecisionTree;
-import its.reasoner.LearningSituation;
-import its.reasoner.ReasoningException;
-import its.reasoner.nodes.DecisionTreeReasoner;
-import its.reasoner.nodes.DecisionTreeTrace;
-import its.reasoner.nodes.DecisionTreeTraceElement;
+import tpg.model.definition.DomainModel;
+import tpg.model.definition.EnumValueRef;
+import tpg.model.definition.ObjectDef;
+import tpg.model.nodes.BranchResult;
+import tpg.model.nodes.DecisionTree;
+import tpg.reasoner.LearningSituation;
+import tpg.reasoner.ReasoningException;
+import tpg.reasoner.nodes.DecisionTreeReasoner;
+import tpg.reasoner.nodes.DecisionTreeTrace;
+import tpg.reasoner.nodes.DecisionTreeTraceElement;
 import org.vstu.compprehension.businesslogic.domains.ProgrammingLanguageExpressionDTDomain;
 
 import java.util.*;

@@ -2,7 +2,7 @@ package org.vstu.compprehension.service;
 
 import io.grpc.StatusRuntimeException;
 import org.jetbrains.annotations.Nullable;
-import its.model.definition.ThisShouldNotHappen;
+import tpg.model.definition.ThisShouldNotHappen;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.resilience.annotation.Retryable;

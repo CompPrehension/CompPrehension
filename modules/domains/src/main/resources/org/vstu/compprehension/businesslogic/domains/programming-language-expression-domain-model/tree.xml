@@ -480,9 +480,8 @@
                             >
                                 <Expression>
                                     <Compare operator="EQUAL">
-                                        <GetPropertyValue>
+                                        <GetPropertyValue propertyName="state">
                                             <Variable name="checked"/>
-                                            <Property name="state"/>
                                         </GetPropertyValue>
                                         <Enum owner="state" value="omitted"/>
                                     </Compare>
@@ -495,9 +494,8 @@
                             >
                                 <Expression>
                                     <Compare operator="NOT_EQUAL">
-                                        <GetPropertyValue>
+                                        <GetPropertyValue propertyName="state">
                                             <Variable name="checked"/>
-                                            <Property name="state"/>
                                         </GetPropertyValue>
                                         <Enum owner="state" value="unevaluated"/>
                                     </Compare>
@@ -1124,9 +1122,8 @@
                             >
                                 <Expression>
                                     <Compare operator="EQUAL">
-                                        <GetPropertyValue>
+                                        <GetPropertyValue propertyName="state">
                                             <Variable name="checked"/>
-                                            <Property name="state"/>
                                         </GetPropertyValue>
                                         <Enum owner="state" value="omitted"/>
                                     </Compare>
@@ -1139,9 +1136,8 @@
                             >
                                 <Expression>
                                     <Compare operator="NOT_EQUAL">
-                                        <GetPropertyValue>
+                                        <GetPropertyValue propertyName="state">
                                             <Variable name="checked"/>
-                                            <Property name="state"/>
                                         </GetPropertyValue>
                                         <Enum owner="state" value="unevaluated"/>
                                     </Compare>

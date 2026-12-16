@@ -1,6 +1,6 @@
 package org.vstu.compprehension.businesslogic.backend;
 
-import its.reasoner.nodes.DecisionTreeTrace;
+import tpg.reasoner.nodes.DecisionTreeTrace;
 import org.jetbrains.annotations.Nullable;
 import org.vstu.compprehension.businesslogic.domains.Domain;
 

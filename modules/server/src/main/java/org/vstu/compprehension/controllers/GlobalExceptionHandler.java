@@ -1,6 +1,6 @@
 package org.vstu.compprehension.controllers;
 
-import its.reasoner.ReasoningException;
+import tpg.reasoner.ReasoningException;
 import lombok.extern.log4j.Log4j2;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.http.HttpStatus;

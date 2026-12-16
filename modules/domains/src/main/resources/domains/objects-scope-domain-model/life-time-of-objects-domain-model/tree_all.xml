@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<StartNode>
+<DecisionTree>
     <InputVariables>
         <DecisionTreeVarDecl name="stepVar" type="Step"/>
         <DecisionTreeVarDecl name="var" type="Variable"/>
@@ -11,9 +11,8 @@
                               _RU_asNextStep="цикл как следующий шаг" _RU_endingCause="конечность цикла">
             <SelectorExpression>
                 <Compare operator="EQUAL">
-                    <GetPropertyValue>
+                    <GetPropertyValue propertyName="isEvaluated">
                         <Variable name="step"/>
-                        <Property name="isEvaluated"/>
                     </GetPropertyValue>
                     <Boolean value="FALSE"/>
                 </Compare>
@@ -28,9 +27,8 @@
                         <QuestionNode _id="2" _skill="static skill" _alias="var является глобальной переменной?"
                                       type="bool" isSwitch="false">
                             <Expression>
-                                <GetPropertyValue>
+                                <GetPropertyValue propertyName="isGlobal">
                                     <DecisionTreeVar name="var"/>
-                                    <Property name="isGlobal"/>
                                 </GetPropertyValue>
                             </Expression>
                             <Outcome value="True">
@@ -50,9 +48,8 @@
                         <QuestionNode _id="5" _skill="static skill" _alias="var является статиком?" type="bool"
                                       isSwitch="false">
                             <Expression>
-                                <GetPropertyValue>
+                                <GetPropertyValue propertyName="isStatic">
                                     <DecisionTreeVar name="var"/>
-                                    <Property name="isStatic"/>
                                 </GetPropertyValue>
                             </Expression>
                             <Outcome value="True">
@@ -78,8 +75,7 @@
                                               type="bool" isSwitch="false">
                                     <Expression>
                                         <LogicalOr>
-                                            <CheckRelationship>
-                                                <Relationship name="next"/>
+                                            <CheckRelationship relationshipName="next">
                                                 <DecisionTreeVar name="stepVar"/>
                                                 <DecisionTreeVar name="step"/>
                                             </CheckRelationship>
@@ -113,15 +109,12 @@
                                 <QuestionNode _id="13" _skill="context skill" _alias="endStep находится после step?"
                                               type="bool" isSwitch="false">
                                     <Expression>
-                                        <CheckRelationship>
-                                            <Relationship name="next"/>
+                                        <CheckRelationship relationshipName="next">
                                             <DecisionTreeVar name="step"/>
-                                            <GetByRelationship varName="">
-                                                <GetByRelationship varName="">
+                                            <GetByRelationship relationshipName="endsIn">
+                                                <GetByRelationship relationshipName="belongsTo">
                                                     <DecisionTreeVar name="stepVar"/>
-                                                    <Relationship name="belongsTo"/>
                                                 </GetByRelationship>
-                                                <Relationship name="endsIn"/>
                                             </GetByRelationship>
                                         </CheckRelationship>
                                     </Expression>
@@ -148,4 +141,4 @@
             </Outcome>
         </CycleAggregationNode>
     </ThoughtBranch>
-</StartNode>
+</DecisionTree>

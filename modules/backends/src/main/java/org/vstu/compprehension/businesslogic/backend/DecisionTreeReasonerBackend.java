@@ -1,15 +1,15 @@
 package org.vstu.compprehension.businesslogic.backend;
 
-import its.model.DomainSolvingModel;
-import its.model.TypedVariable;
-import its.model.definition.DomainModel;
-import its.model.nodes.BranchResult;
-import its.model.nodes.DecisionTree;
-import its.reasoner.LearningSituation;
-import its.reasoner.ReasoningException;
-import its.reasoner.nodes.DecisionTreeReasoner;
-import its.reasoner.nodes.DecisionTreeTrace;
-import its.reasoner.nodes.DecisionTreeTraceElement;
+import tpg.model.DomainSolvingModel;
+import tpg.model.TypedVariable;
+import tpg.model.definition.DomainModel;
+import tpg.model.nodes.BranchResult;
+import tpg.model.nodes.DecisionTree;
+import tpg.reasoner.LearningSituation;
+import tpg.reasoner.ReasoningException;
+import tpg.reasoner.nodes.DecisionTreeReasoner;
+import tpg.reasoner.nodes.DecisionTreeTrace;
+import tpg.reasoner.nodes.DecisionTreeTraceElement;
 import lombok.extern.log4j.Log4j2;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -37,7 +37,7 @@ import static org.vstu.compprehension.businesslogic.domains.Domain.InterpretSent
  * A reasoning backend that works with decision-tree based reasoning;<br>
  * Uses {@link DomainModel} objects to encode data, and {@link DecisionTree}s to encode reasoning processes.<br>
  * Domains aiming to support this backend should have a corresponding {@link Interface}
- * @see its.model.DomainSolvingModel
+ * @see tpg.model.DomainSolvingModel
  */
 @Primary
 @Component

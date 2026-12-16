@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<StartNode>
+<DecisionTree>
     <InputVariables>
         <DecisionTreeVarDecl name="var" type="Variable"/>
         <DecisionTreeVarDecl name="answer" type="Type"/>
@@ -8,9 +8,8 @@
         <QuestionNode _id="0" _alias="answer является mutable?" type="bool" isSwitch="false">
             <Expression>
                 <Compare operator="EQUAL">
-                    <GetPropertyValue>
+                    <GetPropertyValue propertyName="type">
                         <DecisionTreeVar name="answer"/>
-                        <Property name="type"/>
                     </GetPropertyValue>
                     <Enum owner="typeVariable" value="mutable"/>
                 </Compare>
@@ -21,13 +20,11 @@
                                       operator="AND">
                     <SelectorExpression>
                         <Compare operator="EQUAL">
-                            <GetPropertyValue>
+                            <GetPropertyValue propertyName="name">
                                 <Variable name="otherVar"/>
-                                <Property name="name"/>
                             </GetPropertyValue>
-                            <GetPropertyValue>
+                            <GetPropertyValue propertyName="name">
                                 <DecisionTreeVar name="var"/>
-                                <Property name="name"/>
                             </GetPropertyValue>
                         </Compare>
                     </SelectorExpression>
@@ -35,13 +32,12 @@
                     <ThoughtBranch _alias="Тело" type="bool" paramName="otherVar">
                         <FindActionNode _id="2" _alias="Найти родительское выражение otherVar&#10;parentExpr">
                             <Expression>
-                                <GetByRelationship varName="">
+                                <GetByRelationship relationshipName="parent">
                                     <DecisionTreeVar name="otherVar"/>
-                                    <Relationship name="parent"/>
                                 </GetByRelationship>
                             </Expression>
                             <DecisionTreeVarDecl name="parentExpr" type="Expression"/>
-                            <Outcome value="Found">
+                            <Outcome value="true">
                                 <QuestionNode _id="3" _skill="parent expression is function?"
                                               _alias="parentExpr is FunctionCall" type="bool" isSwitch="false">
                                     <Expression>
@@ -55,36 +51,31 @@
                                                         _alias="Найти тип otherVar на позиции у parentExpr&#10;otherVarType">
                                             <Expression>
                                                 <GetByCondition type="Type" varName="type">
-                                                    <CheckRelationship>
-                                                        <Relationship name="has"/>
-                                                        <GetByRelationship varName="">
+                                                    <CheckRelationship relationshipName="has">
+                                                        <GetByRelationship relationshipName="operatorType">
                                                             <Cast>
                                                                 <DecisionTreeVar name="parentExpr"/>
                                                                 <Class name="Operator"/>
                                                             </Cast>
-                                                            <Relationship name="operatorType"/>
                                                         </GetByRelationship>
-                                                        <GetByRelationship varName="">
+                                                        <GetByRelationship relationshipName="position">
                                                             <DecisionTreeVar name="otherVar"/>
-                                                            <Relationship name="position"/>
                                                         </GetByRelationship>
                                                         <Variable name="type"/>
                                                     </CheckRelationship>
                                                 </GetByCondition>
                                             </Expression>
                                             <DecisionTreeVarDecl name="otherVarType" type="Type"/>
-                                            <Outcome value="Found">
+                                            <Outcome value="true">
                                                 <QuestionNode _id="5" _alias="otherVarType равен answer?" type="bool"
                                                               isSwitch="false">
                                                     <Expression>
                                                         <Compare operator="EQUAL">
-                                                            <GetPropertyValue>
+                                                            <GetPropertyValue propertyName="type">
                                                                 <DecisionTreeVar name="otherVarType"/>
-                                                                <Property name="type"/>
                                                             </GetPropertyValue>
-                                                            <GetPropertyValue>
+                                                            <GetPropertyValue propertyName="type">
                                                                 <DecisionTreeVar name="answer"/>
-                                                                <Property name="type"/>
                                                             </GetPropertyValue>
                                                         </Compare>
                                                     </Expression>
@@ -93,9 +84,8 @@
                                                                       _alias="type currentTypeVar?" type="enum"
                                                                       isSwitch="true">
                                                             <Expression>
-                                                                <GetPropertyValue>
+                                                                <GetPropertyValue propertyName="type">
                                                                     <Object name="currentTypeVar"/>
-                                                                    <Property name="type"/>
                                                                 </GetPropertyValue>
                                                             </Expression>
                                                             <Outcome value="typeVariable:none">
@@ -104,9 +94,8 @@
                                                                               type="bool" isSwitch="false">
                                                                     <Expression>
                                                                         <Compare operator="EQUAL">
-                                                                            <GetPropertyValue>
+                                                                            <GetPropertyValue propertyName="type">
                                                                                 <DecisionTreeVar name="otherVarType"/>
-                                                                                <Property name="type"/>
                                                                             </GetPropertyValue>
                                                                             <Enum owner="typeVariable" value="input"/>
                                                                         </Compare>
@@ -118,10 +107,9 @@
                                                                                       type="bool" isSwitch="false">
                                                                             <Expression>
                                                                                 <Compare operator="EQUAL">
-                                                                                    <GetPropertyValue>
+                                                                                    <GetPropertyValue propertyName="type">
                                                                                         <DecisionTreeVar
                                                                                                 name="otherVarType"/>
-                                                                                        <Property name="type"/>
                                                                                     </GetPropertyValue>
                                                                                     <Enum owner="typeVariable"
                                                                                           value="output"/>
@@ -134,9 +122,8 @@
                                                                                                   _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar-&gt;position.position} operand of the &quot;{parentExpr-&gt;operatorType.text}&quot; operator and is the {otherVarType.type}."
                                                                                                   value="error">
                                                                                     <Expression>
-                                                                                        <AssignToProperty>
+                                                                                        <AssignToProperty propertyName="type">
                                                                                             <Object name="currentTypeVar"/>
-                                                                                            <Property name="type"/>
                                                                                             <Enum owner="typeVariable"
                                                                                                   value="output"/>
                                                                                         </AssignToProperty>
@@ -151,10 +138,9 @@
                                                                                               isSwitch="false">
                                                                                     <Expression>
                                                                                         <Compare operator="EQUAL">
-                                                                                            <GetPropertyValue>
+                                                                                            <GetPropertyValue propertyName="type">
                                                                                                 <DecisionTreeVar
                                                                                                         name="otherVarType"/>
-                                                                                                <Property name="type"/>
                                                                                             </GetPropertyValue>
                                                                                             <Enum owner="typeVariable"
                                                                                                   value="mutable"/>
@@ -167,10 +153,8 @@
                                                                                                           _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar-&gt;position.position} operand of the &quot;{parentExpr-&gt;operatorType.text}&quot; operator and is the {otherVarType.type}."
                                                                                                           value="error">
                                                                                             <Expression>
-                                                                                                <AssignToProperty>
+                                                                                                <AssignToProperty propertyName="type">
                                                                                                     <Object name="currentTypeVar"/>
-                                                                                                    <Property
-                                                                                                            name="type"/>
                                                                                                     <Enum owner="typeVariable"
                                                                                                           value="mutable"/>
                                                                                                 </AssignToProperty>
@@ -188,9 +172,8 @@
                                                                                           _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar-&gt;position.position} operand of the &quot;{parentExpr-&gt;operatorType.text}&quot; operator and is the {otherVarType.type}."
                                                                                           value="error">
                                                                             <Expression>
-                                                                                <AssignToProperty>
+                                                                                <AssignToProperty propertyName="type">
                                                                                     <Object name="currentTypeVar"/>
-                                                                                    <Property name="type"/>
                                                                                     <Enum owner="typeVariable"
                                                                                           value="input"/>
                                                                                 </AssignToProperty>
@@ -206,9 +189,8 @@
                                                                                   _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar-&gt;position.position} operand of the &quot;{parentExpr-&gt;operatorType.text}&quot; operator and is the {otherVarType.type}."
                                                                                   value="error">
                                                                     <Expression>
-                                                                        <AssignToProperty>
+                                                                        <AssignToProperty propertyName="type">
                                                                             <Object name="currentTypeVar"/>
-                                                                            <Property name="type"/>
                                                                             <Enum owner="typeVariable" value="mutable"/>
                                                                         </AssignToProperty>
                                                                     </Expression>
@@ -221,9 +203,8 @@
                                                                               type="bool" isSwitch="false">
                                                                     <Expression>
                                                                         <Compare operator="EQUAL">
-                                                                            <GetPropertyValue>
+                                                                            <GetPropertyValue propertyName="type">
                                                                                 <DecisionTreeVar name="otherVarType"/>
-                                                                                <Property name="type"/>
                                                                             </GetPropertyValue>
                                                                             <Enum owner="typeVariable" value="input"/>
                                                                         </Compare>
@@ -235,9 +216,8 @@
                                                                                           _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar-&gt;position.position} operand of the &quot;{parentExpr-&gt;operatorType.text}&quot; operator and is the {otherVarType.type}."
                                                                                           value="error">
                                                                             <Expression>
-                                                                                <AssignToProperty>
+                                                                                <AssignToProperty propertyName="type">
                                                                                     <Object name="currentTypeVar"/>
-                                                                                    <Property name="type"/>
                                                                                     <Enum owner="typeVariable"
                                                                                           value="input"/>
                                                                                 </AssignToProperty>
@@ -251,9 +231,8 @@
                                                                                           _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar-&gt;position.position} operand of the &quot;{parentExpr-&gt;operatorType.text}&quot; operator and is the {otherVarType.type}."
                                                                                           value="error">
                                                                             <Expression>
-                                                                                <AssignToProperty>
+                                                                                <AssignToProperty propertyName="type">
                                                                                     <Object name="currentTypeVar"/>
-                                                                                    <Property name="type"/>
                                                                                     <Enum owner="typeVariable"
                                                                                           value="mutable"/>
                                                                                 </AssignToProperty>
@@ -269,9 +248,8 @@
                                                                               type="bool" isSwitch="false">
                                                                     <Expression>
                                                                         <Compare operator="EQUAL">
-                                                                            <GetPropertyValue>
+                                                                            <GetPropertyValue propertyName="type">
                                                                                 <DecisionTreeVar name="otherVarType"/>
-                                                                                <Property name="type"/>
                                                                             </GetPropertyValue>
                                                                             <Enum owner="typeVariable" value="output"/>
                                                                         </Compare>
@@ -283,9 +261,8 @@
                                                                                           _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar-&gt;position.position} operand of the &quot;{parentExpr-&gt;operatorType.text}&quot; operator and is the {otherVarType.type}."
                                                                                           value="error">
                                                                             <Expression>
-                                                                                <AssignToProperty>
+                                                                                <AssignToProperty propertyName="type">
                                                                                     <Object name="currentTypeVar"/>
-                                                                                    <Property name="type"/>
                                                                                     <Enum owner="typeVariable"
                                                                                           value="output"/>
                                                                                 </AssignToProperty>
@@ -299,9 +276,8 @@
                                                                                           _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar-&gt;position.position} operand of the &quot;{parentExpr-&gt;operatorType.text}&quot; operator and is the {otherVarType.type}."
                                                                                           value="error">
                                                                             <Expression>
-                                                                                <AssignToProperty>
+                                                                                <AssignToProperty propertyName="type">
                                                                                     <Object name="currentTypeVar"/>
-                                                                                    <Property name="type"/>
                                                                                     <Enum owner="typeVariable"
                                                                                           value="mutable"/>
                                                                                 </AssignToProperty>
@@ -317,9 +293,8 @@
                                                                       _alias="type currentTypeVar?" type="enum"
                                                                       isSwitch="true">
                                                             <Expression>
-                                                                <GetPropertyValue>
+                                                                <GetPropertyValue propertyName="type">
                                                                     <Object name="currentTypeVar"/>
-                                                                    <Property name="type"/>
                                                                 </GetPropertyValue>
                                                             </Expression>
                                                             <Outcome value="typeVariable:none">
@@ -328,18 +303,15 @@
                                                                               _alias="otherVar на позиции у parentExpr является входной?"
                                                                               type="bool" isSwitch="false">
                                                                     <Expression>
-                                                                        <CheckRelationship>
-                                                                            <Relationship name="has"/>
-                                                                            <GetByRelationship varName="">
+                                                                        <CheckRelationship relationshipName="has">
+                                                                            <GetByRelationship relationshipName="operatorType">
                                                                                 <Cast>
                                                                                     <DecisionTreeVar name="parentExpr"/>
                                                                                     <Class name="Operator"/>
                                                                                 </Cast>
-                                                                                <Relationship name="operatorType"/>
                                                                             </GetByRelationship>
-                                                                            <GetByRelationship varName="">
+                                                                            <GetByRelationship relationshipName="position">
                                                                                 <DecisionTreeVar name="otherVar"/>
-                                                                                <Relationship name="position"/>
                                                                             </GetByRelationship>
                                                                             <Object name="inputType"/>
                                                                         </CheckRelationship>
@@ -350,21 +322,17 @@
                                                                                       _alias="otherVar на позиции у parentExpr является выходной?"
                                                                                       type="bool" isSwitch="false">
                                                                             <Expression>
-                                                                                <CheckRelationship>
-                                                                                    <Relationship name="has"/>
-                                                                                    <GetByRelationship varName="">
+                                                                                <CheckRelationship relationshipName="has">
+                                                                                    <GetByRelationship relationshipName="operatorType">
                                                                                         <Cast>
                                                                                             <DecisionTreeVar
                                                                                                     name="parentExpr"/>
                                                                                             <Class name="Operator"/>
                                                                                         </Cast>
-                                                                                        <Relationship
-                                                                                                name="operatorType"/>
                                                                                     </GetByRelationship>
-                                                                                    <GetByRelationship varName="">
+                                                                                    <GetByRelationship relationshipName="position">
                                                                                         <DecisionTreeVar
                                                                                                 name="otherVar"/>
-                                                                                        <Relationship name="position"/>
                                                                                     </GetByRelationship>
                                                                                     <Object name="outputType"/>
                                                                                 </CheckRelationship>
@@ -376,24 +344,17 @@
                                                                                               type="bool"
                                                                                               isSwitch="false">
                                                                                     <Expression>
-                                                                                        <CheckRelationship>
-                                                                                            <Relationship name="has"/>
-                                                                                            <GetByRelationship
-                                                                                                    varName="">
+                                                                                        <CheckRelationship relationshipName="has">
+                                                                                            <GetByRelationship relationshipName="operatorType">
                                                                                                 <Cast>
                                                                                                     <DecisionTreeVar
                                                                                                             name="parentExpr"/>
                                                                                                     <Class name="Operator"/>
                                                                                                 </Cast>
-                                                                                                <Relationship
-                                                                                                        name="operatorType"/>
                                                                                             </GetByRelationship>
-                                                                                            <GetByRelationship
-                                                                                                    varName="">
+                                                                                            <GetByRelationship relationshipName="position">
                                                                                                 <DecisionTreeVar
                                                                                                         name="otherVar"/>
-                                                                                                <Relationship
-                                                                                                        name="position"/>
                                                                                             </GetByRelationship>
                                                                                             <Object name="mutableType"/>
                                                                                         </CheckRelationship>
@@ -402,10 +363,8 @@
                                                                                         <BranchResultNode _id="24"
                                                                                                           value="correct">
                                                                                             <Expression>
-                                                                                                <AssignToProperty>
+                                                                                                <AssignToProperty propertyName="type">
                                                                                                     <Object name="currentTypeVar"/>
-                                                                                                    <Property
-                                                                                                            name="type"/>
                                                                                                     <Enum owner="typeVariable"
                                                                                                           value="mutable"/>
                                                                                                 </AssignToProperty>
@@ -418,9 +377,8 @@
                                                                                 <BranchResultNode _id="25"
                                                                                                   value="correct">
                                                                                     <Expression>
-                                                                                        <AssignToProperty>
+                                                                                        <AssignToProperty propertyName="type">
                                                                                             <Object name="currentTypeVar"/>
-                                                                                            <Property name="type"/>
                                                                                             <Enum owner="typeVariable"
                                                                                                   value="output"/>
                                                                                         </AssignToProperty>
@@ -432,9 +390,8 @@
                                                                     <Outcome value="True">
                                                                         <BranchResultNode _id="26" value="correct">
                                                                             <Expression>
-                                                                                <AssignToProperty>
+                                                                                <AssignToProperty propertyName="type">
                                                                                     <Object name="currentTypeVar"/>
-                                                                                    <Property name="type"/>
                                                                                     <Enum owner="typeVariable"
                                                                                           value="input"/>
                                                                                 </AssignToProperty>
@@ -446,9 +403,8 @@
                                                             <Outcome value="typeVariable:mutable">
                                                                 <BranchResultNode _id="27" value="correct">
                                                                     <Expression>
-                                                                        <AssignToProperty>
+                                                                        <AssignToProperty propertyName="type">
                                                                             <Object name="currentTypeVar"/>
-                                                                            <Property name="type"/>
                                                                             <Enum owner="typeVariable" value="mutable"/>
                                                                         </AssignToProperty>
                                                                     </Expression>
@@ -460,18 +416,15 @@
                                                                               _alias="otherVar на позиции у parentExpr является входной?"
                                                                               type="bool" isSwitch="false">
                                                                     <Expression>
-                                                                        <CheckRelationship>
-                                                                            <Relationship name="has"/>
-                                                                            <GetByRelationship varName="">
+                                                                        <CheckRelationship relationshipName="has">
+                                                                            <GetByRelationship relationshipName="operatorType">
                                                                                 <Cast>
                                                                                     <DecisionTreeVar name="parentExpr"/>
                                                                                     <Class name="Operator"/>
                                                                                 </Cast>
-                                                                                <Relationship name="operatorType"/>
                                                                             </GetByRelationship>
-                                                                            <GetByRelationship varName="">
+                                                                            <GetByRelationship relationshipName="position">
                                                                                 <DecisionTreeVar name="otherVar"/>
-                                                                                <Relationship name="position"/>
                                                                             </GetByRelationship>
                                                                             <Object name="inputType"/>
                                                                         </CheckRelationship>
@@ -479,9 +432,8 @@
                                                                     <Outcome value="True">
                                                                         <BranchResultNode _id="29" value="correct">
                                                                             <Expression>
-                                                                                <AssignToProperty>
+                                                                                <AssignToProperty propertyName="type">
                                                                                     <Object name="currentTypeVar"/>
-                                                                                    <Property name="type"/>
                                                                                     <Enum owner="typeVariable"
                                                                                           value="input"/>
                                                                                 </AssignToProperty>
@@ -491,9 +443,8 @@
                                                                     <Outcome value="False">
                                                                         <BranchResultNode _id="30" value="correct">
                                                                             <Expression>
-                                                                                <AssignToProperty>
+                                                                                <AssignToProperty propertyName="type">
                                                                                     <Object name="currentTypeVar"/>
-                                                                                    <Property name="type"/>
                                                                                     <Enum owner="typeVariable"
                                                                                           value="mutable"/>
                                                                                 </AssignToProperty>
@@ -508,18 +459,15 @@
                                                                               _alias="otherVar на позиции у parentExpr является выходной?"
                                                                               type="bool" isSwitch="false">
                                                                     <Expression>
-                                                                        <CheckRelationship>
-                                                                            <Relationship name="has"/>
-                                                                            <GetByRelationship varName="">
+                                                                        <CheckRelationship relationshipName="has">
+                                                                            <GetByRelationship relationshipName="operatorType">
                                                                                 <Cast>
                                                                                     <DecisionTreeVar name="parentExpr"/>
                                                                                     <Class name="Operator"/>
                                                                                 </Cast>
-                                                                                <Relationship name="operatorType"/>
                                                                             </GetByRelationship>
-                                                                            <GetByRelationship varName="">
+                                                                            <GetByRelationship relationshipName="position">
                                                                                 <DecisionTreeVar name="otherVar"/>
-                                                                                <Relationship name="position"/>
                                                                             </GetByRelationship>
                                                                             <Object name="outputType"/>
                                                                         </CheckRelationship>
@@ -527,9 +475,8 @@
                                                                     <Outcome value="True">
                                                                         <BranchResultNode _id="32" value="correct">
                                                                             <Expression>
-                                                                                <AssignToProperty>
+                                                                                <AssignToProperty propertyName="type">
                                                                                     <Object name="currentTypeVar"/>
-                                                                                    <Property name="type"/>
                                                                                     <Enum owner="typeVariable"
                                                                                           value="output"/>
                                                                                 </AssignToProperty>
@@ -539,9 +486,8 @@
                                                                     <Outcome value="False">
                                                                         <BranchResultNode _id="33" value="correct">
                                                                             <Expression>
-                                                                                <AssignToProperty>
+                                                                                <AssignToProperty propertyName="type">
                                                                                     <Object name="currentTypeVar"/>
-                                                                                    <Property name="type"/>
                                                                                     <Enum owner="typeVariable"
                                                                                           value="mutable"/>
                                                                                 </AssignToProperty>
@@ -560,51 +506,43 @@
                                         <FindActionNode _id="34"
                                                         _alias="Найти тип otherVar на позиции у функции parentExpr&#10;typeFuncArg">
                                             <Expression>
-                                                <GetByRelationship varName="">
+                                                <GetByRelationship relationshipName="paramType">
                                                     <GetByCondition type="Param" varName="paramFunc">
                                                         <LogicalAnd>
                                                             <Compare operator="EQUAL">
-                                                                <GetPropertyValue>
+                                                                <GetPropertyValue propertyName="paramNumber">
                                                                     <Variable name="paramFunc"/>
-                                                                    <Property name="paramNumber"/>
                                                                 </GetPropertyValue>
-                                                                <GetPropertyValue>
+                                                                <GetPropertyValue propertyName="argNumber">
                                                                     <DecisionTreeVar name="otherVar"/>
-                                                                    <Property name="argNumber"/>
                                                                 </GetPropertyValue>
                                                             </Compare>
-                                                            <CheckRelationship>
-                                                                <Relationship name="param"/>
-                                                                <GetByRelationship varName="">
-                                                                    <GetByRelationship varName="">
+                                                            <CheckRelationship relationshipName="param">
+                                                                <GetByRelationship relationshipName="params">
+                                                                    <GetByRelationship relationshipName="definition">
                                                                         <Cast>
                                                                             <DecisionTreeVar name="parentExpr"/>
                                                                             <Class name="FunctionCall"/>
                                                                         </Cast>
-                                                                        <Relationship name="definition"/>
                                                                     </GetByRelationship>
-                                                                    <Relationship name="params"/>
                                                                 </GetByRelationship>
                                                                 <Variable name="paramFunc"/>
                                                             </CheckRelationship>
                                                         </LogicalAnd>
                                                     </GetByCondition>
-                                                    <Relationship name="paramType"/>
                                                 </GetByRelationship>
                                             </Expression>
                                             <DecisionTreeVarDecl name="typeFuncArg" type="Type"/>
-                                            <Outcome value="Found">
+                                            <Outcome value="true">
                                                 <QuestionNode _id="35" _alias="typeFuncArg равен answer?" type="bool"
                                                               isSwitch="false">
                                                     <Expression>
                                                         <Compare operator="EQUAL">
-                                                            <GetPropertyValue>
+                                                            <GetPropertyValue propertyName="type">
                                                                 <DecisionTreeVar name="typeFuncArg"/>
-                                                                <Property name="type"/>
                                                             </GetPropertyValue>
-                                                            <GetPropertyValue>
+                                                            <GetPropertyValue propertyName="type">
                                                                 <DecisionTreeVar name="answer"/>
-                                                                <Property name="type"/>
                                                             </GetPropertyValue>
                                                         </Compare>
                                                     </Expression>
@@ -613,9 +551,8 @@
                                                                       _alias="type currentTypeVar?" type="enum"
                                                                       isSwitch="true">
                                                             <Expression>
-                                                                <GetPropertyValue>
+                                                                <GetPropertyValue propertyName="type">
                                                                     <Object name="currentTypeVar"/>
-                                                                    <Property name="type"/>
                                                                 </GetPropertyValue>
                                                             </Expression>
                                                             <Outcome value="typeVariable:none">
@@ -625,9 +562,8 @@
                                                                               type="bool" isSwitch="false">
                                                                     <Expression>
                                                                         <Compare operator="EQUAL">
-                                                                            <GetPropertyValue>
+                                                                            <GetPropertyValue propertyName="type">
                                                                                 <DecisionTreeVar name="typeFuncArg"/>
-                                                                                <Property name="type"/>
                                                                             </GetPropertyValue>
                                                                             <Enum owner="typeVariable" value="input"/>
                                                                         </Compare>
@@ -639,10 +575,9 @@
                                                                                       type="bool" isSwitch="false">
                                                                             <Expression>
                                                                                 <Compare operator="EQUAL">
-                                                                                    <GetPropertyValue>
+                                                                                    <GetPropertyValue propertyName="type">
                                                                                         <DecisionTreeVar
                                                                                                 name="typeFuncArg"/>
-                                                                                        <Property name="type"/>
                                                                                     </GetPropertyValue>
                                                                                     <Enum owner="typeVariable"
                                                                                           value="output"/>
@@ -656,10 +591,9 @@
                                                                                               isSwitch="false">
                                                                                     <Expression>
                                                                                         <Compare operator="EQUAL">
-                                                                                            <GetPropertyValue>
+                                                                                            <GetPropertyValue propertyName="type">
                                                                                                 <DecisionTreeVar
                                                                                                         name="typeFuncArg"/>
-                                                                                                <Property name="type"/>
                                                                                             </GetPropertyValue>
                                                                                             <Enum owner="typeVariable"
                                                                                                   value="mutable"/>
@@ -672,10 +606,8 @@
                                                                                                           _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar.argNumber} argument of the function &quot;{parentExpr-&gt;definition.name}&quot; and is the {typeFuncArg.type}."
                                                                                                           value="error">
                                                                                             <Expression>
-                                                                                                <AssignToProperty>
+                                                                                                <AssignToProperty propertyName="type">
                                                                                                     <Object name="currentTypeVar"/>
-                                                                                                    <Property
-                                                                                                            name="type"/>
                                                                                                     <Enum owner="typeVariable"
                                                                                                           value="mutable"/>
                                                                                                 </AssignToProperty>
@@ -691,9 +623,8 @@
                                                                                                   _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar.argNumber} argument of the function &quot;{parentExpr-&gt;definition.name}&quot; and is the {typeFuncArg.type}."
                                                                                                   value="error">
                                                                                     <Expression>
-                                                                                        <AssignToProperty>
+                                                                                        <AssignToProperty propertyName="type">
                                                                                             <Object name="currentTypeVar"/>
-                                                                                            <Property name="type"/>
                                                                                             <Enum owner="typeVariable"
                                                                                                   value="output"/>
                                                                                         </AssignToProperty>
@@ -709,9 +640,8 @@
                                                                                           _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar.argNumber} argument of the function &quot;{parentExpr-&gt;definition.name}&quot; and is the {typeFuncArg.type}."
                                                                                           value="error">
                                                                             <Expression>
-                                                                                <AssignToProperty>
+                                                                                <AssignToProperty propertyName="type">
                                                                                     <Object name="currentTypeVar"/>
-                                                                                    <Property name="type"/>
                                                                                     <Enum owner="typeVariable"
                                                                                           value="input"/>
                                                                                 </AssignToProperty>
@@ -727,9 +657,8 @@
                                                                                   _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar.argNumber} argument of the function &quot;{parentExpr-&gt;definition.name}&quot; and is the {typeFuncArg.type}."
                                                                                   value="error">
                                                                     <Expression>
-                                                                        <AssignToProperty>
+                                                                        <AssignToProperty propertyName="type">
                                                                             <Object name="currentTypeVar"/>
-                                                                            <Property name="type"/>
                                                                             <Enum owner="typeVariable" value="mutable"/>
                                                                         </AssignToProperty>
                                                                     </Expression>
@@ -742,9 +671,8 @@
                                                                               type="bool" isSwitch="false">
                                                                     <Expression>
                                                                         <Compare operator="EQUAL">
-                                                                            <GetPropertyValue>
+                                                                            <GetPropertyValue propertyName="type">
                                                                                 <DecisionTreeVar name="typeFuncArg"/>
-                                                                                <Property name="type"/>
                                                                             </GetPropertyValue>
                                                                             <Enum owner="typeVariable" value="input"/>
                                                                         </Compare>
@@ -756,9 +684,8 @@
                                                                                           _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar.argNumber} argument of the function &quot;{parentExpr-&gt;definition.name}&quot; and is the {typeFuncArg.type}."
                                                                                           value="error">
                                                                             <Expression>
-                                                                                <AssignToProperty>
+                                                                                <AssignToProperty propertyName="type">
                                                                                     <Object name="currentTypeVar"/>
-                                                                                    <Property name="type"/>
                                                                                     <Enum owner="typeVariable"
                                                                                           value="input"/>
                                                                                 </AssignToProperty>
@@ -772,9 +699,8 @@
                                                                                           _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar.argNumber} argument of the function &quot;{parentExpr-&gt;definition.name}&quot; and is the {typeFuncArg.type}."
                                                                                           value="error">
                                                                             <Expression>
-                                                                                <AssignToProperty>
+                                                                                <AssignToProperty propertyName="type">
                                                                                     <Object name="currentTypeVar"/>
-                                                                                    <Property name="type"/>
                                                                                     <Enum owner="typeVariable"
                                                                                           value="mutable"/>
                                                                                 </AssignToProperty>
@@ -790,9 +716,8 @@
                                                                               type="bool" isSwitch="false">
                                                                     <Expression>
                                                                         <Compare operator="EQUAL">
-                                                                            <GetPropertyValue>
+                                                                            <GetPropertyValue propertyName="type">
                                                                                 <DecisionTreeVar name="typeFuncArg"/>
-                                                                                <Property name="type"/>
                                                                             </GetPropertyValue>
                                                                             <Enum owner="typeVariable" value="output"/>
                                                                         </Compare>
@@ -804,9 +729,8 @@
                                                                                           _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar.argNumber} argument of the function &quot;{parentExpr-&gt;definition.name}&quot; and is the {typeFuncArg.type}."
                                                                                           value="error">
                                                                             <Expression>
-                                                                                <AssignToProperty>
+                                                                                <AssignToProperty propertyName="type">
                                                                                     <Object name="currentTypeVar"/>
-                                                                                    <Property name="type"/>
                                                                                     <Enum owner="typeVariable"
                                                                                           value="output"/>
                                                                                 </AssignToProperty>
@@ -820,9 +744,8 @@
                                                                                           _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar.argNumber} argument of the function &quot;{parentExpr-&gt;definition.name}&quot; and is the {typeFuncArg.type}."
                                                                                           value="error">
                                                                             <Expression>
-                                                                                <AssignToProperty>
+                                                                                <AssignToProperty propertyName="type">
                                                                                     <Object name="currentTypeVar"/>
-                                                                                    <Property name="type"/>
                                                                                     <Enum owner="typeVariable"
                                                                                           value="mutable"/>
                                                                                 </AssignToProperty>
@@ -838,9 +761,8 @@
                                                                       _alias="type currentTypeVar?" type="enum"
                                                                       isSwitch="true">
                                                             <Expression>
-                                                                <GetPropertyValue>
+                                                                <GetPropertyValue propertyName="type">
                                                                     <Object name="currentTypeVar"/>
-                                                                    <Property name="type"/>
                                                                 </GetPropertyValue>
                                                             </Expression>
                                                             <Outcome value="typeVariable:none">
@@ -850,9 +772,8 @@
                                                                               type="bool" isSwitch="false">
                                                                     <Expression>
                                                                         <Compare operator="EQUAL">
-                                                                            <GetPropertyValue>
+                                                                            <GetPropertyValue propertyName="type">
                                                                                 <DecisionTreeVar name="typeFuncArg"/>
-                                                                                <Property name="type"/>
                                                                             </GetPropertyValue>
                                                                             <Enum owner="typeVariable" value="input"/>
                                                                         </Compare>
@@ -864,10 +785,9 @@
                                                                                       type="bool" isSwitch="false">
                                                                             <Expression>
                                                                                 <Compare operator="EQUAL">
-                                                                                    <GetPropertyValue>
+                                                                                    <GetPropertyValue propertyName="type">
                                                                                         <DecisionTreeVar
                                                                                                 name="typeFuncArg"/>
-                                                                                        <Property name="type"/>
                                                                                     </GetPropertyValue>
                                                                                     <Enum owner="typeVariable"
                                                                                           value="output"/>
@@ -881,10 +801,9 @@
                                                                                               isSwitch="false">
                                                                                     <Expression>
                                                                                         <Compare operator="EQUAL">
-                                                                                            <GetPropertyValue>
+                                                                                            <GetPropertyValue propertyName="type">
                                                                                                 <DecisionTreeVar
                                                                                                         name="typeFuncArg"/>
-                                                                                                <Property name="type"/>
                                                                                             </GetPropertyValue>
                                                                                             <Enum owner="typeVariable"
                                                                                                   value="mutable"/>
@@ -894,10 +813,8 @@
                                                                                         <BranchResultNode _id="54"
                                                                                                           value="correct">
                                                                                             <Expression>
-                                                                                                <AssignToProperty>
+                                                                                                <AssignToProperty propertyName="type">
                                                                                                     <Object name="currentTypeVar"/>
-                                                                                                    <Property
-                                                                                                            name="type"/>
                                                                                                     <Enum owner="typeVariable"
                                                                                                           value="mutable"/>
                                                                                                 </AssignToProperty>
@@ -910,9 +827,8 @@
                                                                                 <BranchResultNode _id="55"
                                                                                                   value="correct">
                                                                                     <Expression>
-                                                                                        <AssignToProperty>
+                                                                                        <AssignToProperty propertyName="type">
                                                                                             <Object name="currentTypeVar"/>
-                                                                                            <Property name="type"/>
                                                                                             <Enum owner="typeVariable"
                                                                                                   value="output"/>
                                                                                         </AssignToProperty>
@@ -924,9 +840,8 @@
                                                                     <Outcome value="True">
                                                                         <BranchResultNode _id="56" value="correct">
                                                                             <Expression>
-                                                                                <AssignToProperty>
+                                                                                <AssignToProperty propertyName="type">
                                                                                     <Object name="currentTypeVar"/>
-                                                                                    <Property name="type"/>
                                                                                     <Enum owner="typeVariable"
                                                                                           value="input"/>
                                                                                 </AssignToProperty>
@@ -938,9 +853,8 @@
                                                             <Outcome value="typeVariable:mutable">
                                                                 <BranchResultNode _id="57" value="correct">
                                                                     <Expression>
-                                                                        <AssignToProperty>
+                                                                        <AssignToProperty propertyName="type">
                                                                             <Object name="currentTypeVar"/>
-                                                                            <Property name="type"/>
                                                                             <Enum owner="typeVariable" value="mutable"/>
                                                                         </AssignToProperty>
                                                                     </Expression>
@@ -953,9 +867,8 @@
                                                                               type="bool" isSwitch="false">
                                                                     <Expression>
                                                                         <Compare operator="EQUAL">
-                                                                            <GetPropertyValue>
+                                                                            <GetPropertyValue propertyName="type">
                                                                                 <DecisionTreeVar name="typeFuncArg"/>
-                                                                                <Property name="type"/>
                                                                             </GetPropertyValue>
                                                                             <Enum owner="typeVariable" value="input"/>
                                                                         </Compare>
@@ -963,9 +876,8 @@
                                                                     <Outcome value="True">
                                                                         <BranchResultNode _id="59" value="correct">
                                                                             <Expression>
-                                                                                <AssignToProperty>
+                                                                                <AssignToProperty propertyName="type">
                                                                                     <Object name="currentTypeVar"/>
-                                                                                    <Property name="type"/>
                                                                                     <Enum owner="typeVariable"
                                                                                           value="input"/>
                                                                                 </AssignToProperty>
@@ -975,9 +887,8 @@
                                                                     <Outcome value="False">
                                                                         <BranchResultNode _id="60" value="correct">
                                                                             <Expression>
-                                                                                <AssignToProperty>
+                                                                                <AssignToProperty propertyName="type">
                                                                                     <Object name="currentTypeVar"/>
-                                                                                    <Property name="type"/>
                                                                                     <Enum owner="typeVariable"
                                                                                           value="mutable"/>
                                                                                 </AssignToProperty>
@@ -993,9 +904,8 @@
                                                                               type="bool" isSwitch="false">
                                                                     <Expression>
                                                                         <Compare operator="EQUAL">
-                                                                            <GetPropertyValue>
+                                                                            <GetPropertyValue propertyName="type">
                                                                                 <DecisionTreeVar name="typeFuncArg"/>
-                                                                                <Property name="type"/>
                                                                             </GetPropertyValue>
                                                                             <Enum owner="typeVariable" value="output"/>
                                                                         </Compare>
@@ -1003,9 +913,8 @@
                                                                     <Outcome value="True">
                                                                         <BranchResultNode _id="62" value="correct">
                                                                             <Expression>
-                                                                                <AssignToProperty>
+                                                                                <AssignToProperty propertyName="type">
                                                                                     <Object name="currentTypeVar"/>
-                                                                                    <Property name="type"/>
                                                                                     <Enum owner="typeVariable"
                                                                                           value="output"/>
                                                                                 </AssignToProperty>
@@ -1015,9 +924,8 @@
                                                                     <Outcome value="False">
                                                                         <BranchResultNode _id="63" value="correct">
                                                                             <Expression>
-                                                                                <AssignToProperty>
+                                                                                <AssignToProperty propertyName="type">
                                                                                     <Object name="currentTypeVar"/>
-                                                                                    <Property name="type"/>
                                                                                     <Enum owner="typeVariable"
                                                                                           value="mutable"/>
                                                                                 </AssignToProperty>
@@ -1058,13 +966,11 @@
                                       operator="AND">
                     <SelectorExpression>
                         <Compare operator="EQUAL">
-                            <GetPropertyValue>
+                            <GetPropertyValue propertyName="name">
                                 <Variable name="otherVar"/>
-                                <Property name="name"/>
                             </GetPropertyValue>
-                            <GetPropertyValue>
+                            <GetPropertyValue propertyName="name">
                                 <DecisionTreeVar name="var"/>
-                                <Property name="name"/>
                             </GetPropertyValue>
                         </Compare>
                     </SelectorExpression>
@@ -1072,13 +978,12 @@
                     <ThoughtBranch _alias="Тело" type="bool" paramName="otherVar">
                         <FindActionNode _id="67" _alias="Найти родительское выражение otherVar&#10;parentExpr">
                             <Expression>
-                                <GetByRelationship varName="">
+                                <GetByRelationship relationshipName="parent">
                                     <DecisionTreeVar name="otherVar"/>
-                                    <Relationship name="parent"/>
                                 </GetByRelationship>
                             </Expression>
                             <DecisionTreeVarDecl name="parentExpr" type="Expression"/>
-                            <Outcome value="Found">
+                            <Outcome value="true">
                                 <QuestionNode _id="68" _skill="parent expression is function?"
                                               _alias="parentExpr is FunctionCall" type="bool" isSwitch="false">
                                     <Expression>
@@ -1091,46 +996,39 @@
                                         <FindActionNode _id="69"
                                                         _alias="Найти тип otherVar на позиции у функции parentExpr&#10;typeFuncArg">
                                             <Expression>
-                                                <GetByRelationship varName="">
+                                                <GetByRelationship relationshipName="paramType">
                                                     <GetByCondition type="Param" varName="paramFunc">
                                                         <LogicalAnd>
                                                             <Compare operator="EQUAL">
-                                                                <GetPropertyValue>
+                                                                <GetPropertyValue propertyName="paramNumber">
                                                                     <Variable name="paramFunc"/>
-                                                                    <Property name="paramNumber"/>
                                                                 </GetPropertyValue>
-                                                                <GetPropertyValue>
+                                                                <GetPropertyValue propertyName="argNumber">
                                                                     <DecisionTreeVar name="otherVar"/>
-                                                                    <Property name="argNumber"/>
                                                                 </GetPropertyValue>
                                                             </Compare>
-                                                            <CheckRelationship>
-                                                                <Relationship name="param"/>
-                                                                <GetByRelationship varName="">
-                                                                    <GetByRelationship varName="">
+                                                            <CheckRelationship relationshipName="param">
+                                                                <GetByRelationship relationshipName="params">
+                                                                    <GetByRelationship relationshipName="definition">
                                                                         <Cast>
                                                                             <DecisionTreeVar name="parentExpr"/>
                                                                             <Class name="FunctionCall"/>
                                                                         </Cast>
-                                                                        <Relationship name="definition"/>
                                                                     </GetByRelationship>
-                                                                    <Relationship name="params"/>
                                                                 </GetByRelationship>
                                                                 <Variable name="paramFunc"/>
                                                             </CheckRelationship>
                                                         </LogicalAnd>
                                                     </GetByCondition>
-                                                    <Relationship name="paramType"/>
                                                 </GetByRelationship>
                                             </Expression>
                                             <DecisionTreeVarDecl name="typeFuncArg" type="Type"/>
-                                            <Outcome value="Found">
+                                            <Outcome value="true">
                                                 <QuestionNode _id="70" _skill="type variable in function"
                                                               _alias="type currentTypeVar?" type="enum" isSwitch="true">
                                                     <Expression>
-                                                        <GetPropertyValue>
+                                                        <GetPropertyValue propertyName="type">
                                                             <Object name="currentTypeVar"/>
-                                                            <Property name="type"/>
                                                         </GetPropertyValue>
                                                     </Expression>
                                                     <Outcome value="typeVariable:none">
@@ -1139,9 +1037,8 @@
                                                                       type="bool" isSwitch="false">
                                                             <Expression>
                                                                 <Compare operator="EQUAL">
-                                                                    <GetPropertyValue>
+                                                                    <GetPropertyValue propertyName="type">
                                                                         <DecisionTreeVar name="typeFuncArg"/>
-                                                                        <Property name="type"/>
                                                                     </GetPropertyValue>
                                                                     <Enum owner="typeVariable" value="input"/>
                                                                 </Compare>
@@ -1153,9 +1050,8 @@
                                                                               type="bool" isSwitch="false">
                                                                     <Expression>
                                                                         <Compare operator="EQUAL">
-                                                                            <GetPropertyValue>
+                                                                            <GetPropertyValue propertyName="type">
                                                                                 <DecisionTreeVar name="typeFuncArg"/>
-                                                                                <Property name="type"/>
                                                                             </GetPropertyValue>
                                                                             <Enum owner="typeVariable" value="output"/>
                                                                         </Compare>
@@ -1167,10 +1063,9 @@
                                                                                       type="bool" isSwitch="false">
                                                                             <Expression>
                                                                                 <Compare operator="EQUAL">
-                                                                                    <GetPropertyValue>
+                                                                                    <GetPropertyValue propertyName="type">
                                                                                         <DecisionTreeVar
                                                                                                 name="typeFuncArg"/>
-                                                                                        <Property name="type"/>
                                                                                     </GetPropertyValue>
                                                                                     <Enum owner="typeVariable"
                                                                                           value="mutable"/>
@@ -1183,9 +1078,8 @@
                                                                                                   _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar.argNumber} argument of the function &quot;{parentExpr-&gt;definition.name}&quot; and is the {typeFuncArg.type}."
                                                                                                   value="correct">
                                                                                     <Expression>
-                                                                                        <AssignToProperty>
+                                                                                        <AssignToProperty propertyName="type">
                                                                                             <Object name="currentTypeVar"/>
-                                                                                            <Property name="type"/>
                                                                                             <Enum owner="typeVariable"
                                                                                                   value="mutable"/>
                                                                                         </AssignToProperty>
@@ -1201,9 +1095,8 @@
                                                                                           _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar.argNumber} argument of the function &quot;{parentExpr-&gt;definition.name}&quot; and is the {typeFuncArg.type}."
                                                                                           value="correct">
                                                                             <Expression>
-                                                                                <AssignToProperty>
+                                                                                <AssignToProperty propertyName="type">
                                                                                     <Object name="currentTypeVar"/>
-                                                                                    <Property name="type"/>
                                                                                     <Enum owner="typeVariable"
                                                                                           value="output"/>
                                                                                 </AssignToProperty>
@@ -1219,9 +1112,8 @@
                                                                                   _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar.argNumber} argument of the function &quot;{parentExpr-&gt;definition.name}&quot; and is the {typeFuncArg.type}."
                                                                                   value="correct">
                                                                     <Expression>
-                                                                        <AssignToProperty>
+                                                                        <AssignToProperty propertyName="type">
                                                                             <Object name="currentTypeVar"/>
-                                                                            <Property name="type"/>
                                                                             <Enum owner="typeVariable" value="input"/>
                                                                         </AssignToProperty>
                                                                     </Expression>
@@ -1236,9 +1128,8 @@
                                                                           _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar.argNumber} argument of the function &quot;{parentExpr-&gt;definition.name}&quot; and is the {typeFuncArg.type}."
                                                                           value="correct">
                                                             <Expression>
-                                                                <AssignToProperty>
+                                                                <AssignToProperty propertyName="type">
                                                                     <Object name="currentTypeVar"/>
-                                                                    <Property name="type"/>
                                                                     <Enum owner="typeVariable" value="mutable"/>
                                                                 </AssignToProperty>
                                                             </Expression>
@@ -1250,9 +1141,8 @@
                                                                       type="bool" isSwitch="false">
                                                             <Expression>
                                                                 <Compare operator="EQUAL">
-                                                                    <GetPropertyValue>
+                                                                    <GetPropertyValue propertyName="type">
                                                                         <DecisionTreeVar name="typeFuncArg"/>
-                                                                        <Property name="type"/>
                                                                     </GetPropertyValue>
                                                                     <Enum owner="typeVariable" value="input"/>
                                                                 </Compare>
@@ -1264,9 +1154,8 @@
                                                                                   _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar.argNumber} argument of the function &quot;{parentExpr-&gt;definition.name}&quot; and is the {typeFuncArg.type}."
                                                                                   value="correct">
                                                                     <Expression>
-                                                                        <AssignToProperty>
+                                                                        <AssignToProperty propertyName="type">
                                                                             <Object name="currentTypeVar"/>
-                                                                            <Property name="type"/>
                                                                             <Enum owner="typeVariable" value="input"/>
                                                                         </AssignToProperty>
                                                                     </Expression>
@@ -1279,9 +1168,8 @@
                                                                                   _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar.argNumber} argument of the function &quot;{parentExpr-&gt;definition.name}&quot; and is the {typeFuncArg.type}."
                                                                                   value="correct">
                                                                     <Expression>
-                                                                        <AssignToProperty>
+                                                                        <AssignToProperty propertyName="type">
                                                                             <Object name="currentTypeVar"/>
-                                                                            <Property name="type"/>
                                                                             <Enum owner="typeVariable" value="mutable"/>
                                                                         </AssignToProperty>
                                                                     </Expression>
@@ -1295,9 +1183,8 @@
                                                                       type="bool" isSwitch="false">
                                                             <Expression>
                                                                 <Compare operator="EQUAL">
-                                                                    <GetPropertyValue>
+                                                                    <GetPropertyValue propertyName="type">
                                                                         <DecisionTreeVar name="typeFuncArg"/>
-                                                                        <Property name="type"/>
                                                                     </GetPropertyValue>
                                                                     <Enum owner="typeVariable" value="output"/>
                                                                 </Compare>
@@ -1309,9 +1196,8 @@
                                                                                   _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar.argNumber} argument of the function &quot;{parentExpr-&gt;definition.name}&quot; and is the {typeFuncArg.type}."
                                                                                   value="correct">
                                                                     <Expression>
-                                                                        <AssignToProperty>
+                                                                        <AssignToProperty propertyName="type">
                                                                             <Object name="currentTypeVar"/>
-                                                                            <Property name="type"/>
                                                                             <Enum owner="typeVariable" value="output"/>
                                                                         </AssignToProperty>
                                                                     </Expression>
@@ -1324,9 +1210,8 @@
                                                                                   _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar.argNumber} argument of the function &quot;{parentExpr-&gt;definition.name}&quot; and is the {typeFuncArg.type}."
                                                                                   value="correct">
                                                                     <Expression>
-                                                                        <AssignToProperty>
+                                                                        <AssignToProperty propertyName="type">
                                                                             <Object name="currentTypeVar"/>
-                                                                            <Property name="type"/>
                                                                             <Enum owner="typeVariable" value="mutable"/>
                                                                         </AssignToProperty>
                                                                     </Expression>
@@ -1343,31 +1228,27 @@
                                                         _alias="Найти тип otherVar на позиции у parentExpr&#10;otherVarType">
                                             <Expression>
                                                 <GetByCondition type="Type" varName="type">
-                                                    <CheckRelationship>
-                                                        <Relationship name="has"/>
-                                                        <GetByRelationship varName="">
+                                                    <CheckRelationship relationshipName="has">
+                                                        <GetByRelationship relationshipName="operatorType">
                                                             <Cast>
                                                                 <DecisionTreeVar name="parentExpr"/>
                                                                 <Class name="Operator"/>
                                                             </Cast>
-                                                            <Relationship name="operatorType"/>
                                                         </GetByRelationship>
-                                                        <GetByRelationship varName="">
+                                                        <GetByRelationship relationshipName="position">
                                                             <DecisionTreeVar name="otherVar"/>
-                                                            <Relationship name="position"/>
                                                         </GetByRelationship>
                                                         <Variable name="type"/>
                                                     </CheckRelationship>
                                                 </GetByCondition>
                                             </Expression>
                                             <DecisionTreeVarDecl name="otherVarType" type="Type"/>
-                                            <Outcome value="Found">
+                                            <Outcome value="true">
                                                 <QuestionNode _id="85" _skill="type variable in operator"
                                                               _alias="type currentTypeVar?" type="enum" isSwitch="true">
                                                     <Expression>
-                                                        <GetPropertyValue>
+                                                        <GetPropertyValue propertyName="type">
                                                             <Object name="currentTypeVar"/>
-                                                            <Property name="type"/>
                                                         </GetPropertyValue>
                                                     </Expression>
                                                     <Outcome value="typeVariable:none">
@@ -1375,18 +1256,15 @@
                                                                       _alias="otherVar на позиции у parentExpr является входной?"
                                                                       type="bool" isSwitch="false">
                                                             <Expression>
-                                                                <CheckRelationship>
-                                                                    <Relationship name="has"/>
-                                                                    <GetByRelationship varName="">
+                                                                <CheckRelationship relationshipName="has">
+                                                                    <GetByRelationship relationshipName="operatorType">
                                                                         <Cast>
                                                                             <DecisionTreeVar name="parentExpr"/>
                                                                             <Class name="Operator"/>
                                                                         </Cast>
-                                                                        <Relationship name="operatorType"/>
                                                                     </GetByRelationship>
-                                                                    <GetByRelationship varName="">
+                                                                    <GetByRelationship relationshipName="position">
                                                                         <DecisionTreeVar name="otherVar"/>
-                                                                        <Relationship name="position"/>
                                                                     </GetByRelationship>
                                                                     <Object name="inputType"/>
                                                                 </CheckRelationship>
@@ -1397,18 +1275,15 @@
                                                                               _alias="otherVar на позиции у parentExpr является выходной?"
                                                                               type="bool" isSwitch="false">
                                                                     <Expression>
-                                                                        <CheckRelationship>
-                                                                            <Relationship name="has"/>
-                                                                            <GetByRelationship varName="">
+                                                                        <CheckRelationship relationshipName="has">
+                                                                            <GetByRelationship relationshipName="operatorType">
                                                                                 <Cast>
                                                                                     <DecisionTreeVar name="parentExpr"/>
                                                                                     <Class name="Operator"/>
                                                                                 </Cast>
-                                                                                <Relationship name="operatorType"/>
                                                                             </GetByRelationship>
-                                                                            <GetByRelationship varName="">
+                                                                            <GetByRelationship relationshipName="position">
                                                                                 <DecisionTreeVar name="otherVar"/>
-                                                                                <Relationship name="position"/>
                                                                             </GetByRelationship>
                                                                             <Object name="outputType"/>
                                                                         </CheckRelationship>
@@ -1419,21 +1294,17 @@
                                                                                       _alias="otherVar на позиции у parentExpr является изменяемой?"
                                                                                       type="bool" isSwitch="false">
                                                                             <Expression>
-                                                                                <CheckRelationship>
-                                                                                    <Relationship name="has"/>
-                                                                                    <GetByRelationship varName="">
+                                                                                <CheckRelationship relationshipName="has">
+                                                                                    <GetByRelationship relationshipName="operatorType">
                                                                                         <Cast>
                                                                                             <DecisionTreeVar
                                                                                                     name="parentExpr"/>
                                                                                             <Class name="Operator"/>
                                                                                         </Cast>
-                                                                                        <Relationship
-                                                                                                name="operatorType"/>
                                                                                     </GetByRelationship>
-                                                                                    <GetByRelationship varName="">
+                                                                                    <GetByRelationship relationshipName="position">
                                                                                         <DecisionTreeVar
                                                                                                 name="otherVar"/>
-                                                                                        <Relationship name="position"/>
                                                                                     </GetByRelationship>
                                                                                     <Object name="mutableType"/>
                                                                                 </CheckRelationship>
@@ -1445,9 +1316,8 @@
                                                                                                   _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar-&gt;position.position} operand of the &quot;{parentExpr-&gt;operatorType.text}&quot; operator and is the {otherVarType.type}."
                                                                                                   value="correct">
                                                                                     <Expression>
-                                                                                        <AssignToProperty>
+                                                                                        <AssignToProperty propertyName="type">
                                                                                             <Object name="currentTypeVar"/>
-                                                                                            <Property name="type"/>
                                                                                             <Enum owner="typeVariable"
                                                                                                   value="mutable"/>
                                                                                         </AssignToProperty>
@@ -1463,9 +1333,8 @@
                                                                                           _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar-&gt;position.position} operand of the &quot;{parentExpr-&gt;operatorType.text}&quot; operator and is the {otherVarType.type}."
                                                                                           value="correct">
                                                                             <Expression>
-                                                                                <AssignToProperty>
+                                                                                <AssignToProperty propertyName="type">
                                                                                     <Object name="currentTypeVar"/>
-                                                                                    <Property name="type"/>
                                                                                     <Enum owner="typeVariable"
                                                                                           value="output"/>
                                                                                 </AssignToProperty>
@@ -1481,9 +1350,8 @@
                                                                                   _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar-&gt;position.position} operand of the &quot;{parentExpr-&gt;operatorType.text}&quot; operator and is the {otherVarType.type}."
                                                                                   value="correct">
                                                                     <Expression>
-                                                                        <AssignToProperty>
+                                                                        <AssignToProperty propertyName="type">
                                                                             <Object name="currentTypeVar"/>
-                                                                            <Property name="type"/>
                                                                             <Enum owner="typeVariable" value="input"/>
                                                                         </AssignToProperty>
                                                                     </Expression>
@@ -1498,9 +1366,8 @@
                                                                           _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar-&gt;position.position} operand of the &quot;{parentExpr-&gt;operatorType.text}&quot; operator and is the {otherVarType.type}."
                                                                           value="correct">
                                                             <Expression>
-                                                                <AssignToProperty>
+                                                                <AssignToProperty propertyName="type">
                                                                     <Object name="currentTypeVar"/>
-                                                                    <Property name="type"/>
                                                                     <Enum owner="typeVariable" value="mutable"/>
                                                                 </AssignToProperty>
                                                             </Expression>
@@ -1511,18 +1378,15 @@
                                                                       _alias="otherVar на позиции у parentExpr является входной?"
                                                                       type="bool" isSwitch="false">
                                                             <Expression>
-                                                                <CheckRelationship>
-                                                                    <Relationship name="has"/>
-                                                                    <GetByRelationship varName="">
+                                                                <CheckRelationship relationshipName="has">
+                                                                    <GetByRelationship relationshipName="operatorType">
                                                                         <Cast>
                                                                             <DecisionTreeVar name="parentExpr"/>
                                                                             <Class name="Operator"/>
                                                                         </Cast>
-                                                                        <Relationship name="operatorType"/>
                                                                     </GetByRelationship>
-                                                                    <GetByRelationship varName="">
+                                                                    <GetByRelationship relationshipName="position">
                                                                         <DecisionTreeVar name="otherVar"/>
-                                                                        <Relationship name="position"/>
                                                                     </GetByRelationship>
                                                                     <Object name="inputType"/>
                                                                 </CheckRelationship>
@@ -1534,9 +1398,8 @@
                                                                                   _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar-&gt;position.position} operand of the &quot;{parentExpr-&gt;operatorType.text}&quot; operator and is the {otherVarType.type}."
                                                                                   value="correct">
                                                                     <Expression>
-                                                                        <AssignToProperty>
+                                                                        <AssignToProperty propertyName="type">
                                                                             <Object name="currentTypeVar"/>
-                                                                            <Property name="type"/>
                                                                             <Enum owner="typeVariable" value="input"/>
                                                                         </AssignToProperty>
                                                                     </Expression>
@@ -1549,9 +1412,8 @@
                                                                                   _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar-&gt;position.position} operand of the &quot;{parentExpr-&gt;operatorType.text}&quot; operator and is the {otherVarType.type}."
                                                                                   value="correct">
                                                                     <Expression>
-                                                                        <AssignToProperty>
+                                                                        <AssignToProperty propertyName="type">
                                                                             <Object name="currentTypeVar"/>
-                                                                            <Property name="type"/>
                                                                             <Enum owner="typeVariable" value="mutable"/>
                                                                         </AssignToProperty>
                                                                     </Expression>
@@ -1564,18 +1426,15 @@
                                                                       _alias="otherVar на позиции у parentExpr является выходной?"
                                                                       type="bool" isSwitch="false">
                                                             <Expression>
-                                                                <CheckRelationship>
-                                                                    <Relationship name="has"/>
-                                                                    <GetByRelationship varName="">
+                                                                <CheckRelationship relationshipName="has">
+                                                                    <GetByRelationship relationshipName="operatorType">
                                                                         <Cast>
                                                                             <DecisionTreeVar name="parentExpr"/>
                                                                             <Class name="Operator"/>
                                                                         </Cast>
-                                                                        <Relationship name="operatorType"/>
                                                                     </GetByRelationship>
-                                                                    <GetByRelationship varName="">
+                                                                    <GetByRelationship relationshipName="position">
                                                                         <DecisionTreeVar name="otherVar"/>
-                                                                        <Relationship name="position"/>
                                                                     </GetByRelationship>
                                                                     <Object name="outputType"/>
                                                                 </CheckRelationship>
@@ -1587,9 +1446,8 @@
                                                                                   _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar-&gt;position.position} operand of the &quot;{parentExpr-&gt;operatorType.text}&quot; operator and is the {otherVarType.type}."
                                                                                   value="correct">
                                                                     <Expression>
-                                                                        <AssignToProperty>
+                                                                        <AssignToProperty propertyName="type">
                                                                             <Object name="currentTypeVar"/>
-                                                                            <Property name="type"/>
                                                                             <Enum owner="typeVariable" value="output"/>
                                                                         </AssignToProperty>
                                                                     </Expression>
@@ -1602,9 +1460,8 @@
                                                                                   _EN_explanation="The variable &quot;{var.name}&quot; at position {otherVar.number} is the {otherVar-&gt;position.position} operand of the &quot;{parentExpr-&gt;operatorType.text}&quot; operator and is the {otherVarType.type}."
                                                                                   value="correct">
                                                                     <Expression>
-                                                                        <AssignToProperty>
+                                                                        <AssignToProperty propertyName="type">
                                                                             <Object name="currentTypeVar"/>
-                                                                            <Property name="type"/>
                                                                             <Enum owner="typeVariable" value="mutable"/>
                                                                         </AssignToProperty>
                                                                     </Expression>
@@ -1625,13 +1482,11 @@
                                       type="bool" isSwitch="false">
                             <Expression>
                                 <Compare operator="EQUAL">
-                                    <GetPropertyValue>
+                                    <GetPropertyValue propertyName="type">
                                         <DecisionTreeVar name="answer"/>
-                                        <Property name="type"/>
                                     </GetPropertyValue>
-                                    <GetPropertyValue>
+                                    <GetPropertyValue propertyName="type">
                                         <Object name="currentTypeVar"/>
-                                        <Property name="type"/>
                                     </GetPropertyValue>
                                 </Compare>
                             </Expression>
@@ -1658,4 +1513,4 @@
             </Outcome>
         </QuestionNode>
     </ThoughtBranch>
-</StartNode>
+</DecisionTree>

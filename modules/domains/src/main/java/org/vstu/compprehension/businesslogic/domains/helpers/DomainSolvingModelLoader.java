@@ -1,12 +1,12 @@
 package org.vstu.compprehension.businesslogic.domains.helpers;
 
-import its.model.DirectoryScanUtils;
-import its.model.DomainSolvingModel;
-import its.model.definition.DomainModel;
-import its.model.definition.loqi.DomainLoqiBuilder;
-import its.model.definition.loqi.TreeLoqiBuilder;
-import its.model.nodes.DecisionTree;
-import its.model.nodes.xml.DecisionTreeXMLBuilder;
+import tpg.model.DirectoryScanUtils;
+import tpg.model.DomainSolvingModel;
+import tpg.model.definition.DomainModel;
+import tpg.model.definition.loqi.DomainLoqiBuilder;
+import tpg.model.definition.loqi.TreeLoqiBuilder;
+import tpg.model.nodes.DecisionTree;
+import tpg.model.nodes.xml.DecisionTreeXMLBuilder;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.BufferedReader;
