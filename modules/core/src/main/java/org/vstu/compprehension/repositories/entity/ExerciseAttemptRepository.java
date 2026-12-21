@@ -152,14 +152,12 @@ public interface ExerciseAttemptRepository extends JpaRepository<ExerciseAttempt
     @Query("""
         select cast(f.grade as double)
         from InteractionEntity i
-        left join i.feedback f
-        where i.id = (
-            select max(i2.id) from InteractionEntity i2
-            where i2.question.id = (
-                select max(q.id) from QuestionEntity q
-                where q.exerciseAttempt.id = :attemptId
-            )
-        )
+        join i.feedback f
+        left join i.clarification c
+        where i.question.exerciseAttempt.id = :attemptId and i.question.stageIndex is not null
+          and (c.id is null or c.answeredAt is not null or f.strategyDecision is not null)
+        order by case when f.strategyDecision = org.vstu.compprehension.enums.Decision.FINISH then 0 else 1 end, i.id desc
+        limit 1
         """)
     Optional<Double> calculateFinalGrade(@Param("attemptId") Long attemptId);
 

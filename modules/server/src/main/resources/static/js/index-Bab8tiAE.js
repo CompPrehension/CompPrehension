@@ -1,5 +1,5 @@
 import { __toESM } from "./rolldown-runtime-ClB4ozQ6.js";
-import { Alert_default, Badge, BrowserRouter, Bug, Button, Dropdown_default, Droppable, Form_default, InputGroup_default, Link, ListGroup_default, Modal_default, Navbar_default, Navigate, Pagination_default, Popover, PopoverContent, PopoverTrigger, ResizeMirror, Route, Routes, Spinner, StateManagedSelect$1, Table, ToggleButton, ToggleButtonGroup_default, Type, X, absurd, action, array, autorun, boolean, chain, components, configure, esm_default, failure, fromArray, import_lib, initReactI18next, instance, intersection, isLeft, isNonEmpty, isNone, isRight, keyof, left, literal, makeAutoObservable, map, nullType, number, observable, observer, partial, pe, pipe, record, recursion, require_client, require_jsx_runtime, require_react, right, string, success, toJS, tuple, type, undefinedType, union, untracked, useNavigate, useSearchParams, useTranslation } from "./vendor-B0Tu3oyx.js";
+import { Alert_default, Badge, BrowserRouter, Bug, Button, Dropdown_default, Droppable, Form_default, InputGroup_default, Link, ListGroup_default, Modal_default, Navbar_default, Navigate, Pagination_default, Popover, PopoverContent, PopoverTrigger, ResizeMirror, Route, Routes, Spinner, StateManagedSelect$1, Table, ToggleButton, ToggleButtonGroup_default, Type, X, absurd, action, array, autorun, boolean, chain, components, configure, esm_default, failure, fromArray, import_lib, initReactI18next, instance, intersection, isLeft, isNonEmpty, isNone, isRight, keyof, left, literal, makeAutoObservable, map, nullType, number, observable, observer, partial, pe, pipe, recursion, require_client, require_jsx_runtime, require_react, right, string, success, toJS, tuple, type, undefinedType, union, untracked, useNavigate, useSearchParams, useTranslation } from "./vendor-C9E5ggvl.js";
 //#region \0vite/modulepreload-polyfill.js
 (function polyfill() {
 	const relList = document.createElement("link").relList;
@@ -67,6 +67,8 @@ instance.use(initReactI18next).init({
 			exercise_supquestion_gotit: "Got it",
 			exercise_supquestion_details: "More details",
 			clarification_other_reason: "Another reason",
+			clarification_skip: "Skip clarification",
+			incorrect_answer: "Incorrect answer.",
 			exercise_supquestion_send_answer: "Send answer",
 			exercise_supquestion_next_question: "Next question",
 			exercisesettings_title: "Exercise settings",
@@ -76,6 +78,17 @@ instance.use(initReactI18next).init({
 			exercisesettings_domain: "Domain",
 			exercisesettings_strategy: "Strategy",
 			exercisesettings_answerReaction: "Reaction to answers",
+			exercisesettings_reasoningSelection: "Which reasoning to consider",
+			exercisesettings_fewestErrors: "Most likely, with the fewest errors",
+			exercisesettings_allReasonings: "All possibilities",
+			exercisesettings_wrongAnswerClarification: "Ask about reasoning behind incorrect answers",
+			exercisesettings_whenAmbiguous: "If there are several possible reasons",
+			exercisesettings_whenReasonAvailable: "Whenever a reason is available",
+			exercisesettings_correctAnswerClarification: "Ask how a correct answer was reached",
+			exercisesettings_neverClarify: "Never",
+			exercisesettings_alwaysClarify: "Always",
+			exercisesettings_untilStreak: "Until a streak of correct answers",
+			exercisesettings_streakLength: "Consecutive correct answers required",
 			exercisesettings_qcomplexity: "Question difficulty",
 			exercisesettings_answlen: "Answer length",
 			exercisesettings_qopt: "Options",
@@ -92,8 +105,8 @@ instance.use(initReactI18next).init({
 			exercisesettings_commonSkills: "Common skills",
 			exercisesettings_stages: "Stage",
 			exercisesettings_stageN: "Stage #{{stageNumber}}",
-			exercisesettings_stageN_qnumber: "Number of questions",
-			exercisesettings_stageN_qnumberHint: "The strategy may finish the stage earlier",
+			exercisesettings_stageN_qnumber: "Maximum completed questions",
+			exercisesettings_stageN_qnumberHint: "Skipped questions do not count. The strategy may end the stage earlier.",
 			exercisesettings_stageN_concepts: "Concepts",
 			exercisesettings_stageN_laws: "Laws",
 			exercisesettings_stageN_skills: "Skills",
@@ -262,6 +275,8 @@ instance.use(initReactI18next).init({
 			exercise_supquestion_gotit: "Понятно",
 			exercise_supquestion_details: "Разобраться подробнее",
 			clarification_other_reason: "Другая причина",
+			clarification_skip: "Пропустить уточнение",
+			incorrect_answer: "Ответ неверный.",
 			exercise_supquestion_send_answer: "Отправить ответ",
 			exercise_supquestion_next_question: "Следующий вопрос",
 			exercisesettings_title: "Настройка упражнений",
@@ -271,6 +286,17 @@ instance.use(initReactI18next).init({
 			exercisesettings_domain: "Домен",
 			exercisesettings_strategy: "Стратегия",
 			exercisesettings_answerReaction: "Реакция на ответы",
+			exercisesettings_reasoningSelection: "Какие рассуждения учитывать",
+			exercisesettings_fewestErrors: "С наименьшим числом ошибок",
+			exercisesettings_allReasonings: "Все",
+			exercisesettings_wrongAnswerClarification: "Уточнять причину неверного ответа",
+			exercisesettings_whenAmbiguous: "Если причин несколько",
+			exercisesettings_whenReasonAvailable: "Всегда, если есть причина",
+			exercisesettings_correctAnswerClarification: "Уточнять рассуждение при верном ответе",
+			exercisesettings_neverClarify: "Никогда",
+			exercisesettings_alwaysClarify: "Всегда",
+			exercisesettings_untilStreak: "До серии верных ответов",
+			exercisesettings_streakLength: "Длина серии верных ответов",
 			exercisesettings_qcomplexity: "Сложность вопросов",
 			exercisesettings_answlen: "Длина ответа",
 			exercisesettings_qopt: "Опции",
@@ -287,8 +313,8 @@ instance.use(initReactI18next).init({
 			exercisesettings_commonSkills: "Общие умения",
 			exercisesettings_stages: "Стадии упражнения",
 			exercisesettings_stageN: "Стадия #{{stageNumber}}",
-			exercisesettings_stageN_qnumber: "Количество вопросов",
-			exercisesettings_stageN_qnumberHint: "Стратегия может закончить стадию раньше",
+			exercisesettings_stageN_qnumber: "Максимум завершённых вопросов",
+			exercisesettings_stageN_qnumberHint: "Пропущенные вопросы не учитываются. Стратегия может завершить стадию раньше.",
 			exercisesettings_stageN_concepts: "Концепты",
 			exercisesettings_stageN_laws: "Законы",
 			exercisesettings_stageN_skills: "Умения",
@@ -428,171 +454,6 @@ instance.use(initReactI18next).init({
 			error_boundary_title: "Что-то пошло не так",
 			error_boundary_reload: "Перезагрузить страницу",
 			ctrlflow_function_return_dropdown_tooltip: "Какой вызов здесь завершается?"
-		} },
-		PL: { translation: {
-			question_header: "Pytanie #{{questionNumber}}",
-			language_header: "Język",
-			signedin_as_header: "Zalogowany jako",
-			logout_header: "Wyloguj się",
-			logoutModal_title: "Wylogowanie",
-			logoutModal_question: "Czy na pewno chcesz się wylogować?",
-			logoutModal_lmsWarning: "Trenażer został otwarty z platformy e-learningowej. Po wylogowaniu ta strona przestanie działać. Aby zalogować się ponownie, wróć do kursu i ponownie otwórz trenażer za pomocą linku.",
-			logoutModal_cancel: "Anuluj",
-			nextCorrectAnswerBtn: "Nie wiem co robić dalej, podpowiedz mi następny poprawny krok",
-			generateNextQuestion_nextQuestion: "Następne pytanie",
-			generateNextQuestion_warning: "Ostrzeżenie",
-			generateNextQuestion_continueAttempt: "Kontynuuj podejście",
-			generateNextQuestion_modalMessage1: "Zaleca się przejście do następnego pytania dopiero po rozwiązaniu wszystkich poprzednich.",
-			generateNextQuestion_modalMessage2: "Czy na pewno chcesz przejść do następnego pytania?",
-			grade_feeback: "Ocena",
-			correctsteps_feeback: "Poprawne kroki",
-			stepswitherrors_feeback: "Kroki z błędami",
-			stepsleft_feeback: "Pozostałe kroki",
-			issolved_feeback: "Zadanie rozwiązane!",
-			foundExisitingAttempt_title: "Znaleziono już istniejące podejście",
-			foundExisitingAttempt_descr: "Czy chcesz kontynuować dotychczasowe podejście, czy rozpocząć nowe",
-			foundExisitingAttempt_continueattempt: "Kontynuuj",
-			foundExisitingAttempt_newattempt: "Nowe",
-			exercise_completed: "Ćwiczenie zakończone",
-			exercise_supquestion_gotit: "Oczywiście!",
-			exercise_supquestion_details: "Zobacz szczegóły",
-			clarification_other_reason: "Inny powód",
-			exercise_supquestion_send_answer: "Wyślij odpowiedź",
-			exercise_supquestion_next_question: "Następne pytanie",
-			exercisesettings_title: "Exercise settings",
-			exercisesettings_createNew: "Create new exercise",
-			exercisesettings_noExerciseSelected: "No exercise selected",
-			exercisesettings_name: "Name",
-			exercisesettings_domain: "Domain",
-			exercisesettings_strategy: "Strategy",
-			exercisesettings_answerReaction: "Reaction to answers",
-			exercisesettings_qcomplexity: "Question difficulty",
-			exercisesettings_answlen: "Answer length",
-			exercisesettings_qopt: "Options",
-			exercisesettings_qopt_forceAttCreation: "Always create a new attempt",
-			exercisesettings_qopt_genCorAnsw: "Allow 'generate correct answer' button",
-			exercisesettings_qopt_forceShowGenNextQ: "Always show 'generate new question' button",
-			exercisesettings_qopt_supQ: "Allow supplementary questions",
-			exercisesettings_max_concurrent_students: "Maximum expected number of students performing the exercise simultaneously",
-			exercisesettings_survey: "Survey",
-			exercisesettings_tags: "Tags",
-			exercisesettings_commonConcepts: "Common concepts",
-			exercisesettings_commonLaws: "Common laws",
-			exercisesettings_stages: "Stage",
-			exercisesettings_stageN: "Stage #{{stageNumber}}",
-			exercisesettings_stageN_qnumber: "Number of questions",
-			exercisesettings_stageN_qnumberHint: "The strategy may finish the stage earlier",
-			exercisesettings_stageN_concepts: "Concepts",
-			exercisesettings_stageN_laws: "Laws",
-			exercisesettings_stageN_matchedQuestionExamples: "Question examples",
-			exercisesettings_addStage: "Add stage",
-			exercisesettings_removeStage: "Remove stage",
-			exercisesettings_save: "Save",
-			exercisesettings_saveNopen: "Save & Open",
-			exercisesettings_open: "Open",
-			exercisesettings_genDebugAtt: "Generate debug attempt",
-			exercisesettings_openGlobalPool: "Open global exercise pool",
-			exercisesettings_globalPoolMenu: "Globalna pula",
-			exercisesettings_optDenied: "Denied",
-			exercisesettings_optAllowed: "Allowed",
-			exercisesettings_optTarget: "Target",
-			exercisesettings_questionsInBank: "Questions in bank",
-			exercisesettings_noQuestionsFound: "No suitable questions found",
-			survey_sendresults: "Send survey results",
-			importModal_title: "Importuj z globalnej puli",
-			importModal_modeLabel: "Tryb:",
-			importModal_inherit_body: "kurs będzie korzystał ze wspólnego wpisu z puli. Każda zmiana autora w puli natychmiast się tutaj pojawi i może zepsuć trwające próby studentów, jeśli autor zmieni zawartość. Wygodne do synchronizacji, ale ryzykowne przy aktywnym użytkowaniu. Jeśli nie jesteś pewien — wybierz Clone.",
-			importModal_clone_body: "tworzona jest niezależna kopia. Kurs następnie pracuje z własną wersją; zmiany autora w puli nie mają wpływu na tę kopię.",
-			importModal_loading: "Ładowanie…",
-			importModal_importing: "Importowanie…",
-			importModal_import: "Importuj",
-			importModal_cancel: "Anuluj",
-			deleteModal_title: "Usuń ćwiczenie z globalnej puli",
-			deleteModal_loading: "Ładowanie…",
-			deleteModal_noUsages: "To ćwiczenie nie jest używane przez nikogo. Zostanie usunięte z puli.",
-			deleteModal_warning: "Uwaga:",
-			deleteModal_warningBody: "we wszystkich poniższych kursach zostaną utworzone niezależne kopie tego ćwiczenia. Połączenie z oryginałem zostanie zerwane, a oryginał zostanie usunięty z puli.",
-			deleteModal_cancel: "Anuluj",
-			deleteModal_confirm: "Usuń",
-			courses_page_title: "Kursy",
-			courses_page_empty: "Brak dostępnych kursów",
-			course_page_title: "Kurs #{{id}}",
-			course_page_courseIdRequired: "Wymagany jest courseId",
-			course_page_createExerciseBtn: "Utwórz nowe ćwiczenie w kursie",
-			course_page_importBtn: "Importuj z globalnej puli",
-			course_page_empty: "Ten kurs nie ma jeszcze ćwiczeń",
-			ltiRegistrations_page_title: "Połączenia LMS",
-			ltiRegistrations_connectTitle: "Podłącz linkiem",
-			ltiRegistrations_connectHint: "Utwórz jednorazowy link do dodania LTI Advantage. Link działa raz i wygasa po 24 godzinach.",
-			ltiRegistrations_createInviteBtn: "Utwórz link rejestracyjny",
-			ltiRegistrations_copyBtn: "Kopiuj",
-			ltiRegistrations_inviteExpires: "Ważny do {{date}}",
-			ltiRegistrations_empty: "Żaden LMS nie jest jeszcze podłączony.",
-			ltiRegistrations_lmsColumn: "LMS",
-			ltiRegistrations_createdColumn: "Podłączono",
-			ltiRegistrations_descriptionColumn: "Opis",
-			ltiRegistrations_editBtn: "Edytuj",
-			ltiRegistrations_editTitle: "Opis narzędzia",
-			ltiRegistrations_saveBtn: "Zapisz",
-			ltiRegistrations_methodColumn: "Sposób",
-			ltiRegistrations_methodLink: "Linkiem",
-			ltiRegistrations_methodManual: "Ręcznie",
-			ltiRegistrations_manualTitle: "Podłącz ręcznie",
-			ltiRegistrations_manualDefaultsHint: "Dla Moodle poniższe adresy można zostawić puste: zostaną użyte standardowe.",
-			ltiRegistrations_platformKeyLabel: "Klucz LMS: trenażer sprawdza nim uruchomienia z LMS",
-			ltiRegistrations_platformKeyJwks: "Adres kluczy (JWKS)",
-			ltiRegistrations_platformKeyPublic: "Klucz publiczny (PEM)",
-			ltiRegistrations_setupTitle: "Jak skonfigurować w Moodle",
-			ltiRegistrations_setupOpen: "W Moodle otwórz Administracja witryny → Wtyczki → Narzędzie zewnętrzne → Zarządzaj narzędziami → skonfiguruj narzędzie ręcznie (narzędzie kursu: kurs → Więcej → LTI External tools) i wypełnij:",
-			ltiRegistrations_setupEnabled: "włączone",
-			ltiRegistrations_setupEmpty: "pozostaw puste",
-			ltiRegistrations_setupEmailNote: "— bez adresu e-mail użytkownika uruchomienie zostanie odrzucone",
-			ltiRegistrations_setupRsaKey: "Jeśli Moodle nie może połączyć się z tym serwerem, wybierz Public key type «RSA key» i wklej ten klucz w Public key:",
-			ltiRegistrations_setupBack: "Po zapisaniu ikona «View configuration details» narzędzia w Moodle pokaże Platform ID, Client ID i Deployment ID: wpisz je w «Podłącz ręcznie».",
-			ltiRegistrations_authorizationLabel: "Adres żądania uwierzytelnienia",
-			ltiRegistrations_tokenLabel: "Adres uzyskania tokenu",
-			ltiRegistrations_manualBtn: "Podłącz",
-			ltiRegistrations_deleteBtn: "Usuń",
-			ltiRegistrations_cancelBtn: "Anuluj",
-			ltiRegistrations_closeBtn: "Zamknij",
-			ltiRegistrations_deleteTitle: "Usuń rejestrację narzędzia",
-			ltiRegistrations_deleteBody: "Uruchomienia, deep linking i przekazywanie ocen przez narzędzie {{clientId}} z {{lms}} przestaną działać. Kursy i próby zostaną. Usuń narzędzie także w LMS: nowa rejestracja tworzy tam nowe narzędzie.",
-			deeplink_title: "Dodaj do kursu Moodle",
-			deeplink_hint: "Wybierz ćwiczenia — Moodle utworzy dla każdego aktywność „Narzędzie zewnętrzne”.",
-			deeplink_blockHint: "Wypełnij kurs ćwiczeniami, a następnie w Moodle: „Dodaj aktywność lub zasób” → „CompPrehension” → „Wybierz zawartość” — Moodle utworzy aktywności automatycznie.",
-			deeplink_addBtn: "Dodaj wybrane do Moodle",
-			deeplink_added: "dodano",
-			deeplink_submitting: "Wysyłanie…",
-			deeplink_error: "Nie udało się przygotować odpowiedzi dla Moodle",
-			deeplink_selectAtLeastOne: "Wybierz co najmniej jedno ćwiczenie",
-			deeplink_empty: "Ten kurs nie ma jeszcze ćwiczeń — dodaj poniżej aktywność ustawień i wypełnij w niej kurs.",
-			deeplink_exercisesTitle: "Ćwiczenia",
-			deeplink_settingsTitle: "Ustawienia ćwiczeń kursu",
-			deeplink_settingsHint: "Dodaje aktywność dla nauczycieli, w której tworzy się i importuje ćwiczenia kursu. Nie ma ocen; ukryj ją przed studentami w Moodle.",
-			deeplink_settingsBtn: "Dodaj aktywność ustawień",
-			deeplink_settingsActivityTitle: "CompPrehension: ustawienia ćwiczeń",
-			globalPool_page_title: "Globalna pula ćwiczeń",
-			globalPool_page_createBtn: "Utwórz nowe ćwiczenie w puli",
-			globalPool_page_empty: "Pula jest pusta",
-			importModal_inherit_label: "⚠ Inherit:",
-			importModal_clone_label: "Clone:",
-			importModal_inherit_btn: "⚠ Inherit",
-			importModal_clone_btn: "Clone",
-			exerciseBadge_global: "Globalne",
-			exerciseBadge_original: "Tylko w kursie",
-			exerciseBadge_inherited: "Odziedziczone z puli",
-			exerciseBadge_cloned: "Sklonowane z puli",
-			exerciseModeBar_convertToClone: "Konwertuj na klon",
-			exerciseModeBar_unlinkFromCourse: "Usuń z kursu",
-			exerciseModeBar_copyToPool: "Skopiuj do globalnej puli",
-			exerciseModeBar_deleteExercise: "Usuń ćwiczenie",
-			exerciseModeBar_confirmDelete: "Usunąć ćwiczenie? Historia prób zostanie usunięta.",
-			error_notification_title: "Żądanie nie powiodło się",
-			error_page_title: "Nie udało się załadować",
-			error_page_retry: "Ponów",
-			error_boundary_title: "Coś poszło nie tak",
-			error_boundary_reload: "Odśwież stronę",
-			ctrlflow_function_return_dropdown_tooltip: "Które wywołanie funkcji tutaj się kończy?"
 		} }
 	},
 	lng: "EN",
@@ -1029,12 +890,34 @@ var TCourseDto = type({
 });
 //#endregion
 //#region src/main/js/types/exercise-options.ts
-var TSettingValues = recursion("SettingValues", () => record(string, union([
-	boolean,
-	number,
-	string,
-	TSettingValues
-])));
+var TAnswerReaction = partial({
+	reasoningSelection: keyof({
+		FEWEST_ERRORS: null,
+		ALL: null
+	}),
+	wrongAnswerClarification: keyof({
+		WHEN_AMBIGUOUS: null,
+		ALWAYS: null
+	}),
+	correctAnswerClarification: partial({
+		mode: keyof({
+			NEVER: null,
+			ALWAYS: null,
+			UNTIL_STREAK: null
+		}),
+		streakLength: number
+	})
+});
+function resolveAnswerReaction(settings) {
+	return {
+		reasoningSelection: settings?.reasoningSelection ?? "FEWEST_ERRORS",
+		wrongAnswerClarification: settings?.wrongAnswerClarification ?? "WHEN_AMBIGUOUS",
+		correctAnswerClarification: {
+			mode: settings?.correctAnswerClarification?.mode ?? "NEVER",
+			streakLength: settings?.correctAnswerClarification?.streakLength ?? 7
+		}
+	};
+}
 var TExerciseOptions = intersection([type({
 	forceNewAttemptCreationEnabled: boolean,
 	debugButtonEnabled: boolean,
@@ -1047,7 +930,7 @@ var TExerciseOptions = intersection([type({
 		enabled: boolean,
 		surveyId: string
 	}),
-	answerReaction: TSettingValues
+	answerReaction: union([TAnswerReaction, nullType])
 })], "ExerciseOptions");
 //#endregion
 //#region src/main/js/types/utils.ts
@@ -1111,7 +994,6 @@ var TExerciseCardSkill = type({
 });
 var TExerciseStage = type({
 	strategyId: string,
-	strategySettings: TSettingValues,
 	numberOfQuestions: number,
 	complexity: number,
 	concepts: array(TExerciseCardConcept),
@@ -1162,44 +1044,10 @@ var TDomain = type({
 	concepts: array(TDomainConcept),
 	tags: array(string)
 });
-var TSettingField = recursion("SettingField", () => union([
-	type({
-		kind: literal("FLAG"),
-		name: string,
-		label: string
-	}),
-	type({
-		kind: literal("NUMERIC"),
-		name: string,
-		label: string,
-		min: number,
-		max: number
-	}),
-	type({
-		kind: literal("CHOICE"),
-		name: string,
-		label: string,
-		options: array(type({
-			value: string,
-			label: string
-		}))
-	}),
-	type({
-		kind: literal("GROUP"),
-		name: string,
-		label: string,
-		fields: array(TSettingField)
-	})
-]));
-var TSettingsForm = type({
-	fields: array(TSettingField),
-	defaults: TSettingValues
-});
 var TStrategy = type({
 	id: string,
 	displayName: string,
-	description: union([string, nullType]),
-	settings: TSettingsForm
+	description: union([string, nullType])
 });
 var TQuestionBankSearchResult = type({
 	count: number,
@@ -1233,7 +1081,17 @@ var CourseController = class {
 var TExerciseAttempt = type({
 	attemptId: number,
 	exerciseId: number,
-	questionIds: array(number)
+	questionIds: array(number),
+	finalGrade: union([
+		number,
+		nullType,
+		undefinedType
+	]),
+	status: keyof({
+		INCOMPLETE: null,
+		COMPLETED_BY_USER: null,
+		COMPLETED_BY_SYSTEM: null
+	})
 }, "ExerciseAttempt");
 var TOptionalExerciseAttemptResult = TOptionalRequestResult(TExerciseAttempt);
 //#endregion
@@ -1308,9 +1166,6 @@ var ExerciseSettingsController = class {
 	getStrategies() {
 		return ajaxGet(`/api/refTables/strategies`, array(TStrategy));
 	}
-	getAnswerReactionSettings() {
-		return ajaxGet(`/api/refTables/answerReactionSettings`, TSettingsForm);
-	}
 	getBackends() {
 		return ajaxGet(`/api/refTables/backends`, array(string));
 	}
@@ -1348,39 +1203,38 @@ var TFeedbackKnowledge = type({
 	name: string,
 	canCreateSupplementaryQuestion: boolean
 });
-var TFeedbackMessage = union([type({
-	type: literal("SUCCESS"),
+var TFeedbackMessage = type({
+	type: keyof({
+		SUCCESS: null,
+		WARNING: null,
+		ERROR: null
+	}),
 	message: string,
 	knowledge: union([array(TFeedbackKnowledge), nullType])
-}), type({
-	type: literal("ERROR"),
-	message: string,
-	knowledge: union([array(TFeedbackKnowledge), nullType])
-})]);
+});
+/** A question about the reasoning behind an answer that several misconceptions explain. */
 var TClarification = type({
+	interactionId: number,
 	prompt: string,
 	options: array(type({
 		id: number,
 		reason: string
 	}))
 });
-var TClarificationFeedback = type({ explanation: union([string, nullType]) }, "ClarificationFeedback");
 var TFeedback = intersection([type({ isCorrect: boolean }), partial({
-	isCorrect: boolean,
 	grade: union([number, nullType]),
-	violations: union([array(number), nullType]),
 	correctAnswers: union([array(TAnswer), nullType]),
 	correctSteps: union([number, nullType]),
 	stepsLeft: union([number, nullType]),
 	stepsWithErrors: union([number, nullType]),
-	message: union([array(TFeedbackMessage), nullType]),
+	messages: union([array(TFeedbackMessage), nullType]),
 	strategyDecision: union([keyof({
 		"CONTINUE": null,
 		"FINISH": null
 	}), nullType]),
-	clarification: union([TClarification, nullType]),
 	trace: union([array(string), nullType])
 })], "Feedback");
+var TAnswerResult = union([type({ clarification: TClarification }), TFeedback], "AnswerResult");
 //#endregion
 //#region src/main/js/types/question-options.ts
 var TQuestionOptions = intersection([type({
@@ -1448,7 +1302,7 @@ var TQuestionBase = intersection([type({
 	text: THtml,
 	answers: array(TQuestionAnswer),
 	responses: union([array(TAnswer), nullType]),
-	feedback: union([TFeedback, nullType])
+	feedback: union([TAnswerResult, nullType])
 }), partial({ initialTrace: union([array(string), nullType]) })], "QuestionBase");
 var TOrderQuestion = intersection([TQuestionBase, type({
 	type: literal("ORDER"),
@@ -1512,10 +1366,10 @@ var QuestionController = class {
 		return ajaxGet(`/api/question/generateNextCorrectAnswer?questionId=${questionId}`, TFeedback);
 	}
 	addQuestionAnswer(interaction) {
-		return ajaxPost(`/api/question/addQuestionAnswer`, interaction, TFeedback);
+		return ajaxPost(`/api/question/addQuestionAnswer`, interaction, TAnswerResult);
 	}
 	answerClarification(answer) {
-		return ajaxPost(`/api/question/answerClarification`, answer, TClarificationFeedback);
+		return ajaxPost(`/api/question/answerClarification`, answer, TFeedback);
 	}
 	addSupplementaryQuestionAnswer(interaction) {
 		return ajaxPost(`/api/question/addSupplementaryQuestionAnswer`, interaction, TSupplementaryFeedback);
@@ -1603,8 +1457,7 @@ var SurveyController = class {
 //#region src/main/js/types/language.ts
 var TLanguage = keyof({
 	EN: null,
-	RU: null,
-	PL: null
+	RU: null
 });
 //#endregion
 //#region src/main/js/types/user-info.ts
@@ -1813,28 +1666,29 @@ var SupplementaryQuestionStore = class {
 * Store question data
 */
 var QuestionStore = class {
+	isAttemptClosed;
 	isFeedbackVisible = true;
 	feedback = void 0;
 	/**
 	* Evaluation of an answer that waits for the student to name the reason behind it. Knowing whether the answer
 	* is right would bias the choice, so nothing of the evaluation is shown or applied until then.
 	*/
-	pendingFeedback = void 0;
-	/** Explanation of the reason the student named; shown instead of the messages about the answer. */
-	clarificationExplanation = void 0;
-	isClarificationSending = false;
+	clarification = void 0;
 	question = void 0;
 	lastAnswer = [];
-	answersHistory = [];
 	supplementaryQuestion;
 	questionState = "INITIAL";
 	storeState = { tag: "VALID" };
-	constructor() {
+	constructor(isAttemptClosed = () => false) {
+		this.isAttemptClosed = isAttemptClosed;
 		makeAutoObservable(this);
+	}
+	get isRequestPending() {
+		return this.questionState === "ANSWER_EVALUATING" || this.questionState === "LOADING";
 	}
 	/** The student answers the clarifying question before going on with the question. */
 	get isQuestionFreezed() {
-		return !!this.pendingFeedback;
+		return !!this.clarification || this.isRequestPending || this.isAttemptClosed();
 	}
 	onQuestionLoaded = (question) => {
 		if (question.options.requireContext) [...question.text.matchAll(/(<\w.*?\sid\s*?=(['"]))\s*(answer_(\d+?))\2(.*?>)/gim)].forEach((match, matchIdx) => {
@@ -1842,30 +1696,24 @@ var QuestionStore = class {
 		});
 		this.question = question;
 		this.supplementaryQuestion = new SupplementaryQuestionStore(question.questionId);
-		this.feedback = question.feedback?.clarification ? void 0 : question.feedback ?? void 0;
-		this.pendingFeedback = question.feedback?.clarification ? question.feedback : void 0;
-		this.clarificationExplanation = void 0;
+		const result = question.feedback;
+		this.feedback = result && "isCorrect" in result ? result : void 0;
+		this.clarification = result && "clarification" in result && !this.isAttemptClosed() ? result.clarification : void 0;
 		this.isFeedbackVisible = true;
-		this.answersHistory = [];
 		this.lastAnswer = question.responses ?? [];
-		if (this.feedback && this.feedback.stepsLeft === 0) this.setQuestionState("COMPLETED");
+		this.setQuestionState(this.feedback?.stepsLeft === 0 ? "COMPLETED" : "LOADED");
 	};
-	onAnswerEvaluated(feedback) {
-		if (feedback.clarification) {
-			this.pendingFeedback = feedback;
-			this.clarificationExplanation = void 0;
+	applyResult(result) {
+		this.isFeedbackVisible = true;
+		if ("clarification" in result) {
+			this.clarification = result.clarification;
+			this.setQuestionState("LOADED");
 			return;
 		}
-		this.applyFeedback(feedback);
-	}
-	applyFeedback(feedback) {
-		this.feedback = feedback;
-		this.clarificationExplanation = void 0;
-		this.isFeedbackVisible = true;
-		if (feedback && feedback.correctAnswers) {
-			this.setFullAnswer(feedback.correctAnswers, false);
-			if (!isNullOrUndefined(feedback.stepsLeft) && feedback.stepsLeft === 0) this.setQuestionState("COMPLETED");
-		}
+		this.clarification = void 0;
+		this.feedback = result;
+		this.lastAnswer = result.correctAnswers ?? this.lastAnswer;
+		this.setQuestionState(result.stepsLeft === 0 ? "COMPLETED" : "LOADED");
 	}
 	setQuestionState = (newState) => {
 		if (this.questionState !== newState) this.questionState = newState;
@@ -1879,117 +1727,66 @@ var QuestionStore = class {
 			error
 		};
 	};
-	loadQuestion = async (questionId) => {
+	loadQuestion = (questionId) => this.requestQuestion(() => questionController.getQuestion(questionId));
+	generateQuestion = (attemptId) => this.requestQuestion(() => questionController.generateQuestionByAttempt(attemptId));
+	generateQuestionByMetadata = (metadataId) => this.requestQuestion(() => questionController.generateQuestionByMetadata(metadataId));
+	async requestQuestion(request) {
+		if (this.isRequestPending) return;
+		const previousState = this.questionState;
 		this.setValidStoreState();
 		this.setQuestionState("LOADING");
-		const dataEither = await questionController.getQuestion(questionId);
-		this.setQuestionState("LOADED");
-		if (isLeft(dataEither)) {
-			this.setErrorStoreState(dataEither.left);
+		const result = await request();
+		if (isLeft(result)) {
+			this.setQuestionState(previousState);
+			this.setErrorStoreState(result.left);
 			return;
 		}
-		this.onQuestionLoaded(dataEither.right);
-	};
-	generateQuestion = async (attemptId) => {
-		this.setValidStoreState();
-		this.setQuestionState("LOADING");
-		const dataEither = await questionController.generateQuestionByAttempt(attemptId);
-		this.setQuestionState("LOADED");
-		if (isLeft(dataEither)) {
-			this.setErrorStoreState(dataEither.left);
-			return;
-		}
-		this.onQuestionLoaded(dataEither.right);
-	};
-	generateQuestionByMetadata = async (metadataId) => {
-		this.setValidStoreState();
-		this.setQuestionState("LOADING");
-		const dataEither = await questionController.generateQuestionByMetadata(metadataId);
-		this.setQuestionState("LOADED");
-		if (isLeft(dataEither)) {
-			this.setErrorStoreState(dataEither.left);
-			return;
-		}
-		this.onQuestionLoaded(dataEither.right);
-	};
+		this.onQuestionLoaded(result.right);
+		return result.right.questionId;
+	}
 	generateNextCorrectAnswer = async () => {
 		const { question } = this;
-		if (!question) throw new Error("Current question not found");
-		this.setValidStoreState();
-		this.setQuestionState("ANSWER_EVALUATING");
-		const feedbackEither = await questionController.generateNextCorrectAnswer(question.questionId);
-		this.setQuestionState("LOADED");
-		if (isLeft(feedbackEither)) {
-			this.setErrorStoreState(feedbackEither.left);
-			return;
-		}
-		this.onAnswerEvaluated(feedbackEither.right);
+		if (!question || this.isQuestionFreezed) return;
+		await this.requestFeedback(() => questionController.generateNextCorrectAnswer(question.questionId));
 	};
-	answerClarification = async (option) => {
-		const { question, pendingFeedback } = this;
-		if (!question || !pendingFeedback) return;
-		this.setValidStoreState();
-		this.isClarificationSending = true;
-		const answerEither = await questionController.answerClarification({
+	answerClarification = async (choice) => {
+		const { question, clarification } = this;
+		if (!question || !clarification || this.isRequestPending || this.isAttemptClosed()) return;
+		if (!await this.requestFeedback(() => questionController.answerClarification({
 			questionId: question.questionId,
-			option
-		});
-		this.isClarificationSending = false;
-		if (isLeft(answerEither)) {
-			this.setErrorStoreState(answerEither.left);
-			return;
+			interactionId: clarification.interactionId,
+			...choice
+		})) && this.storeState.tag === "ERROR" && this.storeState.error.status === 409) {
+			notifications.handled(this.storeState.error);
+			await this.loadQuestion(question.questionId);
 		}
-		this.pendingFeedback = void 0;
-		this.applyFeedback({
-			...pendingFeedback,
-			clarification: null
-		});
-		this.clarificationExplanation = answerEither.right.explanation ?? void 0;
 	};
-	sendAnswersImpl = async (questionId, answers) => {
-		const body = toJS({
-			questionId,
-			answers: toJS([...answers])
-		});
+	async requestFeedback(request) {
 		this.setValidStoreState();
 		this.setQuestionState("ANSWER_EVALUATING");
-		const feedbackEither = await questionController.addQuestionAnswer(body);
-		this.setQuestionState("LOADED");
-		if (isLeft(feedbackEither)) {
-			this.setErrorStoreState(feedbackEither.left);
-			return false;
-		}
-		this.onAnswerEvaluated(feedbackEither.right);
-		return true;
-	};
-	sendAnswers = async () => {
-		const { question, lastAnswer } = this;
-		if (!question) return false;
-		return await this.sendAnswersImpl(question.questionId, toJS(lastAnswer));
-	};
-	onAnswersChanged = async (answer, sendAnswers = true) => {
-		this.answersHistory.push(answer);
-		if (!sendAnswers) return;
 		try {
-			await this.sendAnswers();
-		} catch {
-			this.answersHistory.pop();
-		}
-	};
-	setFullAnswer = async (fullAnswer, sendAnswers = true) => {
-		if (!this.isAnswerChanged(fullAnswer)) return false;
-		const prevLastAnswer = this.lastAnswer;
-		this.lastAnswer = fullAnswer;
-		if (prevLastAnswer.length > 0) this.answersHistory.push(prevLastAnswer);
-		if (!sendAnswers) return true;
-		try {
-			if (await this.sendAnswers()) return true;
+			const result = await request();
+			if (isRight(result)) {
+				this.applyResult(result.right);
+				return true;
+			}
+			this.setErrorStoreState(result.left);
 		} catch (error) {
 			this.setErrorStoreState({ message: error instanceof Error ? error.message : String(error) });
 		}
-		this.lastAnswer = prevLastAnswer;
-		if (prevLastAnswer.length > 0) this.answersHistory.pop();
+		this.setQuestionState("LOADED");
 		return false;
+	}
+	setFullAnswer = async (fullAnswer) => {
+		const { question, lastAnswer } = this;
+		if (!question || this.isQuestionFreezed || !this.isAnswerChanged(fullAnswer)) return false;
+		this.lastAnswer = fullAnswer;
+		const submitted = await this.requestFeedback(() => questionController.addQuestionAnswer({
+			questionId: question.questionId,
+			answers: toJS(fullAnswer)
+		}));
+		if (!submitted) this.lastAnswer = lastAnswer;
+		return submitted;
 	};
 	isAnswerChanged = (newAnswer) => {
 		const { lastAnswer, question } = this;
@@ -2020,7 +1817,7 @@ var ExerciseStore = class {
 	isDebug = false;
 	constructor() {
 		this.isDebug = getUrlParameterByName("debug") !== null;
-		this.currentQuestion = new QuestionStore();
+		this.currentQuestion = new QuestionStore(() => this.exerciseState === "COMPLETED");
 		const rawExerciseId = getUrlParameterByName("exerciseId");
 		if (rawExerciseId === null) {
 			this.exerciseState = "LAUNCH_ERROR";
@@ -2036,14 +1833,22 @@ var ExerciseStore = class {
 		if (rawAttemptId !== null) this.currentAttemptId = +rawAttemptId;
 		makeAutoObservable(this, {
 			setExerciseState: action,
+			completeAttempt: action,
 			ensureQuestionSurveyExists: action
 		});
 		this.registerOnStrategyDecisionChangedAction();
 	}
 	registerOnStrategyDecisionChangedAction = () => {
 		autorun(() => {
-			if (this.currentQuestion.feedback?.strategyDecision === "FINISH" && this.exerciseState !== "COMPLETED") this.setExerciseState("COMPLETED");
+			if ((this.currentAttempt && this.currentAttempt.status !== "INCOMPLETE" || this.currentQuestion.feedback?.strategyDecision === "FINISH") && this.exerciseState !== "COMPLETED") this.completeAttempt();
 		});
+	};
+	completeAttempt = () => {
+		if (this.currentAttempt?.status === "INCOMPLETE") {
+			this.currentAttempt.status = "COMPLETED_BY_USER";
+			this.currentAttempt.finalGrade = this.currentQuestion.feedback?.grade;
+		}
+		this.setExerciseState("COMPLETED");
 	};
 	forceSetValidState = () => {
 		if (this.storeState.tag !== "VALID") this.storeState = { tag: "VALID" };
@@ -2139,8 +1944,8 @@ var ExerciseStore = class {
 		const { exercise, currentAttempt } = this;
 		if (!exercise || !currentAttempt) throw new Error("Session is not defined");
 		this.forceSetValidState();
-		await this.currentQuestion.generateQuestion(currentAttempt.attemptId);
-		currentAttempt.questionIds.push(this.currentQuestion.question?.questionId ?? -1);
+		const questionId = await this.currentQuestion.generateQuestion(currentAttempt.attemptId);
+		if (questionId != null) currentAttempt.questionIds.push(questionId);
 	};
 	loadSurvey = async () => {
 		if (this.survey || !this.currentAttempt || !this.exercise) return;
@@ -2228,7 +2033,11 @@ var InlineMatchingQuestionComponent = observer((props) => {
 	const { question, getAnswers, getFeedback, onChanged } = props;
 	if (question.options.displayMode !== "inline") return null;
 	const { groups = [] } = question;
-	const accepted = new Set((getFeedback?.()?.correctAnswers ?? []).map((a) => a.answer[0]));
+	const feedback = getFeedback?.();
+	const accepted = new Set((feedback?.correctAnswers ?? []).map((a) => a.answer[0]));
+	if (!feedback && question.feedback && "clarification" in question.feedback) {
+		for (const { answer, createdByInteraction } of question.responses ?? []) if (createdByInteraction != null && createdByInteraction !== question.feedback.clarification.interactionId) accepted.add(answer[0]);
+	}
 	const choose = (slotId, groupId) => {
 		const otherAnswers = getAnswers().filter((a) => a.answer[0] !== slotId);
 		onChanged([...otherAnswers, {
@@ -2892,9 +2701,10 @@ var QuestionComponent = observer((props) => {
 		isFeedbackLoading && "comp-ph-question-wrapper--loading-feedback" || "",
 		isQuestionFreezed && "comp-ph-question-wrapper--freezed" || ""
 	].join(" ");
-	const trace = getFeedback()?.trace ?? (getAnswers().length === 0 ? question.initialTrace : null);
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+	const trace = getFeedback()?.trace ?? (getAnswers().length === 0 || isQuestionFreezed ? question.initialTrace : null);
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("fieldset", {
 		className: wrapperClassName,
+		disabled: isQuestionFreezed || isFeedbackLoading,
 		children: [questonComponent, question.options.showTrace && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SolutionTraceComponent, { trace })]
 	});
 });
@@ -3100,7 +2910,8 @@ function DomainTerm({ term, explanation }) {
 /** Asks why the student chose an answer that several hypotheses explain; the question stays frozen until then. */
 var Clarification = observer(({ store }) => {
 	const { t } = useTranslation();
-	const clarification = store.pendingFeedback?.clarification;
+	const { clarification } = store;
+	const sending = store.isRequestPending;
 	if (clarification) return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Alert_default, {
 		variant: "warning",
 		className: "comp-ph-clarification",
@@ -3113,15 +2924,34 @@ var Clarification = observer(({ store }) => {
 				variant: "outline-dark",
 				size: "sm",
 				className: "text-start",
-				disabled: store.isClarificationSending,
-				onClick: () => store.answerClarification(option.id),
+				disabled: sending,
+				onClick: () => store.answerClarification({
+					skip: false,
+					option: option.id
+				}),
 				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { dangerouslySetInnerHTML: { __html: option.reason } })
-			}, option.id)), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
-				variant: "outline-secondary",
-				size: "sm",
-				disabled: store.isClarificationSending,
-				onClick: () => store.answerClarification(null),
-				children: t("clarification_other_reason")
+			}, option.id)), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "d-flex flex-wrap gap-2",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+					variant: "outline-secondary",
+					size: "sm",
+					disabled: sending,
+					onClick: () => store.answerClarification({
+						skip: false,
+						option: null
+					}),
+					children: t("clarification_other_reason")
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+					variant: "link",
+					className: "text-dark",
+					size: "sm",
+					disabled: sending,
+					onClick: () => store.answerClarification({
+						skip: true,
+						option: null
+					}),
+					children: t("clarification_skip")
+				})]
 			})]
 		})]
 	});
@@ -3129,19 +2959,31 @@ var Clarification = observer(({ store }) => {
 });
 //#endregion
 //#region src/main/js/components/exercise/feedback.tsx
+var GradeBadge = ({ grade }) => {
+	const { t } = useTranslation();
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Badge, {
+		className: "comp-ph-feedback-grade",
+		bg: "primary",
+		children: [
+			t("grade_feeback"),
+			": ",
+			grade
+		]
+	});
+};
 var Feedback = observer(({ store, showExtendedFeedback }) => {
 	const { feedback, isFeedbackVisible, question } = store;
 	const isFeedbackLoading = store.questionState === "ANSWER_EVALUATING";
 	const isQuestionLoading = store.questionState === "LOADING";
 	const { t } = useTranslation();
+	if (isQuestionLoading || !question) return null;
+	if (store.clarification) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "comp-ph-feedback-wrapper mt-3",
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Clarification, { store })
+	});
 	if (isFeedbackLoading) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 		className: "mt-2",
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Loader, {})
-	});
-	if (isQuestionLoading || !question) return null;
-	if (store.isQuestionFreezed) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-		className: "comp-ph-feedback-wrapper mt-3",
-		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Clarification, { store })
 	});
 	if (!feedback) return null;
 	const defaultFeedbackMessage = {
@@ -3149,10 +2991,10 @@ var Feedback = observer(({ store, showExtendedFeedback }) => {
 		message: t("issolved_feeback"),
 		knowledge: []
 	};
-	const answerMessages = store.clarificationExplanation ? [{
-		type: feedback.isCorrect ? "SUCCESS" : "ERROR",
-		message: store.clarificationExplanation,
-		knowledge: feedback.messages?.flatMap((m) => m.knowledge ?? []) ?? null
+	const answerMessages = !feedback.isCorrect && !feedback.messages?.length ? [{
+		type: "ERROR",
+		message: t("incorrect_answer"),
+		knowledge: []
 	}] : feedback.messages;
 	const feedbackMessages = store.questionState === "COMPLETED" ? [...answerMessages ?? [], defaultFeedbackMessage] : answerMessages;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -3162,19 +3004,11 @@ var Feedback = observer(({ store, showExtendedFeedback }) => {
 			children: feedbackMessages?.map((m, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FeedbackAlert, {
 				message: m,
 				supQuestionStore: store.supplementaryQuestion,
-				showGenerateSupQuestion: showExtendedFeedback && question.options.showSupplementaryQuestions && m.type === "ERROR" && m.knowledge?.every((e) => e.canCreateSupplementaryQuestion)
+				showGenerateSupQuestion: showExtendedFeedback && !store.isQuestionFreezed && question.options.showSupplementaryQuestions && m.type === "ERROR" && !!m.knowledge?.length && m.knowledge.every((e) => e.canCreateSupplementaryQuestion)
 			}, i))
 		}), showExtendedFeedback && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
-			feedback.grade !== null && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Badge, {
-				className: "comp-ph-feedback-grade",
-				bg: "primary",
-				children: [
-					t("grade_feeback"),
-					": ",
-					feedback.grade
-				]
-			}), " "] }),
-			feedback.correctSteps !== null && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Badge, {
+			!store.isQuestionFreezed && feedback.grade != null && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(GradeBadge, { grade: feedback.grade }), " "] }),
+			!isNullOrUndefined(feedback.correctSteps) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Badge, {
 				bg: "success",
 				children: [
 					t("correctsteps_feeback"),
@@ -3207,10 +3041,14 @@ var Feedback = observer(({ store, showExtendedFeedback }) => {
 var FeedbackAlert = observer((props) => {
 	const { supQuestionStore, message } = props;
 	const showGenerateSupQuestion = props.showGenerateSupQuestion && supQuestionStore != void 0;
-	const variant = message.type === "SUCCESS" ? "success" : "danger";
+	const variant = {
+		SUCCESS: "success",
+		WARNING: "warning",
+		ERROR: "danger"
+	}[message.type];
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Alert_default, {
 		variant,
-		className: variant === "danger" ? "comp-ph-feedback-error" : "comp-ph-feedback-success",
+		className: `comp-ph-feedback-${message.type.toLowerCase()}`,
 		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 			"data-domain-knowledge": message.knowledge?.map((v) => v.name).join(";"),
 			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ParsedMessage, { html: message.message })
@@ -3344,6 +3182,7 @@ var Pagination = observer(() => {
 	const offset = Math.floor(middleSliceSize / 2);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 		className: "d-flex justify-content-center",
+		inert: exerciseStore.currentQuestion.isRequestPending,
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Pagination_default, {
 			className: "p-3",
 			style: { marginBottom: "0 !important" },
@@ -3992,64 +3831,56 @@ var TourLauncher = observer(() => {
 var Exercise = observer(() => {
 	const exerciseStore = getExerciseStore();
 	const { exerciseState, setExerciseState, storeState: excerciseStoreState, currentQuestion, survey } = exerciseStore;
-	const { storeState: currentQuestionStoreState } = currentQuestion;
 	const { t } = useTranslation();
+	const loadQuestion = (0, import_react.useCallback)(async () => {
+		const attempt = exerciseStore.currentAttempt;
+		if (!attempt || exerciseStore.storeState.tag === "ERROR") {
+			setExerciseState("LAUNCH_ERROR");
+			return;
+		}
+		setExerciseState(attempt.status === "INCOMPLETE" ? "EXERCISE" : "COMPLETED");
+		const questionId = attempt.questionIds.at(-1);
+		if (questionId != null) await exerciseStore.currentQuestion.loadQuestion(questionId);
+		else if (attempt.status === "INCOMPLETE") await exerciseStore.generateQuestion();
+	}, [exerciseStore, setExerciseState]);
+	const createAttemptAndLoadQuestion = (0, import_react.useCallback)(async () => {
+		setExerciseState("INITIAL");
+		await exerciseStore.createExerciseAttempt();
+		await loadQuestion();
+	}, [
+		exerciseStore,
+		setExerciseState,
+		loadQuestion
+	]);
 	(0, import_react.useEffect)(() => {
 		(async () => {
-			if (exerciseState === "LAUNCH_ERROR") return;
-			if (exerciseStore.currentQuestion.question) {
-				setExerciseState("EXERCISE");
-				return;
-			}
+			if (exerciseState === "LAUNCH_ERROR" || exerciseStore.currentQuestion.question) return;
 			await exerciseStore.loadExercise();
-			if (exerciseStore.isDebug) {
-				setExerciseState("EXERCISE");
-				createDebugAttemptAndLoadQuestion();
+			if (!exerciseStore.exercise) {
+				setExerciseState("LAUNCH_ERROR");
 				return;
 			}
 			const attemptId = exerciseStore.currentAttemptId;
-			if (attemptId && Number.isInteger(attemptId)) {
-				setExerciseState("EXERCISE");
-				getAttemptAndLoadQuestion(+attemptId);
+			if (exerciseStore.isDebug) await exerciseStore.createDebugExerciseAttempt();
+			else if (attemptId && Number.isInteger(attemptId)) await exerciseStore.loadExerciseAttempt(attemptId);
+			else {
+				if (!exerciseStore.exercise.options.forceNewAttemptCreationEnabled) {
+					const found = await exerciseStore.loadExistingExerciseAttempt();
+					if (found === void 0) {
+						setExerciseState("LAUNCH_ERROR");
+						return;
+					}
+					if (found) {
+						setExerciseState("MODAL");
+						return;
+					}
+				}
+				await createAttemptAndLoadQuestion();
 				return;
 			}
-			if (exerciseStore.exercise?.options.forceNewAttemptCreationEnabled || !await exerciseStore.loadExistingExerciseAttempt()) {
-				setExerciseState("EXERCISE");
-				createAttemptAndLoadQuestion();
-				return;
-			}
-			setExerciseState("MODAL");
+			await loadQuestion();
 		})();
 	}, []);
-	const loadQuestion = (0, import_react.useCallback)(() => {
-		(async () => {
-			if (exerciseStore.currentAttempt?.questionIds.length) {
-				const len = exerciseStore.currentAttempt?.questionIds.length;
-				await exerciseStore.currentQuestion.loadQuestion(exerciseStore.currentAttempt?.questionIds[len - 1]);
-			} else await exerciseStore.generateQuestion();
-		})();
-	}, [exerciseStore]);
-	const createAttemptAndLoadQuestion = (0, import_react.useCallback)(() => {
-		(async () => {
-			exerciseStore.currentQuestion.setQuestionState("LOADING");
-			await exerciseStore.createExerciseAttempt();
-			loadQuestion();
-		})();
-	}, [exerciseStore, loadQuestion]);
-	const createDebugAttemptAndLoadQuestion = (0, import_react.useCallback)(() => {
-		(async () => {
-			exerciseStore.currentQuestion.setQuestionState("LOADING");
-			await exerciseStore.createDebugExerciseAttempt();
-			loadQuestion();
-		})();
-	}, [exerciseStore, loadQuestion]);
-	const getAttemptAndLoadQuestion = (0, import_react.useCallback)((attemptId) => {
-		(async () => {
-			exerciseStore.currentQuestion.setQuestionState("LOADING");
-			await exerciseStore.loadExerciseAttempt(attemptId);
-			loadQuestion();
-		})();
-	}, [exerciseStore, loadQuestion]);
 	const onSurveyAnswered = (0, import_react.useCallback)((survey, questionId, answers) => {
 		exerciseStore.setSurveyAnswers(questionId, answers);
 	}, [exerciseStore]);
@@ -4065,7 +3896,7 @@ var Exercise = observer(() => {
 						className: "mt-5 position-relative comp-ph-exercise-body",
 						children: [
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CurrentQuestion, {}),
-							survey != null && (exerciseStore.currentQuestion.questionState === "COMPLETED" || exerciseState === "COMPLETED") && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							survey != null && currentQuestion.question && (exerciseStore.currentQuestion.questionState === "COMPLETED" || exerciseState === "COMPLETED") && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 								className: "mt-2",
 								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SurveyComponent, {
 									questionId: exerciseStore.currentQuestion.question?.questionId ?? -1,
@@ -4085,7 +3916,7 @@ var Exercise = observer(() => {
 										children: exerciseStore.exercise?.options.correctAnswerGenerationEnabled && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(GenerateNextAnswerBtn, { store: exerciseStore.currentQuestion })
 									})
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Optional, {
-									isVisible: !exerciseStore.currentQuestion.isQuestionFreezed && (survey == null && (exerciseStore.exercise?.options.newQuestionGenerationEnabled || exerciseStore.currentQuestion.questionState === "COMPLETED") || survey != null && survey.questions[exerciseStore.currentQuestion.question?.questionId ?? -1]?.status === "COMPLETED"),
+									isVisible: survey == null && (exerciseStore.exercise?.options.newQuestionGenerationEnabled || exerciseStore.currentQuestion.questionState === "COMPLETED") || survey != null && survey.questions[exerciseStore.currentQuestion.question?.questionId ?? -1]?.status === "COMPLETED",
 									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 										className: "mt-2",
 										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(GenerateNextQuestionBtn, {})
@@ -4096,9 +3927,13 @@ var Exercise = observer(() => {
 								isVisible: exerciseState === "COMPLETED",
 								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 									className: "mt-3",
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Alert_default, {
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Alert_default, {
 										variant: "success",
-										children: t("exercise_completed")
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: t("exercise_completed") }),
+											" ",
+											exerciseStore.exercise?.options.supplementaryQuestionsEnabled && exerciseStore.currentAttempt?.finalGrade != null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(GradeBadge, { grade: exerciseStore.currentAttempt.finalGrade })
+										]
 									})
 								})
 							}),
@@ -4117,22 +3952,16 @@ var Exercise = observer(() => {
 						type: "DIALOG",
 						title: t("foundExisitingAttempt_title"),
 						primaryBtnTitle: t("foundExisitingAttempt_continueattempt"),
-						handlePrimaryBtnClicked: () => {
-							setExerciseState("EXERCISE");
-							loadQuestion();
-						},
+						handlePrimaryBtnClicked: loadQuestion,
 						secondaryBtnTitle: t("foundExisitingAttempt_newattempt"),
-						handleSecondaryBtnClicked: () => {
-							setExerciseState("EXERCISE");
-							createAttemptAndLoadQuestion();
-						},
+						handleSecondaryBtnClicked: createAttemptAndLoadQuestion,
 						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { children: [t("foundExisitingAttempt_descr"), "?"] })
 					})
 				})]
-			}), [excerciseStoreState, currentQuestionStoreState].filter((x) => x.tag === "ERROR").map((x) => x.tag === "ERROR" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			}), excerciseStoreState.tag === "ERROR" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				className: "mt-2",
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(InlineError, { error: x.error })
-			}))]
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(InlineError, { error: excerciseStoreState.error })
+			})]
 		})]
 	});
 });
@@ -4223,7 +4052,6 @@ var SurveyPage = observer(() => {
 				return;
 			}
 			await exerciseStore.loadExercise();
-			setExerciseState("EXERCISE");
 			await createAttemptAndLoadQuestion();
 		})();
 	}, []);
@@ -4234,8 +4062,8 @@ var SurveyPage = observer(() => {
 		} else await exerciseStore.generateQuestion();
 	};
 	const createAttemptAndLoadQuestion = async () => {
-		exerciseStore.currentQuestion.setQuestionState("LOADING");
 		await exerciseStore.createExerciseAttempt();
+		setExerciseState("EXERCISE");
 		await loadQuestion();
 	};
 	const onSurveyAnswered = (0, import_react.useCallback)((_survey, _questionId, _answers) => {
@@ -4288,11 +4116,12 @@ var SurveyPage = observer(() => {
 });
 //#endregion
 //#region src/main/js/stores/exercise-settings-store.ts
-var ExerciseStageStore = class {
+var ExerciseStageStore = class ExerciseStageStore {
 	courseId;
+	static nextKey = 1;
+	key = ExerciseStageStore.nextKey++;
 	card;
 	strategyId;
-	strategySettings;
 	concepts;
 	laws;
 	skills;
@@ -4309,7 +4138,6 @@ var ExerciseStageStore = class {
 	constructor(courseId, card, stage) {
 		this.courseId = courseId;
 		this.strategyId = stage.strategyId;
-		this.strategySettings = stage.strategySettings;
 		this.concepts = stage.concepts;
 		this.laws = stage.laws;
 		this.skills = stage.skills;
@@ -4357,7 +4185,6 @@ var ExerciseSettingsStore = class {
 	domains = null;
 	backends = null;
 	strategies = null;
-	answerReactionSettings = null;
 	currentCard = null;
 	courseId = null;
 	storeState = { tag: "VALID" };
@@ -4380,6 +4207,10 @@ var ExerciseSettingsStore = class {
 		if (!cardDomain) throw new Error(`The exercise is bound to domain '${card.domainId}', which the server does not list`);
 		const result = observable({
 			...card,
+			options: {
+				...card.options,
+				answerReaction: resolveAnswerReaction(card.options.answerReaction)
+			},
 			tags: card.tags.filter((t) => cardDomain.tags.some((tt) => tt === t)),
 			stages: []
 		});
@@ -4391,7 +4222,6 @@ var ExerciseSettingsStore = class {
 			...card,
 			stages: pipe(card.stages, map((stage) => ({
 				strategyId: stage.strategyId,
-				strategySettings: stage.strategySettings,
 				concepts: stage.concepts,
 				laws: stage.laws,
 				skills: stage.skills,
@@ -4405,19 +4235,17 @@ var ExerciseSettingsStore = class {
 		this.storeState = { tag: "VALID" };
 		this.exercisesLoadStatus = "LOADING";
 		this.courseId = courseId;
-		const [rawExercises, domains, backends, strategies, answerReactionSettings] = await Promise.all([
+		const [rawExercises, domains, backends, strategies] = await Promise.all([
 			exerciseSettingsController.listExercises(courseId),
 			exerciseSettingsController.getDomains(),
 			exerciseSettingsController.getBackends(),
-			exerciseSettingsController.getStrategies(),
-			exerciseSettingsController.getAnswerReactionSettings()
+			exerciseSettingsController.getStrategies()
 		]);
 		const failed = [
 			rawExercises,
 			domains,
 			backends,
-			strategies,
-			answerReactionSettings
+			strategies
 		].find(isLeft);
 		if (failed) {
 			this.storeState = {
@@ -4431,7 +4259,6 @@ var ExerciseSettingsStore = class {
 		this.domains = domains.right;
 		this.backends = backends.right;
 		this.strategies = strategies.right;
-		this.answerReactionSettings = answerReactionSettings.right;
 		this.exercisesLoadStatus = "LOADED";
 	}
 	async loadExercise(exerciseId) {
@@ -4518,13 +4345,13 @@ var ExerciseSettingsStore = class {
 			this.currentCard = null;
 		}
 	}
-	async saveCard() {
-		if (!this.currentCard) return;
-		this.exercisesLoadStatus = "EXERCISELOADING";
-		await exerciseSettingsController.saveExercise(this.fromCardViewModel(this.currentCard), this.courseId);
+	async saveCard(card) {
+		const saved = await exerciseSettingsController.saveExercise(this.fromCardViewModel(card), this.courseId);
+		return isLeft(saved) ? saved.left : null;
+	}
+	async refreshExerciseList() {
 		const newExercisesList = await exerciseSettingsController.listExercises(this.courseId);
 		if (isRight(newExercisesList)) this.applyExerciseList(newExercisesList.right);
-		this.exercisesLoadStatus = "LOADED";
 	}
 	setCardName(name) {
 		if (!this.currentCard) return;
@@ -4535,6 +4362,7 @@ var ExerciseSettingsStore = class {
 		if (domainId !== this.currentCard.domainId) {
 			this.currentCard.stages[0].laws = [];
 			this.currentCard.stages[0].concepts = [];
+			this.currentCard.stages[0].skills = [];
 			this.currentCard.stages.splice(1);
 			this.currentCard.domainId = domainId;
 		}
@@ -4543,19 +4371,6 @@ var ExerciseSettingsStore = class {
 		const stage = this.currentCard?.stages[stageIdx];
 		if (!stage || stage.strategyId === strategyId) return;
 		stage.strategyId = strategyId;
-		stage.strategySettings = copyDefaults(this.strategies?.find((s) => s.id === strategyId)?.settings);
-	}
-	/** Sets one setting of the stage strategy; the path leads through setting groups to the field. */
-	setStageStrategySetting(stageIdx, path, value) {
-		const stage = this.currentCard?.stages[stageIdx];
-		if (!stage) return;
-		stage.strategySettings = putSetting(stage.strategySettings, path, value);
-	}
-	/** Sets one setting of the reaction to answers; the path leads through setting groups to the field. */
-	setCardAnswerReactionSetting(path, value) {
-		if (!this.currentCard) return;
-		const settings = this.currentCard.options.answerReaction ?? copyDefaults(this.answerReactionSettings);
-		this.currentCard.options.answerReaction = putSetting(settings, path, value);
 	}
 	setCardStageComplexity(stageIdx, rawComplexity) {
 		if (!this.currentCard || !this.currentCard.stages[stageIdx]) return;
@@ -4665,31 +4480,11 @@ var ExerciseSettingsStore = class {
 		};
 	}
 	setCardCommonSkillValue(skillName, skillValue) {
-		if (!this.currentCard) return;
-		for (const stage of this.currentCard.stages) {
-			const targetSkillIdx = stage.skills.findIndex((x) => x.name == skillName);
-			let targetSkill = targetSkillIdx !== -1 ? stage.laws[targetSkillIdx] : null;
-			if (skillValue === "PERMITTED") {
-				if (targetSkill) stage.laws.splice(targetSkillIdx, 1);
-				continue;
-			}
-			if (!targetSkill) {
-				targetSkill = {
-					name: skillName,
-					kind: skillValue
-				};
-				stage.skills = [...stage.skills, targetSkill];
-			} else stage.skills[targetSkillIdx] = {
-				...targetSkill,
-				kind: skillValue
-			};
-		}
+		this.currentCard?.stages.forEach((_, stageIdx) => this.setCardStageSkillValue(stageIdx, skillName, skillValue));
 	}
-	setCardStageNumberOfQuestions(stageIdx, rawNumberOfQuesions) {
-		if (!this.currentCard || !this.currentCard.stages[stageIdx]) return;
-		const stage = this.currentCard.stages[stageIdx];
-		if (!rawNumberOfQuesions.match(/^\d*$/)) return;
-		stage.numberOfQuestions = +rawNumberOfQuesions || 1;
+	setCardStageNumberOfQuestions(stageIdx, numberOfQuestions) {
+		const stage = this.currentCard?.stages[stageIdx];
+		if (stage) stage.numberOfQuestions = numberOfQuestions;
 	}
 	setCardSurveyEnabled(enabled) {
 		if (!this.currentCard) return;
@@ -4727,7 +4522,6 @@ var ExerciseSettingsStore = class {
 		const previousStage = card.stages[card.stages.length - 1];
 		const newStage = new ExerciseStageStore(this.courseId, card, {
 			strategyId: previousStage.strategyId,
-			strategySettings: structuredClone(toJS(previousStage.strategySettings)),
 			numberOfQuestions: 10,
 			complexity: .5,
 			laws: [],
@@ -4744,19 +4538,6 @@ var ExerciseSettingsStore = class {
 		this.currentCard.stages.splice(stageIdx, 1);
 	}
 };
-function copyDefaults(form) {
-	return structuredClone(toJS(form?.defaults ?? {}));
-}
-/** Puts the value at the path, creating the setting groups on the way. */
-function putSetting(settings, path, value) {
-	let group = settings;
-	for (const name of path.slice(0, -1)) {
-		if (typeof group[name] !== "object") group[name] = {};
-		group = group[name];
-	}
-	group[path[path.length - 1]] = value;
-	return settings;
-}
 //#endregion
 //#region src/main/js/components/common/site-header.tsx
 /**
@@ -5013,64 +4794,105 @@ var ImportFromGlobalModal = observer(({ courseId, canInherit, canClone, onClose,
 	});
 });
 //#endregion
-//#region src/main/js/components/exercise/settings-form.tsx
-/**
-* Settings rendered from their description. A value missing in the exercise is shown as the default:
-* the exercise may have been saved before the setting appeared.
-*/
-var SettingsForm = observer(({ id, fields, values, defaults, path = [], onChange }) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_jsx_runtime.Fragment, { children: fields.map((field) => {
-	const fieldPath = [...path, field.name];
-	const fieldId = `${id}-${fieldPath.join("-")}`;
-	const value = values[field.name] ?? defaults[field.name];
-	switch (field.kind) {
-		case "FLAG": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Form_default.Check, {
-			type: "checkbox",
-			id: fieldId,
-			label: field.label,
-			checked: value === true,
-			onChange: (e) => onChange(fieldPath, e.target.checked)
-		}, field.name);
-		case "NUMERIC": return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Form_default.Group, {
-			className: "mb-2",
-			controlId: fieldId,
-			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Form_default.Label, { children: field.label }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Form_default.Control, {
-				type: "number",
-				min: field.min,
-				max: field.max,
-				value: typeof value === "number" ? value : "",
-				onChange: (e) => onChange(fieldPath, +e.target.value)
-			})]
-		}, field.name);
-		case "CHOICE": return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Form_default.Group, {
-			className: "mb-2",
-			controlId: fieldId,
-			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Form_default.Label, { children: field.label }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Form_default.Select, {
-				value: typeof value === "string" ? value : "",
-				onChange: (e) => onChange(fieldPath, e.target.value),
-				children: field.options.map((option) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-					value: option.value,
-					children: option.label
-				}, option.value))
-			})]
-		}, field.name);
-		case "GROUP": return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("fieldset", {
-			className: "mb-2",
-			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("legend", {
-				className: "fs-6 mb-1",
-				children: field.label
-			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SettingsForm, {
-				id,
-				fields: field.fields,
-				values: isGroup(values[field.name]) ? values[field.name] : {},
-				defaults: isGroup(defaults[field.name]) ? defaults[field.name] : {},
-				path: fieldPath,
-				onChange
-			})]
-		}, field.name);
-	}
-}) }));
-function isGroup(value) {
-	return typeof value === "object";
+//#region src/main/js/components/exercise/answer-reaction-settings.tsx
+function AnswerReactionSettings({ value, onChange }) {
+	const { t } = useTranslation();
+	const correct = value.correctAnswerClarification;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("fieldset", {
+		className: "mb-3",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("legend", {
+			className: "fs-6 fw-bold",
+			children: t("exercisesettings_answerReaction")
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "ps-3 border-start",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Form_default.Group, {
+					className: "mb-2",
+					controlId: "reasoningSelection",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Form_default.Label, { children: t("exercisesettings_reasoningSelection") }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Form_default.Select, {
+						value: value.reasoningSelection,
+						onChange: (e) => onChange({
+							...value,
+							reasoningSelection: e.target.value
+						}),
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+							value: "FEWEST_ERRORS",
+							children: t("exercisesettings_fewestErrors")
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+							value: "ALL",
+							children: t("exercisesettings_allReasonings")
+						})]
+					})]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Form_default.Group, {
+					className: "mb-2",
+					controlId: "wrongAnswerClarification",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Form_default.Label, { children: t("exercisesettings_wrongAnswerClarification") }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Form_default.Select, {
+						value: value.wrongAnswerClarification,
+						onChange: (e) => onChange({
+							...value,
+							wrongAnswerClarification: e.target.value
+						}),
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+							value: "WHEN_AMBIGUOUS",
+							children: t("exercisesettings_whenAmbiguous")
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+							value: "ALWAYS",
+							children: t("exercisesettings_whenReasonAvailable")
+						})]
+					})]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Form_default.Group, {
+					className: "mb-2",
+					controlId: "correctAnswerClarification",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Form_default.Label, { children: t("exercisesettings_correctAnswerClarification") }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Form_default.Select, {
+						value: correct.mode,
+						onChange: (e) => onChange({
+							...value,
+							correctAnswerClarification: {
+								...correct,
+								mode: e.target.value
+							}
+						}),
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+								value: "NEVER",
+								children: t("exercisesettings_neverClarify")
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+								value: "ALWAYS",
+								children: t("exercisesettings_alwaysClarify")
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+								value: "UNTIL_STREAK",
+								children: t("exercisesettings_untilStreak")
+							})
+						]
+					})]
+				}),
+				correct.mode === "UNTIL_STREAK" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Form_default.Group, {
+					controlId: "streakLength",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Form_default.Label, { children: t("exercisesettings_streakLength") }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Form_default.Control, {
+						type: "number",
+						min: 1,
+						max: 2147483647,
+						step: 1,
+						required: true,
+						defaultValue: correct.streakLength,
+						onChange: (e) => {
+							if (e.currentTarget.validity.valid) onChange({
+								...value,
+								correctAnswerClarification: {
+									...correct,
+									streakLength: +e.currentTarget.value
+								}
+							});
+						}
+					})]
+				})
+			]
+		})]
+	});
 }
 //#endregion
 //#region src/main/js/pages/exercise-settings.tsx
@@ -5156,13 +4978,13 @@ var ExerciseSettings = observer(() => {
 				]
 			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "col-xl-9 col-md-9 col-12",
-				children: [exerciseStore.storeState.tag === "ERROR" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoadFailure, { error: exerciseStore.storeState.error }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ExerciseCardElement, {
+				children: [exerciseStore.storeState.tag === "ERROR" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoadFailure, { error: exerciseStore.storeState.error }), exerciseStore.exercisesLoadStatus === "EXERCISELOADING" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Loader, { delay: 200 }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ExerciseCardElement, {
 					store: exerciseStore,
 					card: exerciseStore.currentCard,
 					domains: exerciseStore.domains ?? [],
 					backends: exerciseStore.backends ?? [],
 					strategies: exerciseStore.strategies ?? []
-				})]
+				}, exerciseStore.currentCard?.id)]
 			})]
 		}), canImport && showImportModal && courseId != null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ImportFromGlobalModal, {
 			courseId,
@@ -5176,7 +4998,8 @@ var ExerciseSettings = observer(() => {
 var ExerciseCardElement = observer((props) => {
 	const { card, domains, strategies, store } = props;
 	const { t } = useTranslation();
-	if (store.exercisesLoadStatus === "EXERCISELOADING") return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Loader, { delay: 200 });
+	const [saving, setSaving] = (0, import_react.useState)(false);
+	const [saveError, setSaveError] = (0, import_react.useState)(null);
 	if (card == null) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: t("exercisesettings_noExerciseSelected") });
 	const currentDomain = domains.find((z) => z.id === card.domainId);
 	const stageDomainLaws = currentDomain?.laws.filter((l) => l.targetEnabled);
@@ -5187,9 +5010,23 @@ var ExerciseCardElement = observer((props) => {
 	const sharedDomainLaws = currentDomain?.laws.filter((l) => !l.targetEnabled);
 	const sharedDomainConcepts = currentDomain?.concepts.filter((c) => !c.targetEnabled);
 	const sharedDomainSkills = [];
-	const answerReactionSettings = store.answerReactionSettings;
 	const linkType = store.cardLinkType;
 	const canEdit = card.permissions.canEdit;
+	const exerciseUrl = `/pages/exercise?exerciseId=${card.id}${store.courseId != null ? `&courseId=${store.courseId}` : ""}`;
+	const save = async (event) => {
+		event.preventDefault();
+		if (!canEdit || saving) return;
+		const open = event.nativeEvent.submitter?.id === "save-and-open";
+		setSaving(true);
+		setSaveError(null);
+		const error = await store.saveCard(card);
+		if (!error) {
+			if (open && store.currentCard === card) window.open(exerciseUrl, "_blank")?.focus();
+			await store.refreshExerciseList();
+		}
+		setSaving(false);
+		setSaveError(error);
+	};
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
 		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ExerciseModeBar, {
 			store,
@@ -5197,26 +5034,26 @@ var ExerciseCardElement = observer((props) => {
 			courseId: store.courseId
 		}),
 		/* @__PURE__ */ (0, import_jsx_runtime.jsx)("fieldset", {
-			disabled: !canEdit,
-			style: !canEdit ? {
+			disabled: !canEdit || saving,
+			style: !canEdit || saving ? {
 				pointerEvents: "none",
 				opacity: .65
 			} : void 0,
 			children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
 				className: "exercise-settings-form",
+				id: "exercise-settings",
+				onSubmit: save,
 				children: [
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "mb-3",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
 							className: "fw-bold",
-							htmlFor: "exampleInputEmail1",
+							htmlFor: "exerciseName",
 							children: t("exercisesettings_name")
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Form_default.Control, {
 							value: card.name,
-							type: "email",
-							id: "exampleInputEmail1",
-							"aria-describedby": "emailHelp",
-							placeholder: "Enter email",
+							type: "text",
+							id: "exerciseName",
 							onChange: (e) => store.setCardName(e.target.value)
 						})]
 					}),
@@ -5225,6 +5062,7 @@ var ExerciseCardElement = observer((props) => {
 						children: [
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
 								className: "fw-bold",
+								htmlFor: "domainId",
 								children: t("exercisesettings_domain")
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Form_default.Select, {
@@ -5246,21 +5084,9 @@ var ExerciseCardElement = observer((props) => {
 							})
 						]
 					}),
-					answerReactionSettings && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "mb-3",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
-							className: "fw-bold",
-							children: t("exercisesettings_answerReaction")
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "mt-2 ps-3 border-start",
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SettingsForm, {
-								id: "answer-reaction",
-								fields: answerReactionSettings.fields,
-								values: card.options.answerReaction ?? {},
-								defaults: answerReactionSettings.defaults,
-								onChange: (path, value) => store.setCardAnswerReactionSetting(path, value)
-							})
-						})]
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(AnswerReactionSettings, {
+						value: card.options.answerReaction,
+						onChange: (value) => store.setCardOption("answerReaction", value)
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "mb-3",
@@ -5417,7 +5243,7 @@ var ExerciseCardElement = observer((props) => {
 								id: "common_skills",
 								store,
 								skills: sharedDomainSkills,
-								cardSkills: cardLaws,
+								cardSkills: card.stages[0].skills.reduce((acc, i) => (acc[i.name] = i, acc), {}),
 								onChange: (skill, skillValue, parent) => {
 									store.setCardCommonSkillValue(skill.name, skillValue);
 									if (!parent) skill.childs.forEach((c) => store.setCardCommonSkillValue(c.name, skillValue));
@@ -5442,7 +5268,7 @@ var ExerciseCardElement = observer((props) => {
 								stageDomainConcepts,
 								stageDomainSkills,
 								stageDomainLaws
-							}, stageIdx))
+							}, stage.key))
 						})]
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -5458,32 +5284,32 @@ var ExerciseCardElement = observer((props) => {
 		}),
 		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			className: "mt-5",
-			children: [
-				canEdit && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
-					variant: "primary",
-					className: "me-2",
-					onClick: () => store.saveCard(),
-					children: t("exercisesettings_save")
-				}),
-				canEdit && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
-					variant: "primary",
-					className: "me-2",
-					onClick: () => store.saveCard().then(() => window.open(`${window.location.origin}/pages/exercise?exerciseId=${card.id}${store.courseId != null ? `&courseId=${store.courseId}` : ""}`, "_blank")?.focus()),
-					children: t("exercisesettings_saveNopen")
-				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
-					variant: "primary",
-					className: "me-2",
-					onClick: () => window.open(`${window.location.origin}/pages/exercise?exerciseId=${card.id}${store.courseId != null ? `&courseId=${store.courseId}` : ""}`, "_blank")?.focus(),
-					children: t("exercisesettings_open")
-				}),
-				canEdit && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
-					variant: "primary",
-					className: "me-2",
-					onClick: () => window.open(`${window.location.origin}/pages/exercise?exerciseId=${card.id}${store.courseId != null ? `&courseId=${store.courseId}` : ""}&debug`, "_blank")?.focus(),
-					children: t("exercisesettings_genDebugAtt")
-				})
-			]
+			children: [saveError && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(InlineError, { error: saveError }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "d-flex flex-wrap gap-2",
+				children: [
+					canEdit && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+						type: "submit",
+						form: "exercise-settings",
+						disabled: saving,
+						children: t("exercisesettings_save")
+					}),
+					canEdit && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+						type: "submit",
+						form: "exercise-settings",
+						disabled: saving,
+						id: "save-and-open",
+						children: t("exercisesettings_saveNopen")
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+						onClick: () => window.open(exerciseUrl, "_blank")?.focus(),
+						children: t("exercisesettings_open")
+					}),
+					canEdit && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+						onClick: () => window.open(`${exerciseUrl}&debug`, "_blank")?.focus(),
+						children: t("exercisesettings_genDebugAtt")
+					})
+				]
+			})]
 		})
 	] });
 });
@@ -5624,16 +5450,6 @@ var ExerciseStage = observer((props) => {
 							id: `strategyDescription_stage${stageIdx}`,
 							className: "form-text text-muted",
 							children: strategy?.description ?? ""
-						}),
-						strategy && strategy.settings.fields.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "mt-2 ps-3 border-start",
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SettingsForm, {
-								id: `strategy-setting-stage${stageIdx}`,
-								fields: strategy.settings.fields,
-								values: stage.strategySettings,
-								defaults: strategy.settings.defaults,
-								onChange: (path, value) => store.setStageStrategySetting(stageIdx, path, value)
-							})
 						})
 					]
 				}),
@@ -5646,11 +5462,17 @@ var ExerciseStage = observer((props) => {
 							children: t("exercisesettings_stageN_qnumber")
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Form_default.Control, {
-							type: "text",
+							type: "number",
+							min: 1,
+							max: 2147483647,
+							step: 1,
+							required: true,
 							id: `numberOfQuestions_stage${stageIdx}`,
 							"aria-describedby": `numberOfQuestionsHint_stage${stageIdx}`,
-							value: stage.numberOfQuestions,
-							onChange: (e) => store.setCardStageNumberOfQuestions(stageIdx, e.target.value)
+							defaultValue: stage.numberOfQuestions,
+							onChange: (e) => {
+								if (e.currentTarget.validity.valid) store.setCardStageNumberOfQuestions(stageIdx, +e.currentTarget.value);
+							}
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", {
 							id: `numberOfQuestionsHint_stage${stageIdx}`,

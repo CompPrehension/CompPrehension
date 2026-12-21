@@ -13,6 +13,7 @@ import org.vstu.compprehension.entities.InteractionEntity;
 import org.vstu.compprehension.entities.QuestionEntity;
 import org.vstu.compprehension.entities.QuestionMetadataEntity;
 import org.vstu.compprehension.entities.QuestionRequestLogEntity;
+import org.vstu.compprehension.enums.AttemptStatus;
 import org.vstu.compprehension.enums.QuestionType;
 import org.vstu.compprehension.mappers.Mapper;
 import org.vstu.compprehension.repositories.entity.AnswerObjectRepository;
@@ -44,6 +45,19 @@ public class QuestionDataRepository {
     private final QuestionMapper questionMapper;
     private final QuestionEntityMapper questionEntityMapper;
     private final Mapper<QuestionRequestLogData, QuestionRequestLogEntity> questionRequestLogEntityMapper;
+
+    // Вопросы одной попытки меняют общую оценку. Берём блокировку до первого чтения состояния попытки.
+    @Transactional
+    public boolean lockQuestionAndCheckWritable(long questionId) {
+        var status = questionRepository.lockQuestionAndAttempt(questionId);
+        return status.isEmpty() || status.get() == AttemptStatus.INCOMPLETE.ordinal();
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isInCompletedAttempt(long questionId) {
+        return questionRepository.findAttemptStatus(questionId)
+                .filter(status -> status != AttemptStatus.INCOMPLETE).isPresent();
+    }
 
     @Transactional(readOnly = true)
     public @NotNull QuestionData findById(long questionId) {

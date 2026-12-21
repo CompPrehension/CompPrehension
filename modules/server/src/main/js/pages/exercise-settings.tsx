@@ -15,7 +15,7 @@ import {observer} from "mobx-react";
 import {ToggleSwitch} from "../components/common/toggle";
 import {Button, Dropdown, Form} from "react-bootstrap";
 import {Link, useNavigate} from 'react-router';
-import { LoadFailure } from "../components/common/errors";
+import { InlineError, LoadFailure } from "../components/common/errors";
 import {Loader} from "../components/common/loader";
 import {useTranslation} from "react-i18next";
 import {PageLayout} from "../components/common/page-layout";
@@ -25,7 +25,8 @@ import { useCourseId } from "../hooks/use-course-id";
 import { ExerciseRowBadge } from "../components/exercise/exercise-row-badge";
 import { DeleteGlobalExerciseModal } from "../components/exercise/delete-global-exercise-modal";
 import { ImportFromGlobalModal } from "../components/exercise/import-from-global-modal";
-import { SettingsForm } from "../components/exercise/settings-form";
+import { AnswerReactionSettings } from "../components/exercise/answer-reaction-settings";
+import { RequestError } from "../types/request-error";
 
 export const ExerciseSettings = observer(() => {
     const [exerciseStore] = useState(() => new ExerciseSettingsStore());
@@ -111,13 +112,16 @@ export const ExerciseSettings = observer(() => {
                 <div className="col-xl-9 col-md-9 col-12">
                     {exerciseStore.storeState.tag === 'ERROR' &&
                         <LoadFailure error={exerciseStore.storeState.error} />}
-                    <ExerciseCardElement
-                        store={exerciseStore}
-                        card={exerciseStore.currentCard}
-                        domains={exerciseStore.domains ?? []}
-                        backends={exerciseStore.backends ?? []}
-                        strategies={exerciseStore.strategies ?? []}
-                    />
+                    {exerciseStore.exercisesLoadStatus === 'EXERCISELOADING'
+                        ? <Loader delay={200} />
+                        : <ExerciseCardElement
+                            key={exerciseStore.currentCard?.id}
+                            store={exerciseStore}
+                            card={exerciseStore.currentCard}
+                            domains={exerciseStore.domains ?? []}
+                            backends={exerciseStore.backends ?? []}
+                            strategies={exerciseStore.strategies ?? []}
+                        />}
                 </div>
             </div>
             {canImport && showImportModal && courseId != null && (
@@ -144,9 +148,8 @@ type ExerciseCardElementProps = {
 const ExerciseCardElement = observer((props: ExerciseCardElementProps) => {
     const { card, domains, strategies, store } = props;
     const { t } = useTranslation();
-
-    if (store.exercisesLoadStatus === 'EXERCISELOADING')
-        return <Loader delay={200} />;
+    const [saving, setSaving] = useState(false);
+    const [saveError, setSaveError] = useState<RequestError | null>(null);
 
     if (card == null)
         return (<div>{t('exercisesettings_noExerciseSelected')}</div>);
@@ -164,37 +167,45 @@ const ExerciseCardElement = observer((props: ExerciseCardElementProps) => {
     const sharedDomainConcepts = currentDomain?.concepts
         .filter(c => !c.targetEnabled);
     const sharedDomainSkills : DomainSkill[] = []; // TODO: temporarily disabled due to missing flags in domain skills
-    const answerReactionSettings = store.answerReactionSettings;
     const linkType = store.cardLinkType;
     const canEdit = card.permissions.canEdit;
+    const exerciseUrl = `/pages/exercise?exerciseId=${card.id}${store.courseId != null ? `&courseId=${store.courseId}` : ''}`;
+    const save = async (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (!canEdit || saving)
+            return;
+
+        const open = (event.nativeEvent as SubmitEvent).submitter?.id === 'save-and-open';
+        setSaving(true);
+        setSaveError(null);
+        const error = await store.saveCard(card);
+        if (!error) {
+            if (open && store.currentCard === card)
+                window.open(exerciseUrl, '_blank')?.focus();
+            await store.refreshExerciseList();
+        }
+        setSaving(false);
+        setSaveError(error);
+    };
 
     return (
         <div>
             <ExerciseModeBar store={store} linkType={linkType} courseId={store.courseId} />
-            <fieldset disabled={!canEdit} style={!canEdit ? { pointerEvents: 'none', opacity: 0.65 } : undefined}>
-            <form className="exercise-settings-form">
+            <fieldset disabled={!canEdit || saving} style={!canEdit || saving ? { pointerEvents: 'none', opacity: 0.65 } : undefined}>
+            <form className="exercise-settings-form" id="exercise-settings" onSubmit={save}>
                 <div className="mb-3">
-                    <label className="fw-bold" htmlFor="exampleInputEmail1">{t('exercisesettings_name')}</label>
-                    <Form.Control value={card.name} type="email" id="exampleInputEmail1" aria-describedby="emailHelp" placeholder="Enter email" onChange={e => store.setCardName(e.target.value)} />
+                    <label className="fw-bold" htmlFor="exerciseName">{t('exercisesettings_name')}</label>
+                    <Form.Control value={card.name} type="text" id="exerciseName" onChange={e => store.setCardName(e.target.value)} />
                 </div>
                 <div className="mb-3">
-                    <label className="fw-bold">{t('exercisesettings_domain')}</label>
+                    <label className="fw-bold" htmlFor="domainId">{t('exercisesettings_domain')}</label>
                     <Form.Select id="domainId" aria-describedby="domainDescription" value={card.domainId} onChange={e => store.setCardDomain(e.target.value)} title={currentDomain?.displayName}>
                         {domains?.map(d => <option key={d.id} value={d.id} title={d.description ?? d.displayName}>{d.displayName}</option>)}
                     </Form.Select>
                     <small id="domainDescription" className="form-text text-muted">{currentDomain?.description ?? ""}</small>
                 </div>
-                {answerReactionSettings &&
-                    <div className="mb-3">
-                        <label className="fw-bold">{t('exercisesettings_answerReaction')}</label>
-                        <div className="mt-2 ps-3 border-start">
-                            <SettingsForm id="answer-reaction"
-                                          fields={answerReactionSettings.fields}
-                                          values={card.options.answerReaction ?? {}}
-                                          defaults={answerReactionSettings.defaults}
-                                          onChange={(path, value) => store.setCardAnswerReactionSetting(path, value)} />
-                        </div>
-                    </div>}
+                <AnswerReactionSettings value={card.options.answerReaction}
+                                        onChange={value => store.setCardOption('answerReaction', value)} />
 
                 <div className="mb-3">
                     <label className="fw-bold">{t('exercisesettings_qopt')}</label>
@@ -318,7 +329,7 @@ const ExerciseCardElement = observer((props: ExerciseCardElementProps) => {
                                 id="common_skills"
                                 store={store}
                                 skills={sharedDomainSkills}
-                                cardSkills={cardLaws}
+                                cardSkills={card.stages[0].skills.reduce((acc, i) => (acc[i.name] = i, acc), {} as Record<string, ExerciseCardSkill>)}
                                 onChange={(skill, skillValue, parent) => {
                                     store.setCardCommonSkillValue(skill.name, skillValue)
                                     if (!parent)
@@ -336,7 +347,7 @@ const ExerciseCardElement = observer((props: ExerciseCardElementProps) => {
                     <div className="list-group list-group-flush">
                         {card.stages.map((stage, stageIdx, stages) => 
                             <ExerciseStage
-                                key={stageIdx} 
+                                key={stage.key}
                                 store={store} 
                                 stage={stage} 
                                 stageIdx={stageIdx}
@@ -351,19 +362,18 @@ const ExerciseCardElement = observer((props: ExerciseCardElementProps) => {
                 <div style={{marginTop: "-1rem"}}>
                     <Button variant="success" onClick={() => store.addStage()}>{t('exercisesettings_addStage')}</Button>
                 </div>
-            </form >
+            </form>
             </fieldset>
             <div className="mt-5">
-                {canEdit && <Button variant="primary" className="me-2" onClick={() => store.saveCard()}>{t('exercisesettings_save')}</Button>}
-                {canEdit && <Button variant="primary" className="me-2" onClick={() => store.saveCard().then(() => window.open(`${window.location.origin}/pages/exercise?exerciseId=${card.id}${store.courseId != null ? `&courseId=${store.courseId}` : ''}`, '_blank')?.focus()) }>{t('exercisesettings_saveNopen')}</Button>}
-                <Button variant="primary" className="me-2" onClick={() => window.open(`${window.location.origin}/pages/exercise?exerciseId=${card.id}${store.courseId != null ? `&courseId=${store.courseId}` : ''}`, '_blank')?.focus()}>{t('exercisesettings_open')}</Button>
-                {canEdit &&
-                    <Button variant="primary" className="me-2" onClick={() => window.open(`${window.location.origin}/pages/exercise?exerciseId=${card.id}${store.courseId != null ? `&courseId=${store.courseId}` : ''}&debug`, '_blank')?.focus()}>{t('exercisesettings_genDebugAtt')}</Button>
-                }
+                {saveError && <InlineError error={saveError} />}
+                <div className="d-flex flex-wrap gap-2">
+                    {canEdit && <Button type="submit" form="exercise-settings" disabled={saving}>{t('exercisesettings_save')}</Button>}
+                    {canEdit && <Button type="submit" form="exercise-settings" disabled={saving} id="save-and-open">{t('exercisesettings_saveNopen')}</Button>}
+                    <Button onClick={() => window.open(exerciseUrl, '_blank')?.focus()}>{t('exercisesettings_open')}</Button>
+                    {canEdit && <Button onClick={() => window.open(`${exerciseUrl}&debug`, '_blank')?.focus()}>{t('exercisesettings_genDebugAtt')}</Button>}
+                </div>
             </div>
-            </div >
-
-
+        </div>
     );
 })
 
@@ -506,22 +516,17 @@ const ExerciseStage = observer((props: ExerciseStageProps) => {
                         {strategies.map(s => <option key={s.id} value={s.id} title={s.description ?? s.displayName}>{s.displayName}</option>)}
                     </Form.Select>
                     <small id={`strategyDescription_stage${stageIdx}`} className="form-text text-muted">{strategy?.description ?? ""}</small>
-                    {strategy && strategy.settings.fields.length > 0 &&
-                        <div className="mt-2 ps-3 border-start">
-                            <SettingsForm id={`strategy-setting-stage${stageIdx}`}
-                                          fields={strategy.settings.fields}
-                                          values={stage.strategySettings}
-                                          defaults={strategy.settings.defaults}
-                                          onChange={(path, value) => store.setStageStrategySetting(stageIdx, path, value)} />
-                        </div>}
                 </div>
                 <div className="mb-3">
                     <label className="fw-bold" htmlFor={`numberOfQuestions_stage${stageIdx}`}>{t('exercisesettings_stageN_qnumber')}</label>
-                    <Form.Control type="text"
+                    <Form.Control type="number" min={1} max={2147483647} step={1} required
                         id={`numberOfQuestions_stage${stageIdx}`}
                         aria-describedby={`numberOfQuestionsHint_stage${stageIdx}`}
-                        value={stage.numberOfQuestions}
-                        onChange={e => store.setCardStageNumberOfQuestions(stageIdx, e.target.value)} />
+                        defaultValue={stage.numberOfQuestions}
+                        onChange={e => {
+                            if (e.currentTarget.validity.valid)
+                                store.setCardStageNumberOfQuestions(stageIdx, +e.currentTarget.value);
+                        }} />
                     <small id={`numberOfQuestionsHint_stage${stageIdx}`} className="form-text text-muted">{t('exercisesettings_stageN_qnumberHint')}</small>
                 </div>
                 <div className="mb-3">

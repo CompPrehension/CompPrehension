@@ -29,7 +29,6 @@ export const SurveyPage = observer(() => {
             }
 
             await exerciseStore.loadExercise();
-            setExerciseState('EXERCISE');
             await createAttemptAndLoadQuestion();    
             /*    
             const attemptExistis = await exerciseStore.loadExistingExerciseAttempt();
@@ -55,8 +54,8 @@ export const SurveyPage = observer(() => {
     }
 
     const createAttemptAndLoadQuestion = async () => {
-        exerciseStore.currentQuestion.setQuestionState('LOADING');
         await exerciseStore.createExerciseAttempt();
+        setExerciseState('EXERCISE');
         await loadQuestion();
     }
 

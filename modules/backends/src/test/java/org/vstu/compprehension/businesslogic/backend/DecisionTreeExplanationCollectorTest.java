@@ -27,6 +27,25 @@ class DecisionTreeExplanationCollectorTest {
 
     private final DecisionTreeReasonerBackend backend = new DecisionTreeReasonerBackend();
 
+    /** Если у каждой причины есть запрещённый навык, студент всё равно видит объяснение ошибки. */
+    @Test
+    void overlappingSkillsDoNotHideEveryReason() {
+        // Arrange.
+        var first = new Explanation(Explanation.Type.ERROR, "Первая причина");
+        first.setCurrentKnowledgeName("a");
+        var second = new Explanation(Explanation.Type.ERROR, "Вторая причина");
+        second.setCurrentKnowledgeName("a; b");
+        var explanation = Explanation.aggregate(Explanation.Type.ERROR, List.of(first, second));
+
+        // Act.
+        explanation.muteDeniedSkills(List.of("a"));
+
+        // Assert.
+        var text = explanation.toHyperText(Language.RUSSIAN).getText();
+        assertTrue(text.contains("Первая причина"));
+        assertTrue(text.contains("Вторая причина"));
+    }
+
     /** Агрегация OR из нескольких ошибок выводит локализованный заголовок ветви. */
     @Test
     void orAggregationShowsLocalizedHeaderForMultipleErrors() {
@@ -138,31 +157,6 @@ class DecisionTreeExplanationCollectorTest {
         assertTrue(english.contains("<i>" + expectedEnglish + "</i>"), english);
     }
 
-    /** Для языка без отдельного перевода ресурсов бэкенда используется базовый английский без исключений. */
-    @Test
-    void unsupportedLanguageFallsBackToEnglishLabels() {
-        // Arrange.
-        List<ThoughtBranch> branches = new ArrayList<>();
-        for (int i = 1; i <= 5; i++) {
-            BranchResultNode node = new BranchResultNode(BranchResult.ERROR, null);
-            node.getMetadata().add("skill", "same_skill");
-            node.getMetadata().add("PL", "explanation", i + ". przyczyna");
-            branches.add(new ThoughtBranch(node));
-        }
-        DecisionTree tree = aggregationTree(AggregationMethod.OR, branches);
-        DomainModel model = new DomainModel();
-        var output = backend.judge(new DecisionTreeReasonerBackend.Input(model, tree));
-
-        // Act.
-        String polish = DecisionTreeExplanationCollector.collect(
-                Explanation.Type.ERROR, output.results(), model, null, Language.POLISH)
-                .toHyperText(Language.POLISH).getText();
-
-        // Assert.
-        assertTrue(polish.contains("<i>it is influenced by any of the following...</i>"), polish);
-        assertTrue(polish.contains("<i>...and also 2 more similar errors</i>"), polish);
-    }
-
     /** Если у узла нет перевода объяснения на нужный язык, студент видит локализованную заглушку. */
     @Test
     void missingLocaleExplanationUsesLocalizedFallback() {
@@ -177,13 +171,8 @@ class DecisionTreeExplanationCollectorTest {
         String russian = DecisionTreeExplanationCollector.collect(
                 Explanation.Type.ERROR, output.results(), model, null, Language.RUSSIAN)
                 .toHyperText(Language.RUSSIAN).getText();
-        String polish = DecisionTreeExplanationCollector.collect(
-                Explanation.Type.ERROR, output.results(), model, null, Language.POLISH)
-                .toHyperText(Language.POLISH).getText();
-
         // Assert.
         assertEquals("Неверно", russian);
-        assertEquals("Wrong", polish);
     }
 
     private static @NotNull DecisionTree aggregationTree(

@@ -9,7 +9,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.vstu.compprehension.frontend.dto.ExerciseCardDto;
 import org.vstu.compprehension.frontend.dto.ExerciseDto;
 import org.vstu.compprehension.frontend.dto.ExerciseStageDto;
-import org.vstu.compprehension.businesslogic.reaction.AnswerReactionSettings;
 import org.vstu.compprehension.businesslogic.domains.DomainFactory;
 import org.vstu.compprehension.businesslogic.strategies.AbstractStrategyFactory;
 import org.vstu.compprehension.data.exercise.ExerciseCardUpdateData;
@@ -56,7 +55,7 @@ class ExerciseDataServiceImpl implements ExerciseDataService {
     @Transactional
     public long createExerciseAndGetId(@NotNull String name, @NotNull String domainId, @NotNull String strategyId, @Nullable Long courseId) {
         var backendId = domainFactory.getDomain(domainId).getBackendId();
-        var strategySettings = strategyFactory.getStrategy(strategyId).getSettingsType().getDefaults();
+        strategyFactory.getStrategy(strategyId);
 
         long exerciseId = exercises.create(new NewExerciseData(
                 name,
@@ -69,7 +68,7 @@ class ExerciseDataServiceImpl implements ExerciseDataService {
                         .supplementaryQuestionsEnabled(true)
                         .debugButtonEnabled(false)
                         .build(),
-                List.of(ExerciseStageData.builder().strategyId(strategyId).strategySettings(strategySettings).build()),
+                List.of(ExerciseStageData.builder().strategyId(strategyId).build()),
                 List.of(),
                 courseId == null));
 
@@ -116,8 +115,6 @@ class ExerciseDataServiceImpl implements ExerciseDataService {
     @Transactional
     public void saveExerciseCard(@NotNull ExerciseCardDto card) {
         var backendId = domainFactory.getDomain(card.getDomainId()).getBackendId();
-        var options = card.getOptions().withAnswerReaction(
-                AnswerReactionSettings.TYPE.normalize(card.getOptions().getAnswerReaction()));
         if (card.getStages().isEmpty()) {
             throw new IllegalArgumentException("Exercise " + card.getId() + " has no stages");
         }
@@ -127,7 +124,7 @@ class ExerciseDataServiceImpl implements ExerciseDataService {
                 card.getName(),
                 card.getDomainId(),
                 backendId,
-                options,
+                card.getOptions(),
                 card.getStages().stream().map(this::toStageData).toList(),
                 card.getTags()));
     }
@@ -136,8 +133,7 @@ class ExerciseDataServiceImpl implements ExerciseDataService {
         if (stage.getNumberOfQuestions() < 1) {
             throw new IllegalArgumentException("A stage plans at least one question, got: " + stage.getNumberOfQuestions());
         }
-        var settingsType = strategyFactory.getStrategy(stage.getStrategyId()).getSettingsType();
-        return new ExerciseStageData(stage.getStrategyId(), settingsType.normalize(stage.getStrategySettings()),
-                stage.getNumberOfQuestions(), stage.getComplexity(), stage.getLaws(), stage.getConcepts(), stage.getSkills());
+        strategyFactory.getStrategy(stage.getStrategyId());
+        return new ExerciseStageData(stage.getStrategyId(), stage.getNumberOfQuestions(), stage.getComplexity(), stage.getLaws(), stage.getConcepts(), stage.getSkills());
     }
 }

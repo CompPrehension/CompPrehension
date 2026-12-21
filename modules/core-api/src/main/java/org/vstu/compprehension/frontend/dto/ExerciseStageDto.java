@@ -7,7 +7,6 @@ import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
-import java.util.Map;
 
 @Getter
 @Builder
@@ -15,7 +14,6 @@ import java.util.Map;
 @AllArgsConstructor
 public class ExerciseStageDto {
     private @NotNull String strategyId;
-    private @NotNull Map<String, Object> strategySettings;
     private int numberOfQuestions;
     private float complexity;
     private @NotNull List<ExerciseLawDto> laws;

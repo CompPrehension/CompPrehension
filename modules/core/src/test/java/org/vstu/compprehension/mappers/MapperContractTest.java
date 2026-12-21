@@ -7,8 +7,6 @@ import org.vstu.compprehension.businesslogic.Explanation;
 import org.vstu.compprehension.businesslogic.Law;
 import org.vstu.compprehension.businesslogic.PositiveLaw;
 import org.vstu.compprehension.businesslogic.domains.Reasoning;
-import org.vstu.compprehension.businesslogic.reaction.AnswerReactionSettings;
-import org.vstu.compprehension.businesslogic.settings.SettingsType;
 import org.vstu.compprehension.data.question.Assumption;
 import org.vstu.compprehension.data.question.HypothesisClarificationData;
 import org.vstu.compprehension.data.question.InteractionClarificationData;
@@ -35,10 +33,9 @@ class MapperContractTest {
             .subtype(Law.class, PositiveLaw.class)
             .value(ResponseEntity.class, MapperContractTest::response)
             .value(Reasoning.class, MapperContractTest::reasoning)
-            .value(SettingsType.class, () -> AnswerReactionSettings.TYPE)
             // Выбранное рассуждение — идентификатор рассуждения взаимодействия, случайный идентификатор вне их.
             .value(InteractionClarificationData.class, () -> new InteractionClarificationData(
-                    new HypothesisClarificationData("prompt", List.of()), true, null))
+                    new HypothesisClarificationData("prompt", null, List.of()), true, null))
             .value(InteractionClarificationEntity.class, MapperContractTest::clarification)
             .value("ClaimedOutboxEventMapper", String.class, OutboxEventType.ATTEMPT_FINISHED::name)
             .ignore("AnswerDtoMapper", "answer")
@@ -181,7 +178,7 @@ class MapperContractTest {
     private static InteractionClarificationEntity clarification(RandomObjects random) {
         var clarification = new InteractionClarificationEntity();
         clarification.setId(random.next(Long.class));
-        clarification.setContent(new HypothesisClarificationData("prompt", List.of()));
+        clarification.setContent(new HypothesisClarificationData("prompt", null, List.of()));
         return clarification;
     }
 

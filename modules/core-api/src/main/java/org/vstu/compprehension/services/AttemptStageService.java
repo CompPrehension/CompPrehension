@@ -11,5 +11,5 @@ public interface AttemptStageService {
     @NotNull AttemptStageData findCurrentStage(long attemptId);
 
     /** Оценка попытки после последнего записанного ответа и решение, закончена ли она. */
-    @NotNull StrategyDecision gradeAndDecide(long attemptId);
+    @NotNull StrategyDecision gradeAndDecide(long attemptId, long interactionId);
 }

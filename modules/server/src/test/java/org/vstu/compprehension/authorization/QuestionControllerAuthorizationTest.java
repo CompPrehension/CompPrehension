@@ -81,8 +81,8 @@ class QuestionControllerAuthorizationTest extends AbstractAuthorizationTest {
                 .build();
 
         // Act.
-        var result = mockMvc.perform(post(fromMethodCall(on(QuestionController.class)
-                        .addQuestionAnswer(interaction)).build().toUri())
+        var result = mockMvc.perform(post(fromMethodName(QuestionController.class, "addQuestionAnswer", interaction)
+                        .build().toUri())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(toJson(interaction)));
 
@@ -96,7 +96,7 @@ class QuestionControllerAuthorizationTest extends AbstractAuthorizationTest {
         // Arrange.
         var question = createQuestion(createMainCourseAttempt());
         actingAs(TestData.Users.MAIN_COURSE_TEACHER_ID);
-        var answer = new ClarificationAnswerDto(question.getId(), null);
+        var answer = new ClarificationAnswerDto(question.getId(), 1L, null);
 
         // Act.
         var result = mockMvc.perform(post(fromMethodName(QuestionController.class, "answerClarification", answer)
@@ -116,8 +116,8 @@ class QuestionControllerAuthorizationTest extends AbstractAuthorizationTest {
         actingAs(TestData.Users.MAIN_COURSE_TEACHER_ID);
 
         // Act.
-        var result = mockMvc.perform(get(fromMethodCall(on(QuestionController.class)
-                .generateNextCorrectAnswer(question.getId())).build().toUri()));
+        var result = mockMvc.perform(get(fromMethodName(QuestionController.class, "generateNextCorrectAnswer", question.getId())
+                .build().toUri()));
 
         // Assert.
         result.andExpect(status().isForbidden());
@@ -150,8 +150,8 @@ class QuestionControllerAuthorizationTest extends AbstractAuthorizationTest {
                 .build();
 
         // Act.
-        var result = mockMvc.perform(post(fromMethodCall(on(QuestionController.class)
-                        .addQuestionAnswer(interaction)).build().toUri())
+        var result = mockMvc.perform(post(fromMethodName(QuestionController.class, "addQuestionAnswer", interaction)
+                        .build().toUri())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(toJson(interaction)));
 
@@ -210,8 +210,8 @@ class QuestionControllerAuthorizationTest extends AbstractAuthorizationTest {
         actingAs(TestData.Users.GLOBAL_STUDENT_ID);
 
         // Act.
-        var result = mockMvc.perform(get(fromMethodCall(on(QuestionController.class)
-                .generateNextCorrectAnswer(question.getId())).build().toUri()));
+        var result = mockMvc.perform(get(fromMethodName(QuestionController.class, "generateNextCorrectAnswer", question.getId())
+                .build().toUri()));
 
         // Assert.
         result.andExpect(status().isForbidden());
@@ -312,8 +312,8 @@ class QuestionControllerAuthorizationTest extends AbstractAuthorizationTest {
         actingAs(TestData.Users.MAIN_COURSE_ASSISTANT_ID);
 
         // Act.
-        var result = mockMvc.perform(get(fromMethodCall(on(QuestionController.class)
-                .generateNextCorrectAnswer(question.getId())).build().toUri()));
+        var result = mockMvc.perform(get(fromMethodName(QuestionController.class, "generateNextCorrectAnswer", question.getId())
+                .build().toUri()));
 
         // Assert.
         result.andExpect(status().isForbidden());

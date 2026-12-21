@@ -4,6 +4,7 @@ import tpg.model.DomainSolvingModel;
 import tpg.model.definition.DomainModel;
 import tpg.model.definition.ObjectDef;
 import tpg.model.definition.ParamsValues;
+import tpg.model.definition.PropertyValueStatement;
 import tpg.model.definition.RelationshipLinkStatement;
 import tpg.model.definition.VariableDef;
 import tpg.model.definition.loqi.DomainLoqiBuilder;
@@ -78,14 +79,15 @@ public class TypeEvaluationDTDomain extends DecisionTreeReasoningDomain {
     private static final String SOURCE_TEXT = "text";
     private static final String EVALUATION_ERROR_CLASS = "EvaluationError";
     private static final String HAS_TYPE = "hasType";
+    private static final String HAS_ERROR = "hasError";
     private static final String HAS_OPERAND = "hasOperand";
     private static final String OPERATION_VARIABLE = "E";
     private static final String ANSWER_VARIABLE = "T";
     public static final String EVALUATION_ORDER_VIOLATION = "evaluation_order";
 
     private static final Map<String, Tag> TAGS = Map.of("Python", new Tag("Python", 1L));
-    // Фронтенд не знает оформления вопросов домена, поэтому стили приходят вместе с текстом вопроса.
-    private static final String QUESTION_STYLES = "<style>" + readResource(RESOURCES_LOCATION + "type-evaluation-question.css") + "</style>";
+
+    private static final @NotNull String QUESTION_STYLE = readResource(RESOURCES_LOCATION + "type-evaluation-question.css");
 
     private final DomainSolvingModel domainSolvingModel = DomainSolvingModelLoader.loadFromClasspath(
             getClass().getClassLoader(),
@@ -183,14 +185,18 @@ public class TypeEvaluationDTDomain extends DecisionTreeReasoningDomain {
         public DecisionTreeReasonerBackend.Input prepareBackendInfoForJudge(QuestionData question,
                                                                            List<? extends AnswerData> responses,
                                                                            List<Tag> tags) {
+            if (responses.isEmpty()) {
+                throw new IllegalArgumentException("Expected a selection for an operation");
+            }
             var solvingModel = prepareQuestionModel(question.getContent());
             var model = solvingModel.getDomainModel();
             var judged = responses.getLast();
             markSolvedOperations(model, responses.subList(0, responses.size() - 1));
 
-            var operation = model.getObjects().get(judged.left().getDomainInfo());
+            var operation = requireOperation(model, judged);
             // Без переменных бэкенд не запускает дерево и спрашивает interpretJudgeNotPerformed.
             if (areOperandsSolved(operation)) {
+                prepareIndexValues(model);
                 model.getVariables().add(new VariableDef(OPERATION_VARIABLE, operation.getName()));
                 model.getVariables().add(new VariableDef(ANSWER_VARIABLE, judged.right().getDomainInfo()));
             }
@@ -211,26 +217,16 @@ public class TypeEvaluationDTDomain extends DecisionTreeReasoningDomain {
             var explanation = Explanation.aggregate(Explanation.Type.ERROR,
                     List.of(new Explanation(Explanation.Type.ERROR, getMessage("operands_first", language))));
             return new Judgement.Verdict(false, explanation, List.of(violation), List.of(),
-                    countUnsolvedOperations(preparedSituation.getDomainModel()));
+                    countUnsolvedOperations(preparedSituation.getDomainModel(), null));
         }
 
         @Override
         public int countStepsLeft(@NotNull QuestionData judgedQuestion,
                                   @NotNull DecisionTreeReasonerBackend.Output backendOutput,
                                   boolean isAnswerCorrect, int submittedAnswerCount) {
-            var unsolved = countUnsolvedOperations(backendOutput.situation().getDomainModel());
-            return isAnswerCorrect ? unsolved - 1 : unsolved;
-        }
-    }
-
-    private static @NotNull String readResource(@NotNull String location) {
-        try (var stream = TypeEvaluationDTDomain.class.getClassLoader().getResourceAsStream(location)) {
-            if (stream == null) {
-                throw new IllegalStateException("Resource '" + location + "' is not found in classpath");
-            }
-            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
+            var model = backendOutput.situation().getDomainModel();
+            var solved = isAnswerCorrect ? model.getVariables().get(OPERATION_VARIABLE).getValueObject() : null;
+            return countUnsolvedOperations(model, solved);
         }
     }
 
@@ -247,6 +243,29 @@ public class TypeEvaluationDTDomain extends DecisionTreeReasoningDomain {
         }
         nameObjectsAsStudentSeesThem(model, question.getAnswerObjects());
         return solvingModel;
+    }
+
+    /** Значения индексов и множителей для операций с кортежами. */
+    public static void prepareIndexValues(@NotNull DomainModel model) {
+        for (var expression : model.getObjects()) {
+            if (!expression.isInstanceOf("Expr") || !expression.hasRelationshipLink(HAS_TYPE)) {
+                continue;
+            }
+            var type = expression.getRelationshipLink(HAS_TYPE).getObjects().getFirst();
+            if (!Boolean.TRUE.equals(type.getPropertyValue("isIndexInteger", Map.of()))) {
+                continue;
+            }
+            var values = expression.getDefinedPropertyValues();
+            var integer = values.get("intValue", Map.of());
+            var truth = values.get("isTruthy", Map.of());
+            if (integer == null && truth != null && type.isInstanceOf("BooleanType")) {
+                integer = new PropertyValueStatement<>(expression, "intValue", ParamsValues.getEMPTY(),
+                        Boolean.TRUE.equals(truth.getValue()) ? 1 : 0);
+                values.add(integer);
+            }
+            // Чтение отсутствующего свойства в LOQI прерывает вывод. Нулевой индекс и неизвестный различаются.
+            values.add(new PropertyValueStatement<>(expression, "hasIntValue", ParamsValues.getEMPTY(), integer != null));
+        }
     }
 
     // Объяснения дерева называют объекты так, как их видит студент: типы и части выражения — подписями вариантов
@@ -285,14 +304,28 @@ public class TypeEvaluationDTDomain extends DecisionTreeReasoningDomain {
                 .orElseThrow(() -> new IllegalStateException("Question has no language tag: " + questionTags));
     }
 
+    private static @NotNull ObjectDef requireOperation(@NotNull DomainModel model, @NotNull AnswerData answer) {
+        if (!(answer instanceof AnswerData.Pair) || answer.left().isRightCol() || !answer.right().isRightCol()
+                || answer.left().getDomainInfo() == null || answer.right().getDomainInfo() == null) {
+            throw new IllegalArgumentException("Expected an operation and its result");
+        }
+        var operation = model.getObjects().get(answer.left().getDomainInfo());
+        var outcome = model.getObjects().get(answer.right().getDomainInfo());
+        if (operation == null || !isOperation(operation) || outcome == null || !outcome.isInstanceOf("Outcome")) {
+            throw new IllegalArgumentException("Unknown operation or result");
+        }
+        return operation;
+    }
+
     /** Операции, на которые уже дан эталонный ответ, получают свой тип и становятся операндами для родителей. */
     private static void markSolvedOperations(@NotNull DomainModel model, @NotNull List<? extends AnswerData> responses) {
         for (var response : responses) {
-            var operation = model.getObjects().get(response.left().getDomainInfo());
+            var operation = requireOperation(model, response);
             var expectedType = operation.getMetadata().getString(EXPECTED_TYPE);
-            if (response.right().getDomainInfo().equals(expectedType)) {
+            if (response.right().getDomainInfo().equals(expectedType) && !isSolved(operation) && areOperandsSolved(operation)) {
+                var isError = model.getObjects().get(expectedType).isInstanceOf(EVALUATION_ERROR_CLASS);
                 operation.getRelationshipLinks().add(new RelationshipLinkStatement(
-                        operation, HAS_TYPE, List.of(expectedType), ParamsValues.getEMPTY()));
+                        operation, isError ? HAS_ERROR : HAS_TYPE, List.of(expectedType), ParamsValues.getEMPTY()));
             }
         }
     }
@@ -314,14 +347,16 @@ public class TypeEvaluationDTDomain extends DecisionTreeReasoningDomain {
         return expression.getMetadata().getString(EXPECTED_TYPE) != null;
     }
 
-    private static @NotNull List<ObjectDef> findOperations(@NotNull DomainModel model) {
-        return model.getObjects().stream()
-                .filter(TypeEvaluationDTDomain::isOperation)
-                .toList();
+    private static boolean isSolved(@NotNull ObjectDef operation) {
+        return operation.getRelationshipLinks().stream()
+                .anyMatch(link -> HAS_TYPE.equals(link.getRelationshipName()) || HAS_ERROR.equals(link.getRelationshipName()));
     }
 
-    private static int countUnsolvedOperations(@NotNull DomainModel model) {
-        return (int) findOperations(model).stream().filter(operation -> !hasType(operation)).count();
+    private static int countUnsolvedOperations(@NotNull DomainModel model, @Nullable ObjectDef justSolved) {
+        return (int) model.getObjects().stream()
+                .filter(TypeEvaluationDTDomain::isOperation)
+                .filter(operation -> operation != justSolved && !isSolved(operation))
+                .count();
     }
 
     @Override
@@ -330,13 +365,14 @@ public class TypeEvaluationDTDomain extends DecisionTreeReasoningDomain {
         var solvingModel = prepareQuestionModel(content);
         var model = solvingModel.getDomainModel();
         markSolvedOperations(model, q.findLatestCorrectAnswers());
+        prepareIndexValues(model);
 
         // Среди готовых к ответу операций берём первую по порядку слотов в тексте.
         var slot = content.getAnswerObjects().stream()
                 .filter(answer -> !answer.isRightCol())
                 .filter(answer -> {
                     var operation = model.getObjects().get(answer.getDomainInfo());
-                    return !hasType(operation) && areOperandsSolved(operation);
+                    return !isSolved(operation) && areOperandsSolved(operation);
                 })
                 .min(Comparator.comparingInt(AnswerObjectData::getAnswerId))
                 .orElse(null);
@@ -358,7 +394,7 @@ public class TypeEvaluationDTDomain extends DecisionTreeReasoningDomain {
         correctAnswer.question = q;
         correctAnswer.answers = List.of(new AnswerData.Pair(slot, typeOption));
         correctAnswer.explanation = DecisionTreeExplanationCollector.collect(
-                Explanation.Type.HINT, trace, model, getTermDictionary().orElse(null), language);
+                Explanation.Type.HINT, trace, solvingModel.getDecisionTree(), situation, getTermDictionary().orElse(null), language);
         correctAnswer.skillName = DecisionTreeReasonerBackend.nestedTraceElements(trace).stream()
                 .map(element -> element.getNode().getMetadata().getString("skill"))
                 .filter(skill -> skill != null)
@@ -376,16 +412,21 @@ public class TypeEvaluationDTDomain extends DecisionTreeReasoningDomain {
                 .filter(AnswerObjectData::isRightCol)
                 .forEach(option -> typeNames.put(option.getDomainInfo(), option.getHyperText()));
         var model = prepareQuestionModel(content).getDomainModel();
-        return question.findLatestCorrectAnswers().stream()
-                .sorted(Comparator.comparingInt(answer -> answer.left().getAnswerId()))
-                .map(answer -> {
-                    var value = model.getObjects().get(answer.left().getDomainInfo()).getMetadata().getString(VALUE);
-                    var isError = model.getObjects().get(answer.right().getDomainInfo()).isInstanceOf(EVALUATION_ERROR_CLASS);
+        markSolvedOperations(model, question.findLatestCorrectAnswers());
+        return content.getAnswerObjects().stream()
+                .filter(slot -> !slot.isRightCol())
+                .filter(slot -> isSolved(model.getObjects().get(slot.getDomainInfo())))
+                .sorted(Comparator.comparingInt(AnswerObjectData::getAnswerId))
+                .map(slot -> {
+                    var operation = model.getObjects().get(slot.getDomainInfo());
+                    var expectedType = operation.getMetadata().getString(EXPECTED_TYPE);
+                    var value = operation.getMetadata().getString(VALUE);
+                    var isError = model.getObjects().get(expectedType).isInstanceOf(EVALUATION_ERROR_CLASS);
                     var template = getMessage(isError ? "trace.template.error" : value == null ? "trace.template" : "trace.template.value", language);
                     return new HyperText(template
-                            .replace("${expression}", answer.left().getHyperText())
+                            .replace("${expression}", slot.getHyperText())
                             .replace("${value}", value == null ? "" : escapeHtml(value))
-                            .replace("${type}", typeNames.getOrDefault(answer.right().getDomainInfo(), answer.right().getHyperText())));
+                            .replace("${type}", typeNames.get(expectedType)));
                 })
                 .toList();
     }
@@ -410,6 +451,35 @@ public class TypeEvaluationDTDomain extends DecisionTreeReasoningDomain {
     @Override
     public String getDescription(Language language) {
         return getMessage("description", language);
+    }
+
+    @Override
+    public @NotNull String getQuestionText(@NotNull QuestionContentData content) {
+        var text = content.getQuestionText();
+        // В сохранённых вопросах встроенная копия CSS перекрыла бы актуальные стили домена.
+        if (text.startsWith("<style>")) {
+            int end = text.indexOf("</style>");
+            if (end > 0 && text.indexOf(".comp-ph-typed-expr", 0, end) >= 0) {
+                return text.substring(end + "</style>".length());
+            }
+        }
+        return text;
+    }
+
+    @Override
+    public @NotNull String getQuestionStyle() {
+        return QUESTION_STYLE;
+    }
+
+    private static @NotNull String readResource(@NotNull String location) {
+        try (var stream = TypeEvaluationDTDomain.class.getClassLoader().getResourceAsStream(location)) {
+            if (stream == null) {
+                throw new IllegalStateException("Resource '" + location + "' is not found in classpath");
+            }
+            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     @NotNull
@@ -482,7 +552,7 @@ public class TypeEvaluationDTDomain extends DecisionTreeReasoningDomain {
                                               @NotNull Language userLang) {
         var result = metadata.getData().toQuestion(this, metadata);
         return result.withContent(result.getContent().toBuilder()
-                .questionText(QUESTION_STYLES + getMessage("question_prompt", userLang) + result.getContent().getQuestionText())
+                .questionText(getMessage("question_prompt", userLang) + result.getContent().getQuestionText())
                 .build());
     }
 

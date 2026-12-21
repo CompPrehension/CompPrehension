@@ -1,10 +1,11 @@
 package org.vstu.compprehension.businesslogic.backend;
 
+import org.jetbrains.annotations.NotNull;
 import tpg.model.nodes.BranchResult;
-import tpg.model.nodes.DecisionTreeElement;
 import tpg.reasoner.nodes.AggregationDecisionTreeTraceElement;
 import tpg.reasoner.nodes.DecisionTreeTrace;
 import tpg.reasoner.nodes.DecisionTreeTraceElement;
+import tpg.reasoner.nodes.RedirectedBranchResultDecisionTreeTraceElement;
 import tpg.reasoner.nodes.WhileCycleDecisionTreeTraceElement;
 import lombok.Getter;
 import lombok.Setter;
@@ -21,7 +22,7 @@ public final class LeafEngagedSkillsExtractor {
      * @param trace Трасса выполнения DecisionTree
      * @return Наборы примененных и нарушенных конечных навыков
      */
-    public static LeafEngagedSkills extract(DecisionTreeTrace trace) {
+    public static @NotNull LeafEngagedSkills extract(@NotNull DecisionTreeTrace trace) {
         return new Impl().extract(trace);
     }
 
@@ -50,7 +51,7 @@ public final class LeafEngagedSkillsExtractor {
 
     private static final class Impl {
 
-        private LeafEngagedSkills extract(DecisionTreeTrace trace) {
+        private @NotNull LeafEngagedSkills extract(@NotNull DecisionTreeTrace trace) {
 
             // Получаем навыки из конечного узла этой ветки
             LeafEngagedSkills result = extractLeafSkills(trace);
@@ -71,7 +72,7 @@ public final class LeafEngagedSkillsExtractor {
             return result;
         }
 
-        private LeafEngagedSkills extractLeafSkills(DecisionTreeTrace trace) {
+        private @NotNull LeafEngagedSkills extractLeafSkills(@NotNull DecisionTreeTrace trace) {
 
             // Берем последний элемент ветви трассы.
             // Не используем resultingElement, так как resultingElement может быть
@@ -81,24 +82,24 @@ public final class LeafEngagedSkillsExtractor {
             DecisionTreeTraceElement<BranchResult, ?> leafElem =
                     (DecisionTreeTraceElement<BranchResult, ?>) trace.getLast();
 
+            // Вывод subcall повторяет конечный узел вызванного дерева, а его ветви есть только во вложенной трассе.
+            if (leafElem instanceof RedirectedBranchResultDecisionTreeTraceElement call) {
+                return extract(call.getSubinterpreterTrace());
+            }
+
             BranchResult leafResult = leafElem.getNodeResult();
             Set<String> correctlyApplied = new HashSet<>();
             Set<String> violated = new HashSet<>();
 
             // Получаем навыки из узла
-            Object skillsMeta = Optional.of(leafElem)
-                    .map(DecisionTreeTraceElement::getNode)
-                    .map(DecisionTreeElement::getMetadata)
-                    .filter(m -> m.containsAny("skill"))
-                    .map(m -> m.get("skill"))
-                    .orElse(null);
-
-            if (skillsMeta instanceof String str && !str.isBlank()) {
-                List<String> skills = Arrays.asList(str.split(";"));
-                switch (leafResult) {
-                    case CORRECT -> correctlyApplied.addAll(skills);
-                    case ERROR -> violated.addAll(skills);
-                    case NULL -> { /* ничего не делаем */ }
+            var skills = leafElem.getNode().getMetadata().getString("skill");
+            if (skills != null && leafResult != BranchResult.NULL) {
+                var destination = leafResult == BranchResult.CORRECT ? correctlyApplied : violated;
+                for (String item : skills.split(";")) {
+                    var name = item.strip();
+                    if (!name.isEmpty()) {
+                        destination.add(name);
+                    }
                 }
             }
 

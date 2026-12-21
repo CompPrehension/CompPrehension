@@ -7,15 +7,17 @@ import org.vstu.compprehension.enums.Decision;
 import java.util.List;
 
 public record AnswerFeedbackData(
-        @NotNull QuestionData question,
+        int correctSteps,
+        int stepsWithErrors,
+        @Nullable String[] trace,
         @Nullable List<Message> messages,
         @Nullable List<ResponseData> correctAnswers,
         boolean correct,
         int stepsLeft,
-        float grade,
-        @Nullable Decision strategyDecision) {
+        @Nullable Float grade,
+        @Nullable Decision strategyDecision) implements QuestionViewData.Progress {
 
-    public enum MessageType { ERROR, SUCCESS }
+    public enum MessageType { ERROR, SUCCESS, WARNING }
 
     public record Message(@NotNull MessageType type,
                           @NotNull String text,

@@ -27,20 +27,25 @@ import org.vstu.compprehension.enums.QuestionType;
 import org.vstu.compprehension.frontend.ExerciseAttemptFrontendService;
 import org.vstu.compprehension.frontend.dto.AnswerDto;
 import org.vstu.compprehension.frontend.dto.InteractionDto;
+import org.vstu.compprehension.frontend.dto.feedback.AnswerResultDto;
 import org.vstu.compprehension.frontend.dto.feedback.ClarificationAnswerDto;
 import org.vstu.compprehension.frontend.dto.feedback.FeedbackDto;
 import org.vstu.compprehension.infrastructure.AbstractIntegrationTest;
 import org.vstu.compprehension.infrastructure.TestData;
 import org.vstu.compprehension.repositories.data.QuestionDataRepository;
+import org.vstu.compprehension.businesslogic.strategies.StrategyDecision;
+import org.vstu.compprehension.enums.Decision;
 import org.vstu.compprehension.strategies.StaticStrategy;
 
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
@@ -109,8 +114,8 @@ class QuestionStateFactsTest extends AbstractIntegrationTest {
         questionService.getQuestion(question.getId());
         doAnswer(call -> {
             assertEquals(FIRST_STATE, questionService.getQuestion(question.getId()).getStateFacts());
-            return grade;
-        }).when(strategy).grade(any());
+            return new StrategyDecision(grade, Decision.CONTINUE);
+        }).when(strategy).evaluate(any(), anyBoolean());
 
         // Act.
         var feedback = submitAnswer(question, List.of(), FIRST_STATE);
@@ -150,10 +155,11 @@ class QuestionStateFactsTest extends AbstractIntegrationTest {
         var mistaken = new Reasoning(1, List.of(new Assumption("guess", false)), "По догадке",
                 new Explanation(Explanation.Type.ERROR, "Совпадение"), List.of(), List.of());
         var inquiry = new ReasoningInquiry("Почему?", Explanation.empty(Explanation.Type.ERROR));
-        submitAnswer(question, new Judgement.Reasoned(List.of(correct, mistaken), inquiry, 1, SECOND_STATE));
+        var asked = assertInstanceOf(AnswerResultDto.AwaitingClarification.class,
+                submitAnswer(question, new Judgement.Reasoned(List.of(correct, mistaken), inquiry, 1, SECOND_STATE)));
 
         // Act.
-        attemptService.answerClarification(new ClarificationAnswerDto(question.getId(), mistaken.id()));
+        attemptService.answerClarification(new ClarificationAnswerDto(question.getId(), asked.clarification().interactionId(), mistaken.id()));
         entityManager.clear();
 
         // Assert.
@@ -198,10 +204,10 @@ class QuestionStateFactsTest extends AbstractIntegrationTest {
                                               @Nullable List<BackendFactData> stateFacts) {
         var result = new Judgement.Verdict(violations.isEmpty(), new Explanation(Explanation.Type.ERROR, "Неверный ответ"),
                 violations, List.of(), 1, stateFacts);
-        return submitAnswer(question, result);
+        return assertInstanceOf(FeedbackDto.class, submitAnswer(question, result));
     }
 
-    private @NotNull FeedbackDto submitAnswer(@NotNull QuestionData question, @NotNull Judgement result) {
+    private @NotNull AnswerResultDto submitAnswer(@NotNull QuestionData question, @NotNull Judgement result) {
         var domain = mock(Domain.class);
         when(domain.resolveTags(List.of())).thenReturn(List.of());
         when(domain.judgeAnswer(any(), any(), any(), any())).thenReturn(result);

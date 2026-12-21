@@ -50,6 +50,13 @@ lambda tupleConcatMatches(L: TupleType, R: TupleType, T: TupleType) =
         and tupleRangeMatches(L, 0, T, 0, L->endPosition.index)
         and tupleRangeMatches(R, 0, T, L->endPosition.index, R->endPosition.index);
 
+lambda tupleRepeatMatches(Source: TupleType, Factor: Expr, Result: TupleType) =
+        subcall("tuple_shape", Source) == true and subcall("tuple_shape", Result) == true
+        and (Source->endPosition.index == 0 ? Result->endPosition.index == 0
+            : Factor.hasIntValue and forAny TuplePosition p [$p.index == 0] {
+                subcall("tuple_repeat", Source, Factor, Result, $p, $p) == true
+            });
+
 lambda orderable(L: Type, R: Type) = L.isArithmetic and R.isArithmetic or L is class:SequenceType and L.class() == R.class();
 
 // Ответ может быть ошибкой, а свойства чисел есть только у типов.
@@ -114,7 +121,7 @@ tpg Typed(E: Operation, Old: CodeElement, New: CodeElement, T: Outcome) {
                     // у операций других языков, которыми студент может прочитать операцию.
                     ask ((A.concatenatesSequences and L is class:SequenceType and (L == R or L is class:TupleType and R is class:TupleType))
                             ? SequenceUse:concatenation
-                            : ((A.repeatsSequence and (L is class:SequenceType and R is class:IntegerType or L is class:IntegerType and R is class:SequenceType))
+                            : ((A.repeatsSequence and (L is class:SequenceType and R.isIndexInteger or L.isIndexInteger and R is class:SequenceType))
                                 ? SequenceUse:repetition
                                 : ((A.convertsNumberToText and (L is class:TextType and R.isArithmetic or L.isArithmetic and R is class:TextType))
                                     ? SequenceUse:textConversion
@@ -171,15 +178,19 @@ tpg Typed(E: Operation, Old: CodeElement, New: CodeElement, T: Outcome) {
                             }
                         };
                         SequenceUse:repetition -> {
+                            var Sequence : Type = L is class:SequenceType ? L : R;
+                            var Factor : Expr = L is class:SequenceType ? Right : Left;
                             // Верно — тип последовательности; заблуждения — тип числа-множителя, неприменима.
                             agg hyp {
                                 _ -> {
-                                    ask (T == (L is class:SequenceType ? L : R)) out false else {
+                                    ask (Sequence is class:TupleType
+                                            ? T is class:TupleType and tupleRepeatMatches((Sequence as class:TupleType), Factor, (T as class:TupleType))
+                                            : T == Sequence) out false else {
                                         conclude: correct [
                                             skill = "sequence_operation_applicability";
                                             hypothesis = "rule";
-                                            RU.explanation = "умножение последовательности на целое число повторяет её, и тип последовательности сохраняется.";
-                                            EN.explanation = "multiplying a sequence by an integer repeats it, and the sequence type is kept.";
+                                            RU.explanation = "при умножении на целое число элементы последовательности повторяются в исходном порядке.";
+                                            EN.explanation = "multiplying a sequence by an integer repeats its elements in their original order.";
                                         ];
                                     };
                                     conclude: null
@@ -222,8 +233,8 @@ tpg Typed(E: Operation, Old: CodeElement, New: CodeElement, T: Outcome) {
                                 null -> {
                                     conclude: null [
                                         skill = "sequence_operation_applicability";
-                                        RU.explanation = "ни у одного из операндов (${L}, ${R}) нет такого типа, и ${A.class()} его не создаёт.";
-                                        EN.explanation = "neither operand (${L}, ${R}) has this type, and the ${A.class()} does not create it.";
+                                        RU.explanation = "при повторении последовательности элементы сохраняют порядок и типы. Результат не имеет типа ${T}.";
+                                        EN.explanation = "repeating a sequence preserves element order and types. The result does not have type ${T}.";
                                     ]
                                 };
                             } as repetitionHypotheses
@@ -802,7 +813,8 @@ tpg Typed(E: Operation, Old: CodeElement, New: CodeElement, T: Outcome) {
                 };
                 ComparisonKind:membership -> {
                     // Применимо: справа коллекция или строка, а в строке ищут только строку?
-                    ask ((R is class:SequenceType or R is class:MappingType) and (not (R is class:TextType) or L is class:TextType)) {
+                    ask (R is class:MappingType and subcall("hashable", L) == true
+                            or R is class:SequenceType and (not (R is class:TextType) or L is class:TextType)) {
                         true -> {
                             // Верно — логический тип; заблуждения — тип операнда, неприменимо.
                             agg hyp {
@@ -870,8 +882,8 @@ tpg Typed(E: Operation, Old: CodeElement, New: CodeElement, T: Outcome) {
                                             conclude: correct [
                                                 skill = "membership_test";
                                                 hypothesis = "rule";
-                                                RU.explanation = "в значении типа ${R} нельзя искать значение типа ${L}: искать можно в коллекции или строке, а в строке — только строку.";
-                                                EN.explanation = "a value of type ${L} cannot be searched for in a value of type ${R}: one can search only in a collection or a string, and only for a string in a string.";
+                                                RU.explanation = "в значении типа ${R} нельзя искать значение типа ${L}. ${R is class:MappingType ? 'Ключ словаря должен быть хешируемым.' : R is class:TextType ? 'В строке можно искать только строку.' : 'Искать можно только в коллекции или строке.'}";
+                                                EN.explanation = "a value of type ${L} cannot be searched for in a value of type ${R}. ${R is class:MappingType ? 'A dictionary key must be hashable.' : R is class:TextType ? 'Only a string can be searched for in a string.' : 'The right operand must be a collection or a string.'}";
                                             ]
                                         };
                                         _ -> {
@@ -931,7 +943,7 @@ tpg Typed(E: Operation, Old: CodeElement, New: CodeElement, T: Outcome) {
 
             // Порядок развилок задаёт навыки: словарь — отдельно, неприменимость — до выбора вида элемента.
             // Словарь с ключом изменяемого типа — неприменимость.
-            ask (X is class:MappingType and I.isHashable) {
+            ask (X is class:MappingType and subcall("hashable", I) == true) {
                 true -> {
                     var M : MappingType = (X as class:MappingType);
                     // Верно — тип значения; заблуждения — тип ключа, тип словаря, неприменимо.
@@ -1006,13 +1018,13 @@ tpg Typed(E: Operation, Old: CodeElement, New: CodeElement, T: Outcome) {
                 };
                 false -> {
                     // Последовательность с целым индексом? Иначе, как и словарь с изменяемым ключом, — неприменимо.
-                    ask (X is class:SequenceType and I is class:IntegerType) {
+                    ask (X is class:SequenceType and I.isIndexInteger) {
                         true -> {
                             // У кортежа тип элемента зависит от позиции, у остальных последовательностей он один.
                             ask (X is class:TupleType) {
                                 true -> {
                                     var TT : TupleType = (X as class:TupleType);
-                                    ask (not hasTuplePosition(TT, Right.intValue)) out false else {
+                                    ask (not Right.hasIntValue or not hasTuplePosition(TT, Right.intValue)) out false else {
                                         conclude: null
                                     };
                                     // Верно — тип элемента на этой позиции; заблуждения — тип кортежа, тип индекса, неприменимо.
@@ -1127,7 +1139,8 @@ tpg Typed(E: Operation, Old: CodeElement, New: CodeElement, T: Outcome) {
                                             conclude: null
                                         };
                                         _ -> {
-                                            ask (S->elementType is class:SequenceType and T == (S->elementType as class:SequenceType)->elementType) out false else {
+                                            ask (S->elementType is class:SequenceType and T is class:Type
+                                                    and (S->elementType as class:SequenceType)=>elementType((T as class:Type))) out false else {
                                                 conclude: error [
                                                     skill = "indexed_element_type";
                                                     hypothesis = "nesting_level_skipped";
@@ -1194,7 +1207,7 @@ tpg Typed(E: Operation, Old: CodeElement, New: CodeElement, T: Outcome) {
                                     }
                                 };
                                 _ -> {
-                                    ask (X is class:SequenceType and T == (X as class:SequenceType)->elementType
+                                    ask (X is class:SequenceType and T is class:Type and (X as class:SequenceType)=>elementType((T as class:Type))
                                             or X is class:MappingType and T == (X as class:MappingType)->valueType) out false else {
                                         conclude: error [
                                             skill = "indexing_applicability";
@@ -1875,16 +1888,6 @@ tpg Typed(E: Operation, Old: CodeElement, New: CodeElement, T: Outcome) {
         };
     } as operationGroup
 }
-[
-    RU.error_prefix = "Выражение ${E} ${T is class:EvaluationError ? 'не может вызвать ошибку' : 'не может иметь тип'} ${T}, потому что ";
-    EN.error_prefix = "The expression ${E} ${T is class:EvaluationError ? 'cannot cause the error' : 'cannot have the type'} ${T} because ";
-    RU.hint_prefix = "Выражение ${E} ${T is class:EvaluationError ? 'вызывает ошибку' : 'имеет тип'} ${T}, потому что ";
-    EN.hint_prefix = "The expression ${E} ${T is class:EvaluationError ? 'causes the error' : 'has the type'} ${T} because ";
-    RU.misreasoning_prefix = "Выражение ${E} действительно ${T is class:EvaluationError ? 'вызывает ошибку' : 'имеет тип'} ${T}, но рассуждение ошибочно: ";
-    EN.misreasoning_prefix = "The expression ${E} does ${T is class:EvaluationError ? 'cause the error' : 'have the type'} ${T}, but the reasoning is wrong: ";
-    RU.error_statement = "Выражение ${E} ${T is class:EvaluationError ? 'не может вызвать ошибку' : 'не может иметь тип'} ${T}.";
-    EN.error_statement = "The expression ${E} ${T is class:EvaluationError ? 'cannot cause the error' : 'cannot have the type'} ${T}.";
-]
 
 // Навык — последняя развилка перед выводом correct/error, у которой к таким выводам ведут хотя бы два выхода.
 meta for numericOperands [

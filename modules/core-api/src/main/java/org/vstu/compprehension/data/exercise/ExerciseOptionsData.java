@@ -1,7 +1,6 @@
 package org.vstu.compprehension.data.exercise;
 
 import java.io.Serializable;
-import java.util.Map;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
@@ -11,7 +10,8 @@ import lombok.With;
 import lombok.Builder;
 import lombok.experimental.SuperBuilder;
 import lombok.extern.jackson.Jacksonized;
-import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.NotNull;
+import org.vstu.compprehension.data.exercise.reaction.AnswerReactionSettings;
 
 @Data
 @AllArgsConstructor @NoArgsConstructor
@@ -29,9 +29,9 @@ public class ExerciseOptionsData implements Serializable {
     private int maxExpectedConcurrentStudents = 10;
     private Integer generatorThreshold;
     private Integer generatorAdditionalQuestionsToGenerate;
-    // Хранятся как есть, а не рекордом: поля, которых в сохранённых настройках ещё нет, при чтении берутся по умолчанию.
     @With
-    private @Nullable Map<String, Object> answerReaction;
+    @Builder.Default
+    private @NotNull @lombok.NonNull AnswerReactionSettings answerReaction = AnswerReactionSettings.DEFAULT;
 
     @Data
     @AllArgsConstructor @NoArgsConstructor

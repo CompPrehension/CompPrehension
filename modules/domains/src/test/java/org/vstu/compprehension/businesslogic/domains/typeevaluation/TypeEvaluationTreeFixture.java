@@ -18,6 +18,7 @@ import tpg.reasoner.nodes.DecisionTreeTraceElement;
 import tpg.reasoner.nodes.RedirectedBranchResultDecisionTreeTraceElement;
 import org.jetbrains.annotations.NotNull;
 import org.vstu.compprehension.businesslogic.backend.DecisionTreeReasonerBackend;
+import org.vstu.compprehension.businesslogic.domains.TypeEvaluationDTDomain;
 import org.vstu.compprehension.businesslogic.domains.helpers.DomainSolvingModelLoader;
 
 import java.io.StringReader;
@@ -44,6 +45,8 @@ final class TypeEvaluationTreeFixture {
             obj t_list_int : py_list { elementType(t_int); }
             obj t_list_list_int : py_list { elementType(t_list_int); }
             obj t_tuple_str_int : py_tuple { itemType<0>(t_str); itemType<1>(t_int); }
+            obj t_list_tuple : py_list { elementType(t_tuple_str_int); }
+            obj t_tuple_list : py_tuple { itemType<0>(t_list_int); }
             obj t_dict_str_int : py_dict { keyType(t_str); valueType(t_int); }
             obj t_error : py_TypeError {}
             obj t_attribute_error : py_AttributeError {}
@@ -116,6 +119,7 @@ final class TypeEvaluationTreeFixture {
         try (var reader = new StringReader(situationLoqi)) {
             model.addMerge(DomainLoqiBuilder.buildDomain(reader));
         }
+        TypeEvaluationDTDomain.prepareIndexValues(model);
         model.validateAndThrow();
         nameUnnamedObjects(model);
         var variables = model.getVariables().stream().collect(Collectors.toMap(
@@ -196,12 +200,10 @@ final class TypeEvaluationTreeFixture {
                 }
             }
         }
-        for (var tree : MODEL.getDecisionTrees().values()) {
-            for (var language : LANGUAGES) {
-                for (var key : List.of("error_prefix", "hint_prefix", "error_statement", "misreasoning_prefix")) {
-                    var prefix = tree.getMainBranch().getMetadata().get(language, key);
-                    TemplatingUtils.interpret(prefix.toString(), start, language, Map.of());
-                }
+        for (var language : LANGUAGES) {
+            for (var key : List.of("error_prefix", "hint_prefix", "error_statement", "misreasoning_prefix")) {
+                var prefix = tree().getMainBranch().getMetadata().get(language, key);
+                TemplatingUtils.interpret(prefix.toString(), start, language, Map.of());
             }
         }
     }

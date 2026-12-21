@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                       http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.5.xsd">
+
+    <changeSet id="2026-12-21-02-exercise-stages" author="CompPrehension">
+        <sql>
+            alter table question add column stage_index int null;
+
+            -- Наводящие вопросы задаются не для этапа. Для этапа без явной длины действует
+            -- тот же предел в пять вопросов, что и в ExerciseStageData.
+            with numbered as (
+                select q.id, a.exercise_id,
+                       row_number() over (partition by q.exercise_attempt_id order by q.id) as num
+                from question q join exercise_attempt a on a.id = q.exercise_attempt_id
+                where q.question_domain_type not like '%Supplementary%'
+            ), stages as (
+                select e.id as exercise_id, e.strategy_id, s.idx,
+                       sum(coalesce(s.n, 5)) over (partition by e.id order by s.idx) as last_question,
+                       count(*) over (partition by e.id) as stage_count
+                from exercise e,
+                     json_table(e.stages_json, '$[*]' columns (
+                         idx for ordinality, n int path '$.numberOfQuestions')) s
+            ), assignments as (
+                -- После последнего этапа вопросы остаются на нём. Стратегии, которые
+                -- не знали этапов, задавали все вопросы для первого.
+                select q.id, min(s.idx) - 1 as stage_index
+                from numbered q join stages s on s.exercise_id = q.exercise_id
+                where s.strategy_id not in ('StaticStrategy', 'BktStrategy')
+                   or q.num &lt;= s.last_question or s.idx = s.stage_count
+                group by q.id
+            )
+            update question q join assignments a on a.id = q.id
+            set q.stage_index = a.stage_index;
+
+            -- Стратегия выбирается для этапа, а не для упражнения: каждый этап получает стратегию упражнения.
+            with updated as (
+                select distinct e.id,
+                       json_arrayagg(json_set(s.stage, '$.strategyId', e.strategy_id))
+                           over (partition by e.id order by s.idx
+                                 rows between unbounded preceding and unbounded following) as stages
+                from exercise e,
+                     json_table(e.stages_json, '$[*]' columns (idx for ordinality, stage json path '$')) s
+            )
+            update exercise e join updated u on u.id = e.id
+            set e.stages_json = u.stages;
+
+            alter table exercise drop column strategy_id;
+        </sql>
+        <rollback>
+            <sql>
+                alter table exercise add column strategy_id varchar(100) null;
+
+                -- Откат возвращает упражнению стратегию первого этапа.
+                update exercise
+                set strategy_id = coalesce(stages_json->>'$[0].strategyId', 'StaticStrategy');
+
+                alter table exercise modify column strategy_id varchar(100) not null;
+
+                with updated as (
+                    select distinct e.id,
+                           json_arrayagg(json_remove(s.stage, '$.strategyId'))
+                               over (partition by e.id order by s.idx
+                                     rows between unbounded preceding and unbounded following) as stages
+                    from exercise e,
+                         json_table(e.stages_json, '$[*]' columns (idx for ordinality, stage json path '$')) s
+                )
+                update exercise e join updated u on u.id = e.id
+                set e.stages_json = u.stages;
+
+                alter table question drop column stage_index;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

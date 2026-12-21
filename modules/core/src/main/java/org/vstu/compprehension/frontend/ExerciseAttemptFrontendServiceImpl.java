@@ -14,7 +14,7 @@ import org.vstu.compprehension.common.Utils;
 import org.vstu.compprehension.enums.RoleInExercise;
 import org.vstu.compprehension.frontend.dto.*;
 import org.vstu.compprehension.frontend.dto.feedback.ClarificationAnswerDto;
-import org.vstu.compprehension.frontend.dto.feedback.ClarificationFeedbackDto;
+import org.vstu.compprehension.frontend.dto.feedback.AnswerResultDto;
 import org.vstu.compprehension.frontend.dto.feedback.FeedbackDto;
 import org.vstu.compprehension.frontend.dto.question.QuestionDto;
 import org.vstu.compprehension.businesslogic.Explanation;
@@ -25,7 +25,6 @@ import org.vstu.compprehension.businesslogic.reaction.AnswerReactionPolicy;
 import org.vstu.compprehension.businesslogic.reaction.AnswerReaction;
 import org.vstu.compprehension.businesslogic.strategies.StrategyDecision;
 import org.vstu.compprehension.data.exerciseattempt.AttemptSummaryData;
-import org.vstu.compprehension.data.exercise.ExerciseStageData;
 import org.vstu.compprehension.data.question.AnswerData;
 import org.vstu.compprehension.data.question.AnswerFeedbackData;
 import org.vstu.compprehension.data.question.CountedKnowledgeData;
@@ -36,6 +35,7 @@ import org.vstu.compprehension.data.question.NewInteractionData;
 import org.vstu.compprehension.data.question.QuestionAttemptContextData;
 import org.vstu.compprehension.data.question.QuestionData;
 import org.vstu.compprehension.data.question.QuestionInteractionData;
+import org.vstu.compprehension.data.question.QuestionViewData;
 import org.vstu.compprehension.data.question.ResponseData;
 import org.vstu.compprehension.data.question.SubmittedAnswerData;
 import org.vstu.compprehension.data.question.ViolationData;
@@ -48,7 +48,6 @@ import org.vstu.compprehension.services.*;
 import org.vstu.compprehension.mappers.Mapper;
 import org.vstu.compprehension.mappers.UpdateMapper;
 import org.vstu.compprehension.frontend.mappers.FeedbackDtoMapper;
-import org.vstu.compprehension.frontend.mappers.QuestionDtoMapper;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -67,7 +66,8 @@ class ExerciseAttemptFrontendServiceImpl implements ExerciseAttemptFrontendServi
     private final AttemptStageService attemptStageService;
     private final LocalizationService localizationService;
     private final UserDataService userService;
-    private final QuestionDtoMapper questionDtoMapper;
+    private final @NotNull QuestionPresentationService presentation;
+    private final @NotNull Mapper<QuestionViewData, QuestionDto> questionDtoMapper;
     private final FeedbackDtoMapper feedbackDtoMapper;
     private final RandomProvider randomProvider;
     private final Mapper<AttemptSummaryData, ExerciseAttemptDto> exerciseAttemptDtoMapper;
@@ -91,18 +91,18 @@ class ExerciseAttemptFrontendServiceImpl implements ExerciseAttemptFrontendServi
     }
 
     @Transactional(propagation = Propagation.REQUIRED)
-    public @NotNull FeedbackDto addQuestionAnswer(@NotNull InteractionDto interaction) {
+    public @NotNull AnswerResultDto addQuestionAnswer(@NotNull InteractionDto interaction) {
         var questionId = interaction.getQuestionId();
         var question = questionService.getSolvedQuestion(questionId);
         return addQuestionAnswer(question, toSubmittedAnswers(question.getContent().getQuestionType(), interaction.getAnswers()));
     }
 
-    private @NotNull FeedbackDto addQuestionAnswer(long questionId, @NotNull List<SubmittedAnswerData> answers) {
+    private @NotNull AnswerResultDto addQuestionAnswer(long questionId, @NotNull List<SubmittedAnswerData> answers) {
         var question = questionService.getSolvedQuestion(questionId);
         return addQuestionAnswer(question, answers);
     }
 
-    private @NotNull FeedbackDto addQuestionAnswer(QuestionData question, @NotNull List<SubmittedAnswerData> answers) {
+    private @NotNull AnswerResultDto addQuestionAnswer(QuestionData question, @NotNull List<SubmittedAnswerData> answers) {
         var questionId = question.getId();
         if (questionId == null) {
             throw new IllegalArgumentException("Question Id is null");
@@ -131,28 +131,30 @@ class ExerciseAttemptFrontendServiceImpl implements ExerciseAttemptFrontendServi
             case Judgement.Reasoned reasoned -> {
                 var reaction = context == null
                         ? reactToDebuggedAnswer(reasoned)
-                        : answerReactionPolicy.reactToAnswer(
-                                exerciseAttemptService.getAttemptWithQuestions(context.attemptId()), reasoned);
+                        : answerReactionPolicy.reactToAnswer(context.answerReaction(),
+                                () -> exerciseAttemptService.getAttemptWithQuestions(context.attemptId()), reasoned);
                 explanation = explainAnswer(reasoned, reaction.reply());
                 reasonings = toReasoningData(reasoned, reaction.probable());
-                clarification = toClarification(reasoned, reaction.reply());
+                clarification = toClarification(reasoned, reaction.reply(), language, context);
             }
         }
         muteDeniedExplanations(explanation, context);
 
         // add interaction
-        val graded = recordAndGrade(question, context, SEND_RESPONSE, submittedAnswerMapper.mapAll(answers), judgement,
+        question = recordInteraction(question, SEND_RESPONSE, submittedAnswerMapper.mapAll(answers), judgement,
                 reasonings, clarification);
-        question = graded.question();
-        val strategyDecision = graded.decision();
+        var recorded = question.getInteractions().getLast();
+        if (clarification != null) {
+            return feedbackDtoMapper.map(presentation.prepareClarification(recorded));
+        }
+        val strategyDecision = gradeInteraction(context, recorded.getId());
 
         val locale = questionLanguage(context);
         // calculate error message
-        val violations = graded.interaction().getViolations().stream()
+        val violations = recorded.getViolations().stream()
                 .map(v -> new AnswerFeedbackData.Knowledge(v.getKnowledgeName(), domain.needSupplementaryQuestion(v.getKnowledgeName(), v.getInteractionType())))
                 .toList();
-        Collection<Explanation> explanationSource = explanation.getRawMessage().isEmpty() ? explanation.getChildren() : List.of(explanation);
-        val errors = explanationSource.stream().map(e -> Pair.of(
+        val errors = explanation.splitMessages().stream().filter(e -> !e.isMuted()).map(e -> Pair.of(
                 violations.stream().filter(v -> e.getKnowledgeNames().contains(v.name())).toList(),
                 e.toHyperText(locale).getText())).toList();
         // The last correct answer has no message of its own: the question being solved is the message.
@@ -182,15 +184,15 @@ class ExerciseAttemptFrontendServiceImpl implements ExerciseAttemptFrontendServi
             return addQuestionAnswer(questionId, completedAnswer);
         }
 
-        return feedbackDtoMapper.map(new AnswerFeedbackData(question, messages, correctAnswers, isAnswerCorrect,
-                judgement.stepsLeft(), strategyDecision.grade(), strategyDecision.decision()), language);
+        return feedbackDtoMapper.map(presentation.prepareFeedback(question, language, messages, correctAnswers, isAnswerCorrect,
+                judgement.stepsLeft(), strategyDecision));
     }
 
     @SneakyThrows
     @Transactional(propagation = Propagation.REQUIRED)
     public @NotNull QuestionDto generateQuestion(@NotNull Long exAttemptId) {
         val question = questionService.generateQuestion(exAttemptId);
-        return questionDtoMapper.map(question, userService.getCurrentUser().language());
+        return questionDtoMapper.map(presentation.prepareQuestion(question, userService.getCurrentUser().language()));
     }
 
     @SneakyThrows
@@ -200,7 +202,7 @@ class ExerciseAttemptFrontendServiceImpl implements ExerciseAttemptFrontendServi
             throw new Exception("Metadata id is null");
         }
         val question = questionService.generateQuestion(metadataId, lang);
-        return questionDtoMapper.map(question, userService.getCurrentUser().language());
+        return questionDtoMapper.map(presentation.prepareQuestion(question, userService.getCurrentUser().language()));
     }
 
     @Transactional(propagation = Propagation.REQUIRED)
@@ -215,22 +217,41 @@ class ExerciseAttemptFrontendServiceImpl implements ExerciseAttemptFrontendServi
     @Transactional(propagation = Propagation.REQUIRED)
     public @NotNull QuestionDto getQuestion(@NotNull Long questionId) {
         val question = questionService.getQuestion(questionId);
-        return questionDtoMapper.map(question, userService.getCurrentUser().language());
+        return questionDtoMapper.map(presentation.prepareQuestion(question, userService.getCurrentUser().language()));
     }
 
     @Transactional(propagation = Propagation.REQUIRED)
-    public @NotNull ClarificationFeedbackDto answerClarification(@NotNull ClarificationAnswerDto answer) {
-        var question = questionService.getQuestion(answer.questionId());
-        var interaction = question.findInteractionAwaitingClarification().orElseThrow(() -> new IllegalStateException(
-                "Question " + answer.questionId() + " has no clarification awaiting an answer"));
-        var chosen = answer.option() == null ? null : Objects.requireNonNull(interaction.getClarification()).content()
-                .options().stream()
-                .filter(option -> option.reasoning() == answer.option())
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Reasoning " + answer.option() + " is not among the clarification options"));
-        questionService.answerClarification(interaction.getId(), chosen == null ? null : chosen.reasoning());
-        return new ClarificationFeedbackDto(chosen == null ? null : chosen.explanation());
+    public @NotNull FeedbackDto answerClarification(@NotNull ClarificationAnswerDto answer) {
+        var question = questionService.getQuestionForClarification(answer.questionId());
+        var interactions = question.getInteractions();
+        if (interactions.isEmpty() || interactions.getLast().getId() != answer.interactionId()) {
+            throw new IllegalStateException("Clarification no longer belongs to the current answer");
+        }
+        var interaction = interactions.getLast();
+        var clarification = interaction.getClarification();
+        if (clarification == null) {
+            throw new IllegalStateException("This answer has no clarification");
+        }
+        if (!interaction.isAwaitingClarification()) {
+            boolean sameChoice = answer.skip() ? !clarification.isAnswered()
+                    : clarification.isAnswered() && Objects.equals(clarification.chosenReasoning(), answer.option());
+            if (!sameChoice) {
+                throw new IllegalStateException("Another reason has already been selected");
+            }
+            // При потере ответа клиент повторяет запрос. Наблюдение для стратегии уже записано.
+        } else {
+            if (answer.option() != null && clarification.content().options().stream()
+                    .noneMatch(option -> option.reasoning() == answer.option())) {
+                throw new IllegalArgumentException("Reasoning is not among the clarification options");
+            }
+            if (!answer.skip()) {
+                questionService.answerClarification(interaction.getId(), answer.option());
+            }
+            var context = exerciseAttemptService.findQuestionContext(answer.questionId()).orElse(null);
+            gradeInteraction(context, interaction.getId());
+            question = questionService.getQuestion(answer.questionId());
+        }
+        return feedbackDtoMapper.map(presentation.restoreFeedback(question, userService.getCurrentUser().language()));
     }
 
     @Transactional(propagation = Propagation.REQUIRED)
@@ -262,54 +283,42 @@ class ExerciseAttemptFrontendServiceImpl implements ExerciseAttemptFrontendServi
             case Judgement.Verdict verdict -> List.of(toReasoningData(verdict));
             case Judgement.Reasoned reasoned -> toReasoningData(reasoned, reasoned.collectReasoningIds());
         };
-        val graded = recordAndGrade(question, context, REQUEST_CORRECT_ANSWER,
+        question = recordInteraction(question, REQUEST_CORRECT_ANSWER,
                 Stream.concat(
                         carriedAnswerMapper.mapAll(alreadyGiven).stream(),
                         submittedAnswerMapper.mapAll(nextAnswers).stream()).toList(),
                 judgement, List.of(toSystemReasoning(judgement.isAnswerCorrect(), reasonings)), null);
-        question = graded.question();
-        val recorded = graded.interaction();
-        val strategyDecision = graded.decision();
+        val recorded = question.getInteractions().getLast();
+        val strategyDecision = gradeInteraction(context, recorded.getId());
 
         // build feedback message
         val locale = questionLanguage(context);
         val explanation = correctAnswer.explanation.isEmpty() && judgement instanceof Judgement.Verdict verdict && verdict.isAnswerCorrect()
                 ? verdict.explanation() : correctAnswer.explanation;
         muteDeniedExplanations(explanation, context);
-        val messages = explanation.getChildren().stream()
+        val messages = explanation.getChildren().stream().filter(e -> !e.isMuted())
                 .map(e -> AnswerFeedbackData.Message.success(e.toHyperText(locale).getText(),
                         e.getKnowledgeNames().stream().map(knowledge -> new AnswerFeedbackData.Knowledge(knowledge, false)).toList()))
                 .toList();
 
-        return feedbackDtoMapper.map(new AnswerFeedbackData(question, messages, recorded.getResponses(),
+        return feedbackDtoMapper.map(presentation.prepareFeedback(question, language, messages, recorded.getResponses(),
                 /*true*/ recorded.isCorrect(),
-                judgement.stepsLeft(), strategyDecision.grade(), strategyDecision.decision()), language);
+                judgement.stepsLeft(), strategyDecision));
     }
 
-    /** Взаимодействие, записанное и оценённое, вместе с обновлённым вопросом. */
-    private record GradedInteraction(@NotNull QuestionData question,
-                                     @NotNull QuestionInteractionData interaction,
-                                     @NotNull StrategyDecision decision) {
-    }
-
-    /**
-     * Записать взаимодействие студента с вопросом, выставить за него оценку попытки
-     * и, если все этапы упражнения пройдены, закрыть попытку.
-     */
-    private @NotNull GradedInteraction recordAndGrade(@NotNull QuestionData question,
-                                                      @Nullable QuestionAttemptContextData context,
-                                                      @NotNull InteractionType interactionType,
-                                                      @NotNull List<NewInteractionAnswerData> answers,
-                                                      @NotNull Judgement judgement,
-                                                      @NotNull List<InteractionReasoningData> reasonings,
-                                                      @Nullable HypothesisClarificationData clarification) {
+    private @NotNull QuestionData recordInteraction(@NotNull QuestionData question,
+                                                     @NotNull InteractionType interactionType,
+                                                     @NotNull List<NewInteractionAnswerData> answers,
+                                                     @NotNull Judgement judgement,
+                                                     @NotNull List<InteractionReasoningData> reasonings,
+                                                     @Nullable HypothesisClarificationData clarification) {
         val recorded = questionService.recordInteraction(new NewInteractionData(
                 question.getId(),
                 interactionType,
                 answers,
                 judgement.isAnswerCorrect(),
                 reasonings,
-                withShuffledOptions(clarification),
+                clarification,
                 judgement.stepsLeft()));
 
         val updatedQuestion = question.withInteraction(recorded, judgement.stateFacts());
@@ -318,15 +327,22 @@ class ExerciseAttemptFrontendServiceImpl implements ExerciseAttemptFrontendServi
             questionService.updateStateFacts(question.getId(), updatedQuestion.getStateFacts());
         }
 
+        return updatedQuestion;
+    }
+
+    /**
+     * Оценить записанное взаимодействие и закрыть попытку после прохождения всех этапов.
+     */
+    private @NotNull StrategyDecision gradeInteraction(@Nullable QuestionAttemptContextData context, long interactionId) {
         val decision = context == null
                 ? new StrategyDecision(1f, Decision.CONTINUE)
-                : attemptStageService.gradeAndDecide(context.attemptId());
-        questionService.gradeInteraction(recorded.getId(), decision.grade());
+                : attemptStageService.gradeAndDecide(context.attemptId(), interactionId);
+        questionService.gradeInteraction(interactionId, decision);
         if (context != null) {
             exerciseAttemptService.ensureAttemptStatus(context.attemptId(), decision.decision());
         }
 
-        return new GradedInteraction(updatedQuestion, recorded, decision);
+        return decision;
     }
 
     private @NotNull List<InteractionReasoningData> toReasoningData(@NotNull Judgement.Reasoned judgement,
@@ -363,20 +379,29 @@ class ExerciseAttemptFrontendServiceImpl implements ExerciseAttemptFrontendServi
         return new AnswerReaction(judgement.collectReasoningIds(), reply);
     }
 
-    private static @Nullable HypothesisClarificationData toClarification(@NotNull Judgement.Reasoned judgement,
-                                                                         @NotNull AnswerReaction.Reply reply) {
+    private @Nullable HypothesisClarificationData toClarification(@NotNull Judgement.Reasoned judgement,
+                                                                  @NotNull AnswerReaction.Reply reply,
+                                                                  @NotNull Language language,
+                                                                  @Nullable QuestionAttemptContextData context) {
         if (!(reply instanceof AnswerReaction.Reply.Clarify clarify)) {
             return null;
         }
-        return new HypothesisClarificationData(judgement.inquiry().prompt(), clarify.options().stream()
-                .map(judgement::getReasoning)
-                .map(reasoning -> {
-                    if (reasoning.reason() == null) {
-                        throw new IllegalStateException("Reasoning " + reasoning.id() + " has no reason to offer");
-                    }
-                    return new HypothesisClarificationData.Option(reasoning.id(), reasoning.explanation().getRawMessage().getText());
-                })
-                .toList());
+        var options = new ArrayList<HypothesisClarificationData.Option>(clarify.options().size());
+        for (int id : clarify.options()) {
+            var reasoning = judgement.getReasoning(id);
+            if (reasoning.reason() == null) {
+                throw new IllegalStateException("Reasoning " + id + " has no reason to offer");
+            }
+            muteDeniedExplanations(reasoning.explanation(), context);
+            options.add(new HypothesisClarificationData.Option(id, reasoning.explanation().toHyperText(language).getText()));
+        }
+        // Порядок вариантов влияет на выбор студента, поэтому он случайный; сохраняется показанный порядок.
+        Collections.shuffle(options, randomProvider.getRandom());
+        muteDeniedExplanations(judgement.inquiry().statement(), context);
+        var statement = judgement.isAnswerCorrect()
+                ? judgement.stepsLeft() == 0 ? null : localizationService.getMessage("exercise_correct-question-answer", language)
+                : judgement.inquiry().statement().toHyperText(language).getText();
+        return new HypothesisClarificationData(judgement.inquiry().prompt(), statement, options);
     }
 
     // Верный ответ объяснять не нужно, каким бы рассуждением студент к нему ни пришёл. Пока рассуждение неверного
@@ -396,19 +421,9 @@ class ExerciseAttemptFrontendServiceImpl implements ExerciseAttemptFrontendServi
     // Подсказку дала система: рассуждения, которыми к её ответу мог бы прийти студент, о нём ничего не говорят.
     private static @NotNull InteractionReasoningData toSystemReasoning(boolean isAnswerCorrect,
                                                                        @NotNull List<InteractionReasoningData> reasonings) {
-        var counted = new CountedKnowledgeData(isAnswerCorrect, reasonings, null);
+        var counted = new CountedKnowledgeData(isAnswerCorrect, reasonings, null, false);
         return new InteractionReasoningData(0, List.of(), true, isAnswerCorrect, null, counted.getViolations(),
                 counted.getAppliedKnowledge());
-    }
-
-    // Порядок вариантов влияет на выбор студента, поэтому он случайный; сохраняется показанный порядок.
-    private @Nullable HypothesisClarificationData withShuffledOptions(@Nullable HypothesisClarificationData clarification) {
-        if (clarification == null) {
-            return null;
-        }
-        var options = new ArrayList<>(clarification.options());
-        Collections.shuffle(options, randomProvider.getRandom());
-        return new HypothesisClarificationData(clarification.prompt(), options);
     }
 
     private static void muteDeniedExplanations(@Nullable Explanation explanation, @Nullable QuestionAttemptContextData context) {
@@ -477,14 +492,9 @@ class ExerciseAttemptFrontendServiceImpl implements ExerciseAttemptFrontendServi
     }
 
     @SneakyThrows
-    private @NotNull ExerciseAttemptDto generateQuestions(AttemptSummaryData ea) {
-        var exercise = exerciseAttemptService.getAttemptWithQuestions(ea.attemptId()).exercise();
-        var targetQuestionCount = exercise.stages().stream()
-                .mapToInt(ExerciseStageData::getNumberOfQuestions)
-                .sum();
-
-        for (int idx = 0; idx < targetQuestionCount; ++idx) {
-            var currentQuestion = generateQuestion(ea.attemptId());
+    private @NotNull ExerciseAttemptDto generateQuestions(@NotNull AttemptSummaryData ea) {
+        for (int stageIndex : questionService.getPlannedQuestionStageIndexes(ea.attemptId())) {
+            var currentQuestion = questionService.generateQuestionForStage(ea.attemptId(), stageIndex);
             // var question = questionService.getSolvedQuestion(currentQuestion.getQuestionId());
             /*
             var allCorrectAnswers = domain.getAllAnswersOfSolvedQuestion(question);

@@ -48,22 +48,19 @@ class TypeEvaluationTreeHypothesesTest {
      * видит, пока не выбрал причину неверного ответа, второе — выбрав заблуждение, которое привело к верному ответу.
      */
     @Test
-    void treesWithHypothesesHaveErrorStatementAndMisreasoningFrame() {
+    void rootTreeProvidesLocalizedFramesForAllHypotheses() {
         // Arrange.
-        var treesWithHypotheses = TypeEvaluationTreeFixture.trees().stream()
-                .filter(tree -> !hypothesisAggregations(tree).isEmpty())
-                .toList();
+        var metadata = TypeEvaluationTreeFixture.tree().getMainBranch().getMetadata();
 
         // Act.
-        var withoutStatement = treesWithHypotheses.stream()
-                .filter(tree -> Stream.of("RU", "EN").anyMatch(language -> Stream.of("error_statement", "misreasoning_prefix")
-                        .anyMatch(key -> tree.getMainBranch().getMetadata().get(language, key) == null)))
-                .map(tree -> tree.getMainBranch().getDescription())
+        var missing = Stream.of("RU", "EN")
+                .flatMap(language -> Stream.of("error_statement", "misreasoning_prefix", "error_prefix", "hint_prefix")
+                        .filter(key -> metadata.get(language, key) == null)
+                        .map(key -> language + "." + key))
                 .toList();
 
         // Assert.
-        assertFalse(treesWithHypotheses.isEmpty());
-        assertEquals(List.of(), withoutStatement);
+        assertEquals(List.of(), missing);
     }
 
     /**

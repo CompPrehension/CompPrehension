@@ -1,32 +1,34 @@
 package org.vstu.compprehension.strategies;
 
-import org.vstu.compprehension.businesslogic.strategies.NoStrategySettings;
-import org.vstu.compprehension.data.exercise.ExerciseStageData;
 import lombok.extern.log4j.Log4j2;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.data.util.Pair;
+import org.vstu.compprehension.businesslogic.DomainItemFlag;
+import org.vstu.compprehension.businesslogic.DomainKnowledge;
+import org.vstu.compprehension.businesslogic.Law;
+import org.vstu.compprehension.businesslogic.QuestionRequest;
+import org.vstu.compprehension.businesslogic.Skill;
+import org.vstu.compprehension.businesslogic.domains.Domain;
+import org.vstu.compprehension.businesslogic.domains.DomainFactory;
+import org.vstu.compprehension.businesslogic.strategies.StrategyBase;
+import org.vstu.compprehension.businesslogic.strategies.StrategyDecision;
+import org.vstu.compprehension.businesslogic.strategies.StrategyOptions;
+import org.vstu.compprehension.data.exercise.ExerciseStageData;
+import org.vstu.compprehension.data.exerciseattempt.AttemptQuestionData;
+import org.vstu.compprehension.data.exerciseattempt.AttemptQuestionInteractionData;
+import org.vstu.compprehension.data.exerciseattempt.AttemptStageData;
 import org.vstu.compprehension.enums.Decision;
+import org.vstu.compprehension.enums.InteractionType;
 import org.vstu.compprehension.enums.Language;
 import org.vstu.compprehension.enums.RoleInExercise;
 import org.vstu.compprehension.enums.SearchDirections;
-import org.vstu.compprehension.frontend.dto.ExerciseLawDto;
-import org.vstu.compprehension.data.exerciseattempt.AttemptExerciseData;
-import org.vstu.compprehension.data.exerciseattempt.AttemptQuestionInteractionData;
-import org.vstu.compprehension.data.exerciseattempt.AttemptQuestionData;
-import org.vstu.compprehension.data.exerciseattempt.AttemptStageData;
-import org.vstu.compprehension.businesslogic.Law;
-import org.vstu.compprehension.businesslogic.NegativeLaw;
-import org.vstu.compprehension.businesslogic.QuestionRequest;
-import org.vstu.compprehension.businesslogic.domains.Domain;
-import org.vstu.compprehension.businesslogic.domains.DomainFactory;
-import org.vstu.compprehension.businesslogic.strategies.StrategyOptions;
-import org.vstu.compprehension.businesslogic.strategies.StrategyBase;
 
 import java.util.*;
+import java.util.function.BiConsumer;
 
 @Log4j2
-public class    GradeConfidenceBaseStrategy extends StrategyBase {
+public class GradeConfidenceBaseStrategy extends StrategyBase {
 
     private final DomainFactory domainFactory;
     protected StrategyOptions options;
@@ -37,7 +39,6 @@ public class    GradeConfidenceBaseStrategy extends StrategyBase {
     protected static int DEFAULT_LAW_COUNT = 2 /*5*/;
 
     public GradeConfidenceBaseStrategy(DomainFactory domainFactory) {
-        super(NoStrategySettings.TYPE);
         this.domainFactory = domainFactory;
         this.options = StrategyOptions.builder()
                 .visibleToUser(true)
@@ -75,29 +76,24 @@ public class    GradeConfidenceBaseStrategy extends StrategyBase {
     }
 
     @Override
-    public QuestionRequest generateQuestionRequest(@NotNull AttemptStageData attemptStage) {
+    public @NotNull QuestionRequest generateQuestionRequest(@NotNull AttemptStageData attemptStage) {
         var exerciseAttempt = attemptStage.getAttempt();
-
-        AttemptExerciseData exercise = exerciseAttempt.exercise();
-        Domain domain = domainFactory.getDomain(exercise.domainId());
-
-
+        var domain = domainFactory.getDomain(exerciseAttempt.exercise().domainId());
         QuestionRequest qr = initQuestionRequest(attemptStage, domain);
 
 //        qr.setAllowedConcepts(List.of());
 //        qr.setAllowedLaws(List.of());
 
-        HashMap<String, List<Boolean>> allLaws = getTargetLawsInteractions(attemptStage, 0);
-        HashMap<String, List<Boolean>> allLawsBeforeLastQuestion = getTargetLawsInteractions(attemptStage, 1);
-
-        HashMap<String, List<Boolean>> difference = countDifference(allLaws, allLawsBeforeLastQuestion);
-
-        boolean isFirstQuestion = attemptStage.getQuestions().size() == 0;
-
-
-        SearchDirections lawsDirections = isFirstQuestion ? SearchDirections.TO_SIMPLE: countLawsSearchDirections(difference);
+        var knowledge = getStageKnowledge(attemptStage.getStage(), domain);
+        var questions = getOrderedQuestions(attemptStage);
+        var usage = collectUsage(questions, knowledge);
+        var grades = gradeTargets(usage);
+        boolean isFirstQuestion = questions.isEmpty();
+        var difference = isFirstQuestion ? new HashMap<String, List<Boolean>>()
+                : collectUsage(List.of(questions.getLast()), knowledge);
+        SearchDirections lawsDirections = isFirstQuestion ? SearchDirections.TO_SIMPLE : countLawsSearchDirections(difference);
         qr = qr.toBuilder()
-                .complexity(grade(attemptStage))//TODO
+                .complexity(gradeStage(grades))
                 .solvingDuration(5)
                 .exerciseAttemptId(exerciseAttempt.id())
                 .chanceToPickAutogeneratedQuestion(1.0)
@@ -111,25 +107,18 @@ public class    GradeConfidenceBaseStrategy extends StrategyBase {
         //        Для начинающего требуется высокая скорость уменьшения количества законов, низкая сложность
         //        Для среднего пытаться увеличить количество шагов на вопрос, небольшой или никакой рост количества законов
         //        Для знатока взрывной рост количества законов в вопросе
-        int studentType = classifyStudent(attemptStage);
+        int studentType = classifyStudent(usage);
 
         //оценка прохождения прошлого вопроса -1, 0, 1
         //Мера того, как справляется студент на текущем уровне сложности (-1 - сложность слишком велика, 0 - граничная сложность, 1 - слишком легко)
         int studentsComplexity = isFirstQuestion ? 0: countComplexityByDifference(difference);
 
-        ArrayList<AttemptQuestionData> questions = new ArrayList<>();
-        questions.addAll(attemptStage.getQuestions());
-
-        Collections.sort(questions, new QuestionOrderComparator());
-
         int lastLawCount = 0;
-        int summarizedABSLawDeltaCount = 0;
         int summarizedLawDeltaCount = 0;
         int lastLawDeltaCount = 0;
         for (AttemptQuestionData qe : questions) {
-            int currentLawCount = countQuestionLaws(qe).size();
+            int currentLawCount = countAppliedTargets(qe, knowledge, usage.keySet());
             lastLawDeltaCount = currentLawCount - lastLawCount;
-            summarizedABSLawDeltaCount += Math.abs(lastLawDeltaCount);
             summarizedLawDeltaCount += lastLawDeltaCount;
 
             lastLawCount = currentLawCount;
@@ -138,29 +127,15 @@ public class    GradeConfidenceBaseStrategy extends StrategyBase {
 
         int countOfLaw = nextLawCount(studentType, studentsComplexity, lastLawCount,
                                         summarizedLawDeltaCount, lastLawDeltaCount, questions.size());
+        var targets = knowledge.targets();
         if (studentsComplexity == -1) {
             //Директивное упрощение
-            ArrayList<AttemptQuestionInteractionData> inters = new ArrayList<>();
-            inters.addAll(questions.get(questions.size()-1).interactions());
-            HashMap<String, List<Boolean>> allLawsError = new HashMap<>();
-
-            for (AttemptQuestionInteractionData inter: inters) {
-                for (String vio: inter.violatedKnowledge()) {
-                    allLawsError.put(
-                            vio,
-                            Optional.ofNullable(allLaws.get(vio)).orElse(new ArrayList<>()));
-                }
-            }
-
-            allLaws = allLawsError;
+            targets = new LinkedHashSet<>(targets);
+            targets.removeIf(target -> !difference.get(target.getName()).contains(false));
         }
 
-        // Remove explicitly denied laws from the set of considered laws.
-        for (var law : qr.getDeniedLaws()) {
-            allLaws.remove(law.getName()); // remove if exists
-        }
-
-        qr = qr.toBuilder().targetLaws(countNextTargetLaws(allLaws, domain, countOfLaw)).build();
+        var weakTargets = selectWeakTargets(targets, usage, grades, countOfLaw);
+        qr = applyTargets(qr, weakTargets, knowledge.deniedSkills());
 
         loggingParams(studentType, studentsComplexity, lawsDirections);
         loggingRequest(qr);
@@ -169,36 +144,28 @@ public class    GradeConfidenceBaseStrategy extends StrategyBase {
     }
 
     @Override
-    public float grade(@NotNull AttemptStageData attemptStage) {
-        HashMap<String, List<Boolean>> allLaws = getTargetLawsInteractions(attemptStage, 0);
-
-        List<String> targetLaws = new ArrayList<>(basicLawsUsage(attemptStage).keySet());
-
-        float resultGrade = 0;
-
-        for (String currentLaw : targetLaws) {
-            List<Boolean> laws = new ArrayList<>();
-            //laws.addAll(allLaws.get(currentLaw));
-            laws.addAll(allLaws.get(currentLaw));
-            Collections.reverse(laws);
-
-            resultGrade += countGradeByUsage(laws, CONFIDENCE_MULTIPLIER * countConfidence(laws));
-        }
-
-//        if(targetLaws.size() == 0){
-//            return 0;
-//        }
-        resultGrade = resultGrade / targetLaws.size();
-
-        return resultGrade;
+    public @NotNull StrategyDecision evaluate(@NotNull AttemptStageData attemptStage, boolean canFinish) {
+        var domain = domainFactory.getDomain(attemptStage.getAttempt().exercise().domainId());
+        var knowledge = getStageKnowledge(attemptStage.getStage(), domain);
+        var usage = collectUsage(attemptStage.getQuestions(), knowledge);
+        float grade = gradeStage(gradeTargets(usage));
+        boolean mastered = canFinish && !usage.isEmpty() && grade >= countTargetGrade()
+                && usage.values().stream().allMatch(history -> history.size() >= countGradeWindow());
+        return new StrategyDecision(grade, mastered ? Decision.FINISH : Decision.CONTINUE);
     }
 
-    @Override
-    public Decision decide(@NotNull AttemptStageData attemptStage) {
-        if(grade(attemptStage) >= countTargetGrade() && isAllLawsUsedWindowCount(attemptStage)){
-            return Decision.FINISH;
-        }
-        return Decision.CONTINUE;
+    private float gradeStage(@NotNull Map<String, Float> grades) {
+        return (float) grades.values().stream().mapToDouble(Float::doubleValue).average().orElse(0);
+    }
+
+    private @NotNull Map<String, Float> gradeTargets(@NotNull Map<String, List<Boolean>> usage) {
+        //Подсчитать оценку каждого закона
+        var grades = new HashMap<String, Float>();
+        usage.forEach((name, history) -> {
+            var latestFirst = history.reversed();
+            grades.put(name, countGradeByUsage(latestFirst, CONFIDENCE_MULTIPLIER * countConfidence(latestFirst)));
+        });
+        return grades;
     }
 
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -275,18 +242,14 @@ public class    GradeConfidenceBaseStrategy extends StrategyBase {
     }
 
 
-    private int classifyStudent(AttemptStageData attemptStage){
+    private int classifyStudent(@NotNull Map<String, List<Boolean>> usage){
         int result = 0;
 
-        HashMap<String, List<Boolean>> targetLawsInteractions = getTargetLawsInteractions(attemptStage, 0);
         int errorCount = 0;
         int correctCount = 0;
 
-        for(Map.Entry<String, List<Boolean>> entry : targetLawsInteractions.entrySet()) {
-            String key = entry.getKey();
-            List<Boolean> valueFirst = entry.getValue();
-
-            for(Boolean currentVal : valueFirst){
+        for (var history : usage.values()) {
+            for(Boolean currentVal : history){
                 if(currentVal == Boolean.TRUE){
                     correctCount++;
                 } else{
@@ -313,228 +276,178 @@ public class    GradeConfidenceBaseStrategy extends StrategyBase {
         return result;
     }
 
-    private List<String> countQuestionLaws(AttemptQuestionData question){
-
-        List<String> result = new ArrayList<>();
-        ArrayList<AttemptQuestionInteractionData> interactions = new ArrayList<>();
-        interactions.addAll(question.interactions());
-        for(int i = 0; i < interactions.size(); i++){
-
-            ArrayList<String> correctLaws = new ArrayList<>();
-            correctLaws.addAll(interactions.get(i).appliedKnowledge());
-            for(int j = 0; j < correctLaws.size(); j++){
-                if(!result.contains(correctLaws.get(j))){
-                    result.add(correctLaws.get(j));
+    private int countAppliedTargets(@NotNull AttemptQuestionData question, @NotNull StageKnowledge knowledge,
+                                    @NotNull Set<String> targets) {
+        var applied = new HashSet<String>();
+        for (var interaction : question.interactions()) {
+            knowledge.forEachObservation(interaction, (name, correct) -> {
+                if (correct && targets.contains(name)) {
+                    applied.add(name);
                 }
-            }
+            });
         }
-
-        return result;
-
+        return applied.size();
     }
 
-    private List<Law> countNextTargetLaws(HashMap<String, List<Boolean>> allLaws, Domain domain, int countOfLaws) {
-        // proxy to overloaded method
-        return countNextTargetLaws(allLaws, new ArrayList<>(domain.getNegativeLaws()), countOfLaws);
-    }
-
-    private List<Law> countNextTargetLaws(HashMap<String, List<Boolean>> allLaws, List<Law> targetLaws, int countOfLaws) {
-        ArrayList<Law> result = new ArrayList<>();
-
-        float meanOfUsage = 0;
-
-        //Подсчитать оценку каждого закона
-        ArrayList<Pair<String, Float>> allLawsGrade = new ArrayList<>();
-        for(Map.Entry<String, List<Boolean>> entry : allLaws.entrySet()) {
-
-            String key = entry.getKey();
-            List<Boolean> valueFirst = entry.getValue();
-
-            List<Boolean> laws = new ArrayList<>();
-
-            if (valueFirst != null) {
-                meanOfUsage += valueFirst.size();
-                laws.addAll(valueFirst);
-            }
-
-            allLawsGrade.add(0, Pair.of(key, countGradeByUsage(laws, CONFIDENCE_MULTIPLIER * countConfidence(laws))));
+    private @NotNull List<DomainKnowledge> selectWeakTargets(@NotNull Set<DomainKnowledge> targets,
+                                                            @NotNull Map<String, List<Boolean>> usage,
+                                                            @NotNull Map<String, Float> grades,
+                                                            int limit) {
+        if (targets.isEmpty()) {
+            return List.of();
         }
 
-        meanOfUsage = meanOfUsage / allLaws.keySet().size();
-
-        allLawsGrade.sort(new LawGradeComparator());
-        //////Проверить в каком порядке сортируется
+        double mean = targets.stream().mapToInt(target -> usage.get(target.getName()).size()).average().orElse(0);
+        if (mean == 0 && targets.stream().allMatch(Skill.class::isInstance)) {
+            // До первого наблюдения нельзя выделить слабые навыки, оставляем исходный запрос этапа.
+            return List.of();
+        }
 
         //Выбрать минимально изученные законы в количестве countOfLaws
-        ArrayList<String> targetLawsName = new ArrayList<>();
-        for (int i = 0; i < allLawsGrade.size() && i < countOfLaws; i++){
-            targetLawsName.add(allLawsGrade.get(i).getFirst());
-        }
-
-        for(String lName : targetLawsName){
-            Law lawToAdd = targetLaws.stream()
-                    .filter(law -> lName.equals(law.getName()))
-                    .findFirst()
-                    .orElse(null);
-
-            if(lawToAdd != null && (meanOfUsage == 0 || allLaws.get(lName).size() < (meanOfUsage / 2))) {
-                result.add(lawToAdd);
-            }
-        }
-
-        if(result.size() == 0){
-            for(String lName : targetLawsName){
-                targetLaws.stream()
-                        .filter(law -> lName.equals(law.getName()))
-                        .findFirst().ifPresent(result::add);
-            }
-        }
-
-
-        return result;
+        var weakest = targets.stream()
+                .sorted(Comparator.comparing(target -> grades.get(target.getName())))
+                .limit(limit)
+                .toList();
+        var rarelyUsed = weakest.stream()
+                .filter(target -> usage.get(target.getName()).size() < mean / 2)
+                .toList();
+        return rarelyUsed.isEmpty() ? weakest : rarelyUsed;
     }
 
-    private boolean isAllLawsUsedWindowCount(AttemptStageData attemptStage) {
-
-        HashMap<String, List<Boolean>> allLawsUsage = getTargetLawsInteractions(attemptStage, 0);
-
-
-        List<String> targetLaws = new ArrayList<>(basicLawsUsage(attemptStage).keySet());
-
-        Integer minimumLawUsageCount = null;
-        for (String currentTargetLaw : targetLaws) {
-            if(minimumLawUsageCount == null){
-                //minimumLawUsageCount = allLawsUsage.get(currentTargetLaw.getLawName()).size();
-                minimumLawUsageCount = allLawsUsage.get(currentTargetLaw).size();
-            }else{
-                //minimumLawUsageCount = Math.min(minimumLawUsageCount, allLawsUsage.get(currentTargetLaw.getLawName()).size());
-                minimumLawUsageCount = Math.min(minimumLawUsageCount, allLawsUsage.get(currentTargetLaw).size());
+    private @NotNull QuestionRequest applyTargets(@NotNull QuestionRequest request,
+                                                  @NotNull List<DomainKnowledge> targets,
+                                                  @NotNull Set<Skill> deniedSkills) {
+        var laws = new ArrayList<Law>();
+        var skills = new ArrayList<Skill>();
+        for (var target : targets) {
+            if (target instanceof Law law) {
+                laws.add(law);
+            } else if (target instanceof Skill skill) {
+                skills.add(skill);
             }
         }
 
-        return minimumLawUsageCount == null || minimumLawUsageCount >= countGradeWindow();
+        // В домене на навыках законы могут ограничивать поиск в банке независимо от оценки.
+        if (laws.isEmpty()) {
+            laws.addAll(request.getTargetLaws());
+        }
+        if (skills.isEmpty()) {
+            skills.addAll(request.getTargetSkills());
+        }
+        laws.removeAll(request.getDeniedLaws());
+        skills.removeAll(deniedSkills);
+        var allowedSkills = new LinkedHashSet<>(request.getAllowedSkills());
+        allowedSkills.addAll(request.getTargetSkills());
+        allowedSkills.removeAll(skills);
+        allowedSkills.removeAll(deniedSkills);
+        return request.toBuilder()
+                .targetLaws(laws)
+                .targetSkills(skills)
+                .deniedSkills(List.copyOf(deniedSkills))
+                .allowedSkills(List.copyOf(allowedSkills))
+                .build();
     }
 
-    protected HashMap<String, List<Boolean>> getTargetLawsInteractions(AttemptStageData attemptStage, int removeLastCount){
-        List<AttemptQuestionData> allQuestions = new ArrayList<>();
-        allQuestions.addAll(attemptStage.getQuestions());
-        HashMap<String, List<Boolean>> allLawsUsage = basicLawsUsage(attemptStage);
-
-        allQuestions.sort(new QuestionOrderComparator());
-
-        if (removeLastCount > 0 && allQuestions.size() >= removeLastCount) {
-            allQuestions = allQuestions.subList(0, allQuestions.size() - removeLastCount);
-        }
-        /*
-        for(int i = 0; i < removeLastCount; i++){
-            if(allQuestions.size() > 0) {
-                allQuestions.remove(allQuestions.size() - 1);
-            }
-        } */
-
-        return getQuestionsLawConceptUsage(allQuestions, allLawsUsage);
+    private @NotNull List<AttemptQuestionData> getOrderedQuestions(@NotNull AttemptStageData attemptStage) {
+        return attemptStage.getQuestions().stream()
+                .sorted(Comparator.comparingLong(AttemptQuestionData::questionId))
+                .toList();
     }
 
-
-
-
-
-    private HashMap<String, List<Boolean>> basicLawsUsage(AttemptStageData attemptStage){
-        HashMap<String, List<Boolean>> allLawsUsage = new HashMap<>();
-
-        AttemptExerciseData exercise = attemptStage.getAttempt().exercise();
-        ExerciseStageData stage = attemptStage.getStage();
-
-        if (!stage.getLaws().isEmpty()) {
-            // получить целевые (target) законы из упражнения
-            for (ExerciseLawDto currentLaw : stage.getLaws()) {
-                if (currentLaw.getKind() == RoleInExercise.TARGETED)
-                    allLawsUsage.put(currentLaw.getName(), new ArrayList<>());
+    private @NotNull StageKnowledge getStageKnowledge(@NotNull ExerciseStageData stage, @NotNull Domain domain) {
+        var targets = new LinkedHashSet<DomainKnowledge>();
+        // получить целевые (target) законы из упражнения
+        for (var law : stage.getLaws()) {
+            if (law.getKind() == RoleInExercise.TARGETED) {
+                targets.add(domain.getLaw(law.getName()));
             }
         }
-        if (allLawsUsage.isEmpty()) {
-
+        targets.addAll(getExerciseStageSkillsWithImplied(stage.getSkills(), domain, RoleInExercise.TARGETED));
+        targets.remove(null);
+        var knowledge = domain.getKnowledge();
+        targets.retainAll(knowledge);
+        if (targets.isEmpty()) {
             // получить знания из домена (все подряд)
-            Domain domain = domainFactory.getDomain(exercise.domainId());
-
-            for (var knowledge : domain.getKnowledge()) {
-                allLawsUsage.put(knowledge.getName(), new ArrayList<>());
-            }
-        }
-
-
-        return allLawsUsage;
-    }
-
-    private HashMap<String, List<Boolean>> getQuestionsLawConceptUsage(List<AttemptQuestionData> allQuestions, HashMap<String, List<Boolean>> allLawsUsage) {
-        for (AttemptQuestionData currentQuestion : allQuestions) {
-            List<AttemptQuestionInteractionData> allInteractions = currentQuestion.interactions();
-            allInteractions.sort(new InteractionOrderComparator());
-
-            for (AttemptQuestionInteractionData currentInteraction : allInteractions) {
-
-                List<String> allViolations = currentInteraction.violatedKnowledge();
-                for (String currentViolation : allViolations) {
-
-                    if(allLawsUsage.containsKey(currentViolation)){
-                        allLawsUsage.get(currentViolation).add(Boolean.FALSE);
-                    }
-
+            for (var item : knowledge) {
+                if (!(item instanceof Skill skill) || skill.hasFlag(DomainItemFlag.VISIBLE_TO_TEACHER)) {
+                    targets.add(item);
                 }
+            }
+        }
 
-                List<String> allLaws = currentInteraction.appliedKnowledge();
-                for (String currentLaw : allLaws) {
+        // Remove explicitly denied laws from the set of considered laws.
+        targets.removeAll(getExerciseStageLawsWithImplied(stage.getLaws(), domain, RoleInExercise.FORBIDDEN));
+        var deniedSkills = new LinkedHashSet<Skill>();
+        for (var skill : getExerciseStageSkillsWithImplied(stage.getSkills(), domain, RoleInExercise.FORBIDDEN)) {
+            deniedSkills.add(skill);
+            deniedSkills.addAll(skill.getDescendants());
+        }
+        targets.removeAll(deniedSkills);
 
-                    if (allLawsUsage.containsKey(currentLaw)) {
-                        allLawsUsage.get(currentLaw).add(Boolean.TRUE);
-                    }
-
+        var skillTargets = new HashMap<String, Set<String>>();
+        for (var item : knowledge) {
+            if (item instanceof Skill skill && !deniedSkills.contains(skill)) {
+                var names = new HashSet<String>();
+                if (targets.contains(skill)) {
+                    names.add(skill.getName());
                 }
-
+                for (var parent : skill.getClosestVisibleParents()) {
+                    if (targets.contains(parent)) {
+                        names.add(parent.getName());
+                    }
+                }
+                if (!names.isEmpty()) {
+                    skillTargets.put(skill.getName(), names);
+                }
             }
-
         }
-
-        return allLawsUsage;
+        return new StageKnowledge(targets, deniedSkills, skillTargets);
     }
 
-    private HashMap<String, List<Boolean>> countDifference(HashMap<String, List<Boolean>> first, HashMap<String, List<Boolean>>second){
-        HashMap<String, List<Boolean>> result = new HashMap<>();
-
-        for(Map.Entry<String, List<Boolean>> entry : first.entrySet()) {
-            String key = entry.getKey();
-            List<Boolean> valueFirst = entry.getValue();
-            List<Boolean> valueSecond = second.get(key);
-
-            List<Boolean> resValue = new ArrayList<>();
-
-            if(valueFirst.size() == valueSecond.size()){
-                result.put(key, resValue);
-                continue;
+    private record StageKnowledge(@NotNull Set<DomainKnowledge> targets,
+                                  @NotNull Set<Skill> deniedSkills,
+                                  @NotNull Map<String, Set<String>> skillTargets) {
+        private void forEachObservation(@NotNull AttemptQuestionInteractionData answer,
+                                        @NotNull BiConsumer<String, Boolean> observe) {
+            if (answer.type() != InteractionType.SEND_RESPONSE) {
+                return;
+            }
+            if (skillTargets.isEmpty()) {
+                answer.violatedKnowledge().forEach(name -> observe.accept(name, false));
+                answer.appliedKnowledge().forEach(name -> observe.accept(name, true));
+                return;
             }
 
-            List<Boolean> longestArray = new ArrayList<>();
-            List<Boolean> shortestArray = new ArrayList<>();
-            if(valueFirst.size() > valueSecond.size()){
-                longestArray.addAll(valueFirst);
-                shortestArray.addAll(valueSecond);
-            }else {
-                longestArray.addAll(valueSecond);
-                shortestArray.addAll(valueFirst);
+            // Два частных навыка в одном ответе дают родителю одно наблюдение. Ошибка в любом из них важнее успеха.
+            var outcomes = new HashMap<String, Boolean>();
+            for (var name : answer.appliedKnowledge()) {
+                skillTargets.getOrDefault(name, Set.of()).forEach(target -> outcomes.put(target, true));
             }
-
-            for(int i = shortestArray.size(); i < longestArray.size(); i++){
-                resValue.add(longestArray.get(i));
+            for (var name : answer.violatedKnowledge()) {
+                skillTargets.getOrDefault(name, Set.of()).forEach(target -> outcomes.put(target, false));
             }
-
-            result.put(key, resValue);
-
+            outcomes.forEach(observe);
         }
-
-        return result;
     }
 
-
+    private @NotNull HashMap<String, List<Boolean>> collectUsage(@NotNull List<AttemptQuestionData> questions,
+                                                                @NotNull StageKnowledge knowledge) {
+        var usage = new LinkedHashMap<String, List<Boolean>>();
+        for (var target : knowledge.targets()) {
+            usage.put(target.getName(), new ArrayList<>());
+        }
+        // Студент может вернуться к ранее выданному вопросу. Для оценки важен порядок ответов.
+        questions.stream()
+                .flatMap(question -> question.interactions().stream())
+                .sorted(Comparator.comparingLong(AttemptQuestionInteractionData::interactionId))
+                .forEach(answer -> knowledge.forEachObservation(answer, (name, correct) -> {
+                    var history = usage.get(name);
+                    if (history != null) {
+                        history.add(correct);
+                    }
+                }));
+        return usage;
+    }
 
     protected SearchDirections countLawsSearchDirections(HashMap<String, List<Boolean>> difference){
 
@@ -680,27 +593,4 @@ public class    GradeConfidenceBaseStrategy extends StrategyBase {
 
         return conceptUsageToAnalise;
     }
-
-    static class QuestionOrderComparator implements Comparator<AttemptQuestionData> {
-        @Override
-        public int compare(AttemptQuestionData a, AttemptQuestionData b) {
-            return Long.compare(a.questionId(), b.questionId());
-        }
-    }
-
-    static class InteractionOrderComparator implements Comparator<AttemptQuestionInteractionData> {
-        @Override
-        public int compare(AttemptQuestionInteractionData a, AttemptQuestionInteractionData b) {
-            return Integer.compare(a.orderNumber(), b.orderNumber());
-        }
-    }
-
-    static class LawGradeComparator implements Comparator<Pair<String, Float>> {
-        @Override
-        public int compare(Pair<String, Float> a, Pair<String, Float> b) {
-            return a.getSecond().compareTo(b.getSecond());
-        }
-    }
-
-
 }

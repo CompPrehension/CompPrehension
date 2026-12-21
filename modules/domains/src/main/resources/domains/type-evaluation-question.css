@@ -68,6 +68,16 @@
     cursor: not-allowed;
 }
 
+/* Выбранный тип остаётся виден, пока студент уточняет причину ответа. */
+fieldset:disabled .comp-ph-typed-expr .comp-ph-expr-slot > .dropdown-toggle {
+    color: var(--bs-body-color);
+    opacity: 1;
+}
+
+fieldset:disabled .comp-ph-typed-expr .comp-ph-expr-slot > .dropdown-toggle::after {
+    display: none;
+}
+
 .comp-ph-typed-expr .comp-ph-expr-part.solved > .comp-ph-expr-slot > .dropdown-toggle {
     color: #198754;
     font-weight: 600;

@@ -12,7 +12,6 @@ import org.vstu.compprehension.businesslogic.Law;
 import org.vstu.compprehension.businesslogic.QuestionRequest;
 import org.vstu.compprehension.businesslogic.Skill;
 import org.vstu.compprehension.businesslogic.domains.Domain;
-import org.vstu.compprehension.businesslogic.settings.SettingsType;
 import org.vstu.compprehension.data.exerciseattempt.AttemptQuestionData;
 import org.vstu.compprehension.data.exerciseattempt.AttemptStageData;
 import org.vstu.compprehension.data.exercise.ExerciseAttemptWithQuestionsData;
@@ -22,17 +21,6 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public abstract class StrategyBase implements AbstractStrategy {
-
-    private final @NotNull SettingsType<?> settingsType;
-
-    protected StrategyBase(@NotNull SettingsType<?> settingsType) {
-        this.settingsType = settingsType;
-    }
-
-    @Override
-    public @NotNull SettingsType<?> getSettingsType() {
-        return settingsType;
-    }
 
     @NotNull
     protected List<Concept> filterExerciseStageConcepts(

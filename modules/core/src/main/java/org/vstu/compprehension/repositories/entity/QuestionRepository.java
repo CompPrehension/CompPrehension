@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.vstu.compprehension.data.question.BackendFactData;
+import org.vstu.compprehension.enums.AttemptStatus;
 import org.vstu.compprehension.enums.QuestionType;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -15,6 +16,17 @@ import java.util.Optional;
 
 @Repository
 public interface QuestionRepository extends JpaRepository<QuestionEntity, Long> {
+
+    // Для вопроса вне попытки блокируется только сам вопрос.
+    @Query(value = """
+            select a.attempt_status from question q
+            left join exercise_attempt a on a.id = q.exercise_attempt_id
+            where q.id = :questionId for update
+            """, nativeQuery = true)
+    Optional<Integer> lockQuestionAndAttempt(@Param("questionId") long questionId);
+
+    @Query("select a.attemptStatus from QuestionEntity q join q.exerciseAttempt a where q.id = :questionId")
+    Optional<AttemptStatus> findAttemptStatus(@Param("questionId") long questionId);
 
     @Query("""
             select q from QuestionEntity q

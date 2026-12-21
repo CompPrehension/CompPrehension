@@ -34,6 +34,9 @@ class TypeEvaluationArithmeticTreeTest {
             "py_add,     t_bool,     t_bool, t_int",
             "py_add,     t_str,      t_str, t_str",
             "py_mul,     t_int,      t_list_int, t_list_int",
+            "py_mul,     t_list_int, t_bool, t_list_int",
+            "py_mul,     t_bool,     t_str, t_str",
+            "py_mul,     t_list_int, t_float, t_error",
             "py_add,     t_str,      t_int, t_error",
     })
     void answerByTypingRuleIsCorrect(String operation, String left, String right, String answer) {
@@ -76,6 +79,53 @@ class TypeEvaluationArithmeticTreeTest {
                 var E = obj op : py_add { hasOperand<OperandPlacement:left>(x); hasOperand<OperandPlacement:right>(y); }
                 var T = %s
                 """.formatted(left, right, answer);
+
+        // Act.
+        var verdict = judgeSituation(situation);
+
+        // Assert.
+        assertEquals(expected, verdict.result());
+    }
+
+    /** Повторение кортежа сохраняет порядок типов каждой копии, а при неизвестном множителе точная форма не выводится. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "one        | t_int  | intValue = 2;       | seq | n   | two             | CORRECT",
+            "one        | t_int  | intValue = 2;       | seq | n   | one             | ERROR",
+            "one        | t_int  | intValue = 3;       | n   | seq | three           | CORRECT",
+            "pair       | t_int  | intValue = 2;       | seq | n   | twice           | CORRECT",
+            "pair       | t_int  | intValue = 2;       | seq | n   | reordered       | ERROR",
+            "pair       | t_int  | intValue = 0;       | seq | n   | emptyTuple      | CORRECT",
+            "pair       | t_int  | intValue = -1;      | seq | n   | emptyTuple      | CORRECT",
+            "pair       | t_int  | ''                  | seq | n   | twice           | NULL",
+            "pair       | t_bool | isTruthy = true;    | seq | n   | pair            | CORRECT",
+            "pair       | t_bool | isTruthy = false;   | n   | seq | emptyTuple      | CORRECT",
+            "emptyTuple | t_int  | intValue = 4;       | seq | n   | emptyTuple      | CORRECT",
+            "pair       | t_int  | intValue = 1000000; | seq | n   | twice           | ERROR",
+            "one        | t_int  | intValue = 2;       | seq | n   | t_tuple_str_int | NULL"
+    })
+    void tupleRepetitionKeepsEveryCopyInOrder(@NotNull String sequence, @NotNull String factorType,
+                                              @NotNull String value, @NotNull String left, @NotNull String right,
+                                              @NotNull String answer, @NotNull BranchResult expected) {
+        // Arrange.
+        var situation = TYPES + """
+                obj p0 : TuplePosition { index = 0; }
+                obj p1 : TuplePosition { index = 1; }
+                obj p2 : TuplePosition { index = 2; }
+                obj p3 : TuplePosition { index = 3; }
+                obj p4 : TuplePosition { index = 4; }
+                obj emptyTuple : py_tuple { endPosition(p0); }
+                obj one : py_tuple { endPosition(p1); itemType<0>(t_int); }
+                obj two : py_tuple { endPosition(p2); itemType<0>(t_int); itemType<1>(t_int); }
+                obj three : py_tuple { endPosition(p3); itemType<0>(t_int); itemType<1>(t_int); itemType<2>(t_int); }
+                obj pair : py_tuple { endPosition(p2); itemType<0>(t_int); itemType<1>(t_str); }
+                obj twice : py_tuple { endPosition(p4); itemType<0>(t_int); itemType<1>(t_str); itemType<2>(t_int); itemType<3>(t_str); }
+                obj reordered : py_tuple { endPosition(p4); itemType<0>(t_int); itemType<1>(t_int); itemType<2>(t_str); itemType<3>(t_str); }
+                obj seq : Variable { hasType(%s); }
+                obj n : Literal { hasType(%s); %s }
+                var E = obj op : py_mul { hasOperand<OperandPlacement:left>(%s); hasOperand<OperandPlacement:right>(%s); }
+                var T = %s
+                """.formatted(sequence, factorType, value, left, right, answer);
 
         // Act.
         var verdict = judgeSituation(situation);

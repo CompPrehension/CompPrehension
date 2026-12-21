@@ -1,6 +1,7 @@
 package org.vstu.compprehension.services;
 
 import org.jetbrains.annotations.NotNull;
+import org.vstu.compprehension.businesslogic.strategies.StrategyDecision;
 import org.jetbrains.annotations.Nullable;
 import org.vstu.compprehension.data.question.*;
 import org.vstu.compprehension.enums.Language;
@@ -13,6 +14,11 @@ import java.util.Optional;
 
 public interface QuestionDataService {
      QuestionData generateQuestion(long exerciseAttemptId);
+
+     /** Индекс этапа для каждого вопроса при генерации целой попытки без ответов. */
+     int @NotNull [] getPlannedQuestionStageIndexes(long exerciseAttemptId);
+
+     @NotNull QuestionData generateQuestionForStage(long exerciseAttemptId, int stageIndex);
 
      QuestionData generateQuestion(int questionMetadataId, Language lang);
 
@@ -28,12 +34,14 @@ public interface QuestionDataService {
 
      void updateStateFacts(long questionId, @Nullable List<BackendFactData> stateFacts);
 
-     void gradeInteraction(long interactionId, float grade);
+     void gradeInteraction(long interactionId, @NotNull StrategyDecision decision);
 
      /** Записать ответ студента на уточняющий вопрос взаимодействия: идентификатор выбранного рассуждения, без него — другая причина. */
      void answerClarification(long interactionId, @Nullable Integer chosenReasoning);
 
      QuestionData getQuestion(Long questionId);
+
+     @NotNull QuestionData getQuestionForClarification(long questionId);
 
      QuestionData getSolvedQuestion(Long questionId);
 

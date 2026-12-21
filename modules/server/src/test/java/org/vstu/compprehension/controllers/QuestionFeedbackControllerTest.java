@@ -8,9 +8,11 @@ import org.vstu.compprehension.enums.Language;
 import org.vstu.compprehension.frontend.ExerciseAttemptFrontendService;
 import org.vstu.compprehension.frontend.dto.AnswerDto;
 import org.vstu.compprehension.frontend.dto.InteractionDto;
+import org.vstu.compprehension.frontend.dto.feedback.FeedbackDto;
 import org.vstu.compprehension.infrastructure.TestData;
 import tools.jackson.databind.ObjectMapper;
 
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -49,8 +51,8 @@ class QuestionFeedbackControllerTest extends AbstractAuthorizationTest {
         var bankQuestion = TestData.ExpressionBank.PARENTHESES_AND_UNARY_MINUS;
         var question = service.generateQuestionByMetadata(bankQuestion.metadataId(), Language.ENGLISH);
         var answerId = bankQuestion.operatorAt(1);
-        var mistake = service.addQuestionAnswer(new InteractionDto(question.getQuestionId(),
-                new AnswerDto[] { new AnswerDto(answerId, answerId, true, null) }));
+        var mistake = assertInstanceOf(FeedbackDto.class, service.addQuestionAnswer(new InteractionDto(
+                question.getQuestionId(), new AnswerDto[] { new AnswerDto(answerId, answerId, true, null) })));
         var violated = mistake.getMessages()[0].getKnowledge().getFirst().getName();
 
         // Act.

@@ -51,12 +51,12 @@ export const QuestionComponent = observer((props: QuestionComponentProps) => {
     ].join(' ');
 
     // Until the first answer is accepted the trace comes with the question, afterwards with the feedback.
-    const trace = getFeedback()?.trace ?? (getAnswers().length === 0 ? question.initialTrace : null);
+    const trace = getFeedback()?.trace ?? (getAnswers().length === 0 || isQuestionFreezed ? question.initialTrace : null);
 
     return (
-        <div className={wrapperClassName}>
+        <fieldset className={wrapperClassName} disabled={isQuestionFreezed || isFeedbackLoading}>
             {questonComponent}
             {question.options.showTrace && <SolutionTraceComponent trace={trace} />}
-        </div>
+        </fieldset>
     );
 })

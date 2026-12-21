@@ -27,7 +27,7 @@ export const Pagination = observer(() => {
     const offset = Math.floor(middleSliceSize / 2)
 
     return (
-        <div className="d-flex justify-content-center">
+        <div className="d-flex justify-content-center" inert={exerciseStore.currentQuestion.isRequestPending}>
             <BootstrapPagination className="p-3" style={{ marginBottom: '0 !important' }}>
                 {/* Show simple navigation for small question numbers*/}
                 <Optional isVisible={questionIds.length <= maxNumbersInRow}>

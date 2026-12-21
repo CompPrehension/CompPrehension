@@ -92,8 +92,7 @@ public class QuestionData {
     public @NotNull Optional<QuestionInteractionData> findInteractionAwaitingClarification() {
         return interactions.isEmpty() ? Optional.empty()
                 : Optional.of(interactions.getLast())
-                        .filter(interaction -> interaction.getClarification() != null
-                                && !interaction.getClarification().isAnswered());
+                        .filter(QuestionInteractionData::isAwaitingClarification);
     }
 
     public int correctInteractionsCount() {

@@ -57,6 +57,16 @@ public class ExerciseAttemptDataRepository {
 
     @Transactional(readOnly = true)
     public @NotNull ExerciseAttemptWithQuestionsData getAttemptWithQuestions(long attemptId) {
+        return getAttemptWithQuestions(attemptId, List.of());
+    }
+
+    @Transactional(readOnly = true)
+    public @NotNull List<Long> findUnansweredInteractionIds(long attemptId, long currentId) {
+        return interactionRepository.findUnansweredInteractionIds(attemptId, currentId);
+    }
+
+    @Transactional(readOnly = true)
+    public @NotNull ExerciseAttemptWithQuestionsData getAttemptWithQuestions(long attemptId, @NotNull List<Long> evaluating) {
         var attempt = exerciseAttemptRepository.findById(attemptId)
                 .orElseThrow(() -> new NoSuchElementException("Exercise attempt " + attemptId + " not found"));
         var exerciseData = attempt.getExerciseSnapshot();
@@ -66,7 +76,7 @@ public class ExerciseAttemptDataRepository {
 
         var interactionRows = questionIds.isEmpty()
                 ? List.<InteractionRow>of()
-                : interactionRepository.findRowsByQuestionIdIn(questionIds);
+                : interactionRepository.findRowsByQuestionIdIn(questionIds, evaluating);
 
         Map<Long, List<AttemptQuestionInteractionData>> interactionsByQuestion = interactionRows.stream()
                 .collect(Collectors.groupingBy(
@@ -79,7 +89,15 @@ public class ExerciseAttemptDataRepository {
                 .toList();
 
         return new ExerciseAttemptWithQuestionsData(
-                attempt.getId(), attempt.getUser().getId(), exerciseData, questionsData);
+                attempt.getId(), attempt.getUser().getId(), exerciseData, questionsData,
+                attempt.getPassedStageGrades() == null ? Map.of() : Map.copyOf(attempt.getPassedStageGrades()));
+    }
+
+    @Transactional
+    public void savePassedStageGrades(long attemptId, @NotNull Map<Integer, Float> grades) {
+        var attempt = exerciseAttemptRepository.findById(attemptId).orElseThrow();
+        attempt.setPassedStageGrades(Map.copyOf(grades));
+        exerciseAttemptRepository.saveAndFlush(attempt);
     }
 
     @Transactional(readOnly = true)
@@ -90,6 +108,7 @@ public class ExerciseAttemptDataRepository {
         var exercise = attempt.getExercise();
         return new AttemptGenerationContextData(
                 attempt.getId(),
+                attempt.getAttemptStatus(),
                 attempt.getExerciseSnapshot().domainId(),
                 exercise.getOptions(),
                 attempt.getUser().getPreferred_language());
@@ -169,7 +188,7 @@ public class ExerciseAttemptDataRepository {
 
         exerciseAttemptRepository.save(attempt);
         return new AttemptSummaryData(attempt.getId(), userId, exerciseId, courseId,
-                AttemptStatus.INCOMPLETE, List.of());
+                AttemptStatus.INCOMPLETE, null, List.of());
     }
 
     /**
@@ -207,13 +226,14 @@ public class ExerciseAttemptDataRepository {
                 row.getExerciseId(),
                 row.getCourseId(),
                 row.getStatus(),
+                row.getStatus() == AttemptStatus.INCOMPLETE ? null : (float) getFinalGrade(row.getAttemptId()),
                 exerciseAttemptRepository.findNonSupplementaryQuestionIds(row.getAttemptId()));
     }
 
     private static @NotNull AttemptQuestionInteractionData toInteractionData(@NotNull InteractionRow row) {
         var reasonings = row.getReasonings();
         var chosen = row.getChosenReasoning();
-        var counted = new CountedKnowledgeData(row.getIsCorrect(), reasonings, chosen);
+        var counted = new CountedKnowledgeData(row.getIsCorrect(), reasonings, chosen, row.getClarificationAnswered());
         return new AttemptQuestionInteractionData(
                 row.getInteractionId(),
                 row.getOrderNumber() == null ? 0 : row.getOrderNumber(),

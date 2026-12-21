@@ -16,7 +16,6 @@ import org.vstu.compprehension.frontend.dto.ExerciseSkillDto;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 @AllArgsConstructor
 @Value
@@ -27,11 +26,7 @@ import java.util.Map;
 public class ExerciseStageData implements Serializable {
     @NotNull String strategyId;
 
-    // Тип настроек знает только стратегия этапа: здесь они хранятся как есть.
-    @Builder.Default
-    @NotNull Map<String, Object> strategySettings = Map.of();
-
-    /** Сколько вопросов задать на этапе; стратегия может закончить этап раньше. */
+    /** Сколько вопросов нужно завершить на этапе, если стратегия не закончила его раньше. */
     @Builder.Default
     int numberOfQuestions = 5;
 

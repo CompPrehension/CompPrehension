@@ -3,6 +3,7 @@ package org.vstu.compprehension.tools;
 import lombok.RequiredArgsConstructor;
 import org.vstu.compprehension.enums.AttemptStatus;
 import org.vstu.compprehension.data.exercise.ExerciseOptionsData;
+import org.vstu.compprehension.data.exercise.reaction.AnswerReactionSettings;
 import org.vstu.compprehension.data.exercise.ExerciseStageData;
 import org.vstu.compprehension.data.exerciseattempt.AttemptExerciseData;
 import lombok.SneakyThrows;
@@ -74,7 +75,7 @@ public class LoqiBuilder extends AbstractIntegrationTest {
         exercise.setTags("");
         exercise.setOptions(new ExerciseOptionsData(null, true,
                 true, true, true, true,
-                7, null, null, null));
+                7, null, null, AnswerReactionSettings.DEFAULT));
         exercise.setName("test");
         exercise.setStages(Collections.singletonList(ExerciseStageData.builder().strategyId("StaticStrategy").build()));
         exercise.getStages().getFirst();
@@ -82,7 +83,7 @@ public class LoqiBuilder extends AbstractIntegrationTest {
         attempt = new ExerciseAttemptEntity();
         attempt.setQuestions(List.of());
         attempt.setExercise(exercise);
-        attempt.setExerciseSnapshot(new AttemptExerciseData(exercise.getDomainId(), exercise.getStages(), List.of(), null));
+        attempt.setExerciseSnapshot(new AttemptExerciseData(exercise.getDomainId(), exercise.getStages(), List.of(), AnswerReactionSettings.DEFAULT));
         attempt.setAttemptStatus(AttemptStatus.INCOMPLETE);
         attempt.setUser(userRepository.findAll().iterator().next());
         exerciseAttemptRepository.save(attempt);

@@ -2,6 +2,7 @@ package org.vstu.compprehension.domain;
 
 import org.vstu.compprehension.enums.AttemptStatus;
 import org.vstu.compprehension.data.exercise.ExerciseOptionsData;
+import org.vstu.compprehension.data.exercise.reaction.AnswerReactionSettings;
 import org.vstu.compprehension.data.exercise.ExerciseStageData;
 import org.vstu.compprehension.data.exerciseattempt.AttemptExerciseData;
 import org.vstu.compprehension.data.question.AnswerData;
@@ -78,7 +79,7 @@ public class ExpressionDTDomainMetadataValidationTest extends AbstractIntegratio
         exercise.setTags("");
         exercise.setOptions(new ExerciseOptionsData(null, true,
                 true, true, true,
-                true, 7, null, null, null));
+                true, 7, null, null, AnswerReactionSettings.DEFAULT));
         exercise.setName("test");
         exercise.setStages(Collections.singletonList(ExerciseStageData.builder().strategyId("StaticStrategy").build()));
         exercise.getStages().getFirst();
@@ -86,7 +87,7 @@ public class ExpressionDTDomainMetadataValidationTest extends AbstractIntegratio
         attempt = new ExerciseAttemptEntity();
         attempt.setQuestions(List.of());
         attempt.setExercise(exercise);
-        attempt.setExerciseSnapshot(new AttemptExerciseData(exercise.getDomainId(), exercise.getStages(), List.of(), null));
+        attempt.setExerciseSnapshot(new AttemptExerciseData(exercise.getDomainId(), exercise.getStages(), List.of(), AnswerReactionSettings.DEFAULT));
         attempt.setAttemptStatus(AttemptStatus.INCOMPLETE);
         attempt.setUser(userRepository.findAll().iterator().next());
         exerciseAttemptRepository.save(attempt);

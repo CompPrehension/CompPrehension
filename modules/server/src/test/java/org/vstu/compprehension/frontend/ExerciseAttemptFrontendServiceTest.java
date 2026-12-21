@@ -3,15 +3,23 @@ package org.vstu.compprehension.frontend;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.vstu.compprehension.data.exercise.reaction.AnswerReactionSettings;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.transaction.annotation.Transactional;
 import org.vstu.compprehension.authorization.TestUserService;
+import org.vstu.compprehension.businesslogic.QuestionRequest;
+import org.vstu.compprehension.businesslogic.domains.DomainFactory;
+import org.vstu.compprehension.businesslogic.storage.QuestionBank;
 import org.vstu.compprehension.businesslogic.strategies.AbstractStrategyFactory;
 import org.vstu.compprehension.data.exercise.ExerciseStageData;
 import org.vstu.compprehension.data.exerciseattempt.AttemptQuestionData;
@@ -20,15 +28,21 @@ import org.vstu.compprehension.services.ExerciseAttemptDataService;
 import org.vstu.compprehension.services.QuestionDataService;
 import org.vstu.compprehension.data.questionoptions.MultiChoiceOptionsData;
 import org.vstu.compprehension.entities.ExerciseEntity;
+import org.vstu.compprehension.entities.InteractionEntity;
 import org.vstu.compprehension.enums.AttemptStatus;
 import org.vstu.compprehension.enums.Decision;
 import org.vstu.compprehension.enums.Language;
 import org.vstu.compprehension.frontend.dto.AnswerDto;
 import org.vstu.compprehension.frontend.dto.InteractionDto;
 import org.vstu.compprehension.frontend.dto.SupplementaryQuestionDto;
+import org.vstu.compprehension.frontend.dto.feedback.AnswerResultDto;
+import org.vstu.compprehension.frontend.dto.feedback.AnswerResultDto.AwaitingClarification;
 import org.vstu.compprehension.frontend.dto.feedback.ClarificationAnswerDto;
 import org.vstu.compprehension.frontend.dto.feedback.ClarificationDto;
 import org.vstu.compprehension.data.question.Assumption;
+import org.vstu.compprehension.data.question.QuestionData;
+import org.vstu.compprehension.repositories.data.ExerciseAttemptDataRepository;
+import org.vstu.compprehension.repositories.data.QuestionDataRepository;
 import org.vstu.compprehension.data.question.InteractionReasoningData;
 import org.vstu.compprehension.frontend.dto.feedback.FeedbackDto;
 import org.vstu.compprehension.frontend.dto.question.MatchingQuestionDto;
@@ -68,6 +82,8 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
     @Autowired private AbstractStrategyFactory strategyFactory;
     @Autowired private ExerciseAttemptDataService attemptDataService;
     @Autowired private QuestionDataService questionDataService;
+    @Autowired private ExerciseAttemptDataRepository attemptRepository;
+    @Autowired private QuestionDataRepository questionRepository;
     @PersistenceContext private EntityManager entityManager;
 
     @AfterEach
@@ -198,6 +214,23 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
                 Arrays.stream(attempt.getQuestionIds()).map(id -> service.getQuestion(id).getQuestionMetadataId()).distinct().count());
     }
 
+    /** В отладочной попытке вопросы распределяются по этапам плана даже без ответов студента. */
+    @Test
+    void debugAttemptGeneratesQuestionsForEachPlannedStageWithoutAnswers() {
+        // Arrange.
+        setExpressionStages(1, 1);
+        TestUserService.actAs(TestData.Users.GLOBAL_STUDENT_ID);
+
+        // Act.
+        var attempt = service.createSolvedExerciseAttempt(TestData.Exercises.EXPRESSION_DT_ID, TestData.Users.GLOBAL_STUDENT_ID, null);
+
+        // Assert.
+        var stageIndexes = attemptDataService.getAttemptWithQuestions(attempt.getAttemptId()).questions().stream()
+                .map(AttemptQuestionData::stageIndex)
+                .toList();
+        assertEquals(List.of(0, 1), stageIndexes);
+    }
+
     /** Владельцу открыты и попытка, и её вопрос. */
     @Test
     void ensureCanAccessAllowsAttemptOwner() {
@@ -231,6 +264,63 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         assertEquals(bankQuestion.steps() + 1, question.getAnswers().length);
         assertFalse(question.getText().isBlank());
         assertArrayEquals(new Long[] { question.getQuestionId() }, service.getExerciseAttempt(attempt.getAttemptId()).getQuestionIds());
+    }
+
+    /** Последний подходящий вопрос выдаётся студенту, а заявка на пополнение банка сохраняется независимо от выдачи. */
+    @Test
+    void lastAvailableQuestionTriggersBankReplenishment(@Autowired @NotNull JdbcTemplate jdbc) {
+        // Arrange.
+        TestUserService.actAs(TestData.Users.GLOBAL_STUDENT_ID);
+        // Заявка в отдельной транзакции должна видеть уже созданную попытку.
+        TestTransaction.end();
+        long attemptId = service.createExerciseAttempt(TestData.Exercises.TYPE_EVALUATION_ID,
+                TestData.Users.GLOBAL_STUDENT_ID, null).getAttemptId();
+        try {
+            TestTransaction.start();
+            var exercise = entityManager.find(ExerciseEntity.class, TestData.Exercises.TYPE_EVALUATION_ID);
+            exercise.getOptions().setGeneratorThreshold(1);
+            entityManager.flush();
+
+            // Act.
+            var question = service.generateQuestion(attemptId);
+            TestTransaction.end();
+
+            // Assert.
+            assertEquals(TestData.TypeEvaluationBank.GRADE_COUNT_METADATA_ID, question.getQuestionMetadataId());
+            assertEquals(1, jdbc.queryForObject(
+                    "select count(*) from question_generation_requests where exercise_attempt_id = ?", Integer.class, attemptId));
+        } finally {
+            if (TestTransaction.isActive()) {
+                TestTransaction.end();
+            }
+            jdbc.update("delete from question_generation_requests where exercise_attempt_id = ?", attemptId);
+            jdbc.update("delete from exercise_attempt where id = ?", attemptId);
+        }
+    }
+
+    /** Банк понижает приоритет задания с уже отработанными навыками даже при совпадении законов. */
+    @Test
+    void bankPrefersFewerRepeatedSkillsWhenLawsAreTheSame(@Autowired @NotNull QuestionBank bank,
+                                                          @Autowired @NotNull DomainFactory domains) {
+        // Arrange.
+        TestUserService.actAs(TestData.Users.GLOBAL_STUDENT_ID);
+        var attempt = service.createExerciseAttempt(TestData.Exercises.EXPRESSION_DT_ID, TestData.Users.GLOBAL_STUDENT_ID, null);
+        var previous = TestData.ExpressionBank.ASSIGN_UNARY_MINUS_PLUS;
+        var content = questionDataService.generateQuestion(previous.metadataId(), Language.ENGLISH).getContent();
+        questionRepository.save(QuestionData.of(content), null, attempt.getAttemptId(), 0);
+        var domain = domains.getDomain(TestData.Exercises.DOMAIN_ID);
+        // Из двух кандидатов (i & -i) повторяет оба навыка выбора операнда, byte % 10 + '0' — только один.
+        var request = QuestionRequest.builder().domainShortname(domain.getDomainId()).exerciseAttemptId(attempt.getAttemptId())
+                .stepsMin(3).stepsMax(3).complexity(0.1f)
+                .deniedQuestionMetaIds(List.of(TestData.ExpressionBank.MEMBER_ACCESS_PLUS.metadataId()))
+                .targetSkills(List.of(domain.getSkill("central_operand_needed"), domain.getSkill("nearest_operand_needed")))
+                .build();
+
+        // Act.
+        var result = bank.searchQuestions(request, 1, 0, 0);
+
+        // Assert.
+        assertEquals(TestData.ExpressionBank.MODULO_PLUS.metadataId(), result.getQuestions().getFirst().getId());
     }
 
     /** Второй вопрос попытки берётся из других метаданных. */
@@ -311,12 +401,11 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         var lengthAsInt = new AnswerDto(TestData.TypeEvaluationBank.LEN_SLOT, TestData.TypeEvaluationBank.INT_TYPE, true, null);
 
         // Act.
-        var feedback = service.addQuestionAnswer(new InteractionDto(question.getQuestionId(), new AnswerDto[] { lengthAsInt }));
+        var clarification = clarificationOf(service.addQuestionAnswer(new InteractionDto(question.getQuestionId(), new AnswerDto[] { lengthAsInt })));
 
         // Assert.
-        assertTrue(feedback.isCorrect());
         assertEquals(Set.of("rule", "name_confused + argument_type", "name_confused + inapplicable_call_gives_result"),
-                offeredHypotheses(question.getQuestionId(), feedback));
+                offeredHypotheses(question.getQuestionId(), clarification));
     }
 
     /** Верный первый оператор. */
@@ -328,7 +417,7 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         var question = attemptlessQuestion(bankQuestion);
 
         // Act.
-        var feedback = service.addQuestionAnswer(interaction(question, bankQuestion.operatorAt(0)));
+        var feedback = feedbackOf(service.addQuestionAnswer(interaction(question, bankQuestion.operatorAt(0))));
 
         // Assert.
         assertTrue(feedback.isCorrect());
@@ -350,7 +439,7 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         var question = attemptlessQuestion(bankQuestion);
 
         // Act.
-        var feedback = service.addQuestionAnswer(interaction(question, bankQuestion.operatorAt(1)));
+        var feedback = feedbackOf(service.addQuestionAnswer(interaction(question, bankQuestion.operatorAt(1))));
 
         // Assert.
         assertFalse(feedback.isCorrect());
@@ -372,7 +461,7 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         var question = attemptlessQuestion(bankQuestion);
 
         // Act.
-        var feedback = service.addQuestionAnswer(interaction(question, bankQuestion.endEvaluationAnswerId()));
+        var feedback = feedbackOf(service.addQuestionAnswer(interaction(question, bankQuestion.endEvaluationAnswerId())));
 
         // Assert.
         assertFalse(feedback.isCorrect());
@@ -410,11 +499,11 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         TestUserService.actAs(TestData.Users.GLOBAL_EXERCISE_AUTHOR_ID);
         var bankQuestion = TestData.ExpressionBank.ASSIGN_UNARY_MINUS_PLUS;
         var question = attemptlessQuestion(bankQuestion);
-        var afterFirst = service.addQuestionAnswer(interaction(question, bankQuestion.operatorAt(0)));
+        var afterFirst = feedbackOf(service.addQuestionAnswer(interaction(question, bankQuestion.operatorAt(0))));
 
         // Act.
-        var feedback = service.addQuestionAnswer(
-                interaction(question, afterFirst.getCorrectAnswers(), bankQuestion.operatorAt(2)));
+        var feedback = feedbackOf(service.addQuestionAnswer(
+                interaction(question, afterFirst.getCorrectAnswers(), bankQuestion.operatorAt(2))));
 
         // Assert.
         assertFalse(feedback.isCorrect());
@@ -431,15 +520,15 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         TestUserService.actAs(TestData.Users.GLOBAL_EXERCISE_AUTHOR_ID);
         var bankQuestion = TestData.ExpressionBank.ASSIGN_UNARY_MINUS_PLUS;
         var question = attemptlessQuestion(bankQuestion);
-        var afterFirst = service.addQuestionAnswer(interaction(question, bankQuestion.operatorAt(0)));
-        var afterSecond = service.addQuestionAnswer(
-                interaction(question, afterFirst.getCorrectAnswers(), bankQuestion.operatorAt(1)));
+        var afterFirst = feedbackOf(service.addQuestionAnswer(interaction(question, bankQuestion.operatorAt(0))));
+        var afterSecond = feedbackOf(service.addQuestionAnswer(
+                interaction(question, afterFirst.getCorrectAnswers(), bankQuestion.operatorAt(1))));
         resetPersistenceContext();
 
         // Act.
         var reloaded = service.getQuestion(question.getQuestionId());
-        var mistake = service.addQuestionAnswer(
-                interaction(question, reloaded.getResponses(), bankQuestion.endEvaluationAnswerId()));
+        var mistake = feedbackOf(service.addQuestionAnswer(
+                interaction(question, reloaded.getResponses(), bankQuestion.endEvaluationAnswerId())));
 
         // Assert.
         assertAnswerIds(afterSecond, bankQuestion.operatorAt(0), bankQuestion.operatorAt(1));
@@ -510,8 +599,9 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         assertAnswerIds(feedback, bankQuestion.evaluationOrder());
         var reloaded = service.getQuestion(question.getQuestionId());
         assertEquals(bankQuestion.steps(), reloaded.getResponses().length);
-        assertTrue(reloaded.getFeedback().isCorrect());
-        assertEquals(0, reloaded.getFeedback().getStepsLeft());
+        var result = feedbackOf(reloaded.getFeedback());
+        assertTrue(result.isCorrect());
+        assertEquals(0, result.getStepsLeft());
     }
 
     /** Подсказка после ошибки начинает с верного шага. */
@@ -547,8 +637,8 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
                 TestData.TypeEvaluationBank.LIST_INT_TYPE, true, null);
 
         // Act.
-        var feedback = service.addQuestionAnswer(
-                new InteractionDto(question.getQuestionId(), new AnswerDto[] { lengthAsList }));
+        var feedback = feedbackOf(service.addQuestionAnswer(
+                new InteractionDto(question.getQuestionId(), new AnswerDto[] { lengthAsList })));
 
         // Assert.
         assertFalse(feedback.isCorrect());
@@ -602,14 +692,14 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         var lengthAsInt = new AnswerDto(TestData.TypeEvaluationBank.LEN_SLOT, TestData.TypeEvaluationBank.INT_TYPE, true, null);
 
         // Act.
-        var feedback = service.addQuestionAnswer(new InteractionDto(question.getQuestionId(), new AnswerDto[] { lengthAsInt }));
+        var feedback = feedbackOf(service.addQuestionAnswer(new InteractionDto(question.getQuestionId(), new AnswerDto[] { lengthAsInt })));
 
         // Assert.
         var expectedTrace = new String[] { "<code>len(grades)</code> вычислено: значение <code>3</code>, тип <code>int</code>" };
         assertArrayEquals(new String[0], question.getInitialTrace());
         assertArrayEquals(expectedTrace, feedback.getTrace());
         resetPersistenceContext();
-        assertArrayEquals(expectedTrace, service.getQuestion(question.getQuestionId()).getFeedback().getTrace());
+        assertArrayEquals(expectedTrace, feedbackOf(service.getQuestion(question.getQuestionId()).getFeedback()).getTrace());
     }
 
     // ---- уточняющий вопрос о рассуждении студента ----
@@ -622,13 +712,11 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         var question = typeEvaluationQuestion();
 
         // Act.
-        var feedback = answerIntegerForTrueDivision(question);
+        var clarification = answerIntegerForTrueDivision(question);
 
         // Assert.
-        assertFalse(feedback.isCorrect());
-        assertNotNull(feedback.getClarification());
-        assertFalse(feedback.getClarification().prompt().isBlank());
-        assertEquals(Set.of("operand_type", "foreign_semantics"), offeredHypotheses(question.getQuestionId(), feedback));
+        assertFalse(clarification.prompt().isBlank());
+        assertEquals(Set.of("operand_type", "foreign_semantics"), offeredHypotheses(question.getQuestionId(), clarification));
     }
 
     /** Уточнение без ответа возвращается с перезагруженным вопросом, чтобы студент не пропустил его. */
@@ -637,14 +725,19 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         // Arrange.
         TestUserService.actAs(TestData.Users.GLOBAL_EXERCISE_AUTHOR_ID);
         var question = typeEvaluationQuestion();
-        var asked = answerIntegerForTrueDivision(question).getClarification();
+        var asked = answerIntegerForTrueDivision(question);
         resetPersistenceContext();
 
         // Act.
         var reloaded = service.getQuestion(question.getQuestionId());
 
         // Assert.
-        assertEquals(asked, reloaded.getFeedback().getClarification());
+        assertEquals(asked, clarificationOf(reloaded.getFeedback()));
+        assertEquals(2, reloaded.getResponses().length);
+        assertArrayEquals(new Long[] { TestData.TypeEvaluationBank.DIV_SLOT, TestData.TypeEvaluationBank.INT_TYPE },
+                reloaded.getResponses()[1].getAnswer());
+        assertArrayEquals(new String[]{"<code>len(grades)</code> вычислено: значение <code>3</code>, тип <code>int</code>"},
+                reloaded.getInitialTrace());
     }
 
     /** Перезагруженный вопрос сообщает уже принятые ответы: по ним интерфейс открывает следующие части выражения. */
@@ -661,9 +754,10 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         var reloaded = service.getQuestion(question.getQuestionId());
 
         // Assert.
-        assertEquals(1, reloaded.getFeedback().getCorrectAnswers().length);
+        var accepted = feedbackOf(reloaded.getFeedback()).getCorrectAnswers();
+        assertEquals(1, accepted.length);
         assertArrayEquals(new Long[] { TestData.TypeEvaluationBank.LEN_SLOT, TestData.TypeEvaluationBank.INT_TYPE },
-                reloaded.getFeedback().getCorrectAnswers()[0].getAnswer());
+                accepted[0].getAnswer());
     }
 
     /**
@@ -677,14 +771,15 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         var attempt = service.createExerciseAttempt(TestData.Exercises.TYPE_EVALUATION_ID, TestData.Users.GLOBAL_STUDENT_ID, null);
         var question = gradeCountQuestion(attempt.getAttemptId());
         var lengthAsError = new AnswerDto(TestData.TypeEvaluationBank.LEN_SLOT, TestData.TypeEvaluationBank.ERROR_TYPE, true, null);
-        var feedback = service.addQuestionAnswer(new InteractionDto(question.getQuestionId(), new AnswerDto[] { lengthAsError }));
-        var countedBeforeReason = lastInteraction(attempt.getAttemptId()).violatedKnowledge();
+        var clarification = clarificationOf(service.addQuestionAnswer(new InteractionDto(question.getQuestionId(), new AnswerDto[] { lengthAsError })));
+        var countedBeforeReason = attemptDataService.getAttemptWithQuestions(attempt.getAttemptId()).questions().getLast().interactions();
 
         // Act.
-        service.answerClarification(new ClarificationAnswerDto(question.getQuestionId(), optionOf(question.getQuestionId(), feedback, "name_confused")));
+        service.answerClarification(new ClarificationAnswerDto(question.getQuestionId(), clarification.interactionId(),
+                optionOf(question.getQuestionId(), clarification, "name_confused")));
 
         // Assert.
-        assertEquals(Set.of("name_confused", "inapplicable_assumed"), offeredHypotheses(question.getQuestionId(), feedback));
+        assertEquals(Set.of("name_confused", "inapplicable_assumed"), offeredHypotheses(question.getQuestionId(), clarification));
         assertEquals(List.of(), countedBeforeReason);
         var counted = lastInteraction(attempt.getAttemptId());
         assertFalse(counted.isCorrect());
@@ -701,13 +796,14 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
 
         // Act.
         var feedback = service.answerClarification(
-                new ClarificationAnswerDto(question.getQuestionId(), optionOf(question.getQuestionId(), asked, "foreign_semantics")));
+                new ClarificationAnswerDto(question.getQuestionId(), asked.interactionId(),
+                        optionOf(question.getQuestionId(), asked, "foreign_semantics")));
 
         // Assert.
-        assertNotNull(feedback.explanation());
+        assertSingleMessage(feedback, FeedbackDto.MessageType.ERROR);
         resetPersistenceContext();
         assertEquals(List.of("foreign_semantics"), answeredClarifications(question.getQuestionId()));
-        assertNull(service.getQuestion(question.getQuestionId()).getFeedback().getClarification());
+        assertEquals(feedback, service.getQuestion(question.getQuestionId()).getFeedback());
     }
 
     /** «Другая причина» тоже закрывает уточнение, но гипотезу не подтверждает. */
@@ -717,12 +813,18 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         TestUserService.actAs(TestData.Users.GLOBAL_EXERCISE_AUTHOR_ID);
         var question = typeEvaluationQuestion();
         answerIntegerForTrueDivision(question);
+        resetPersistenceContext();
+        var asked = clarificationOf(service.getQuestion(question.getQuestionId()).getFeedback());
 
         // Act.
-        var feedback = service.answerClarification(new ClarificationAnswerDto(question.getQuestionId(), null));
+        var feedback = service.answerClarification(new ClarificationAnswerDto(question.getQuestionId(),
+                asked.interactionId(), null));
 
         // Assert.
-        assertNull(feedback.explanation());
+        assertFalse(feedback.isCorrect());
+        assertEquals("Выражение <code>total / len(grades)</code> не может иметь тип <code>int</code>.",
+                feedback.getMessages()[0].getMessage());
+        assertEquals(1, feedback.getCorrectAnswers().length);
         resetPersistenceContext();
         assertEquals(Arrays.asList((String) null), answeredClarifications(question.getQuestionId()));
     }
@@ -734,7 +836,7 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         TestUserService.actAs(TestData.Users.GLOBAL_EXERCISE_AUTHOR_ID);
         var question = typeEvaluationQuestion();
         var asked = answerIntegerForTrueDivision(question);
-        var answer = new ClarificationAnswerDto(question.getQuestionId(), asked.getClarification().options().size());
+        var answer = new ClarificationAnswerDto(question.getQuestionId(), asked.interactionId(), -1);
 
         // Act & Assert.
         assertThrows(IllegalArgumentException.class, () -> service.answerClarification(answer));
@@ -751,17 +853,16 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         var attempt = service.createExerciseAttempt(TestData.Exercises.TYPE_EVALUATION_ID, TestData.Users.GLOBAL_STUDENT_ID, null);
         var question = gradeCountQuestion(attempt.getAttemptId());
         var lengthAsInt = new AnswerDto(TestData.TypeEvaluationBank.LEN_SLOT, TestData.TypeEvaluationBank.INT_TYPE, true, null);
-        var afterLength = service.addQuestionAnswer(new InteractionDto(question.getQuestionId(), new AnswerDto[] { lengthAsInt }));
+        var afterLength = feedbackOf(service.addQuestionAnswer(new InteractionDto(question.getQuestionId(), new AnswerDto[] { lengthAsInt })));
         var productAsError = new AnswerDto(TestData.TypeEvaluationBank.MUL_SLOT, TestData.TypeEvaluationBank.ERROR_TYPE, true, null);
 
         // Act.
-        var feedback = service.addQuestionAnswer(new InteractionDto(question.getQuestionId(),
+        var feedback = feedbackOf(service.addQuestionAnswer(new InteractionDto(question.getQuestionId(),
                 Stream.concat(Arrays.stream(afterLength.getCorrectAnswers()), Stream.of(productAsError))
-                        .toArray(AnswerDto[]::new)));
+                        .toArray(AnswerDto[]::new))));
 
         // Assert.
         assertFalse(feedback.isCorrect());
-        assertNull(feedback.getClarification());
         assertEquals(Map.of("inapplicable_assumed", true, "name_confused + inapplicable_assumed", false),
                 questionDataService.getQuestion(question.getQuestionId()).getInteractions().getLast().getReasonings()
                         .stream()
@@ -803,18 +904,17 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         var attempt = service.createExerciseAttempt(TestData.Exercises.TYPE_EVALUATION_ID, TestData.Users.GLOBAL_STUDENT_ID, null);
         var question = gradeCountQuestion(attempt.getAttemptId());
         var lengthAsInt = new AnswerDto(TestData.TypeEvaluationBank.LEN_SLOT, TestData.TypeEvaluationBank.INT_TYPE, true, null);
-        var afterLength = service.addQuestionAnswer(new InteractionDto(question.getQuestionId(), new AnswerDto[] { lengthAsInt }));
+        var afterLength = feedbackOf(service.addQuestionAnswer(new InteractionDto(question.getQuestionId(), new AnswerDto[] { lengthAsInt })));
         var productAsError = new AnswerDto(TestData.TypeEvaluationBank.MUL_SLOT, TestData.TypeEvaluationBank.ERROR_TYPE, true, null);
 
         // Act.
-        var feedback = service.addQuestionAnswer(new InteractionDto(question.getQuestionId(),
+        var clarification = clarificationOf(service.addQuestionAnswer(new InteractionDto(question.getQuestionId(),
                 Stream.concat(Arrays.stream(afterLength.getCorrectAnswers()), Stream.of(productAsError))
-                        .toArray(AnswerDto[]::new)));
+                        .toArray(AnswerDto[]::new))));
 
         // Assert.
-        assertFalse(feedback.isCorrect());
         assertEquals(Set.of("inapplicable_assumed", "name_confused + inapplicable_assumed"),
-                offeredHypotheses(question.getQuestionId(), feedback));
+                offeredHypotheses(question.getQuestionId(), clarification));
         assertTrue(questionDataService.getQuestion(question.getQuestionId()).getInteractions().getLast().getReasonings()
                 .stream().allMatch(InteractionReasoningData::isProbable));
     }
@@ -829,12 +929,11 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         var question = gradeCountQuestion(attempt.getAttemptId());
 
         // Act.
-        var feedback = answerProductAsInteger(question);
+        var clarification = clarificationOf(answerProductAsInteger(question));
 
         // Assert.
-        assertTrue(feedback.isCorrect());
         assertEquals(Set.of("rule", "operand_type", "name_confused + operand_type"),
-                offeredHypotheses(question.getQuestionId(), feedback));
+                offeredHypotheses(question.getQuestionId(), clarification));
     }
 
     /** Неверный ответ с единственной причиной уточняется, если упражнение спрашивает всегда: студент может её отвергнуть. */
@@ -855,11 +954,32 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         var feedback = service.addQuestionAnswer(new InteractionDto(question.getQuestionId(), new AnswerDto[] { lengthAsList }));
 
         // Assert.
-        assertFalse(feedback.isCorrect());
-        assertEquals(isClarified, feedback.getClarification() != null);
         if (isClarified) {
-            assertEquals(Set.of("argument_type"), offeredHypotheses(question.getQuestionId(), feedback));
+            assertEquals(Set.of("argument_type"), offeredHypotheses(question.getQuestionId(), clarificationOf(feedback)));
+        } else {
+            assertFalse(feedbackOf(feedback).isCorrect());
         }
+    }
+
+    /** Студент отверг единственную причину ошибки, поэтому навык этой гипотезы ему не засчитывается. */
+    @Test
+    void otherReasonRejectsTheOnlyOfferedMisconception() {
+        // Arrange.
+        setAnswerReaction("{\"wrongAnswerClarification\":\"ALWAYS\"}");
+        TestUserService.actAs(TestData.Users.GLOBAL_STUDENT_ID);
+        var attempt = service.createExerciseAttempt(TestData.Exercises.TYPE_EVALUATION_ID, TestData.Users.GLOBAL_STUDENT_ID, null);
+        var question = gradeCountQuestion(attempt.getAttemptId());
+        var lengthAsList = new AnswerDto(TestData.TypeEvaluationBank.LEN_SLOT, TestData.TypeEvaluationBank.LIST_INT_TYPE, true, null);
+        var asked = clarificationOf(service.addQuestionAnswer(new InteractionDto(question.getQuestionId(), new AnswerDto[]{lengthAsList})));
+
+        // Act.
+        var feedback = service.answerClarification(new ClarificationAnswerDto(question.getQuestionId(), asked.interactionId(), null));
+        resetPersistenceContext();
+
+        // Assert.
+        assertFalse(feedback.isCorrect());
+        assertEquals(List.of(), feedback.getMessages()[0].getKnowledge());
+        assertEquals(List.of(), lastInteraction(attempt.getAttemptId()).violatedKnowledge());
     }
 
     // ---- уточнение рассуждения при верном ответе ----
@@ -873,11 +993,10 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         var question = gradeCountQuestion(attempt.getAttemptId());
 
         // Act.
-        var feedback = answerProductAsInteger(question);
+        var feedback = feedbackOf(answerProductAsInteger(question));
 
         // Assert.
         assertTrue(feedback.isCorrect());
-        assertNull(feedback.getClarification());
     }
 
     /** Если стратегия спрашивает всегда, верный ответ, к которому ведёт и заблуждение, сопровождает вопрос о рассуждении. */
@@ -890,12 +1009,10 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         var question = gradeCountQuestion(attempt.getAttemptId());
 
         // Act.
-        var feedback = answerProductAsInteger(question);
+        var clarification = clarificationOf(answerProductAsInteger(question));
 
         // Assert.
-        assertTrue(feedback.isCorrect());
-        assertNotNull(feedback.getClarification());
-        assertEquals(Set.of("rule", "operand_type"), offeredHypotheses(question.getQuestionId(), feedback));
+        assertEquals(Set.of("rule", "operand_type"), offeredHypotheses(question.getQuestionId(), clarification));
     }
 
     /** До серии верных ответов заданной длины верный ответ уточняется, после — нет; серия считается до этого ответа. */
@@ -916,8 +1033,11 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         var feedback = answerProductAsInteger(question);
 
         // Assert.
-        assertTrue(feedback.isCorrect());
-        assertEquals(isClarified, feedback.getClarification() != null);
+        if (isClarified) {
+            assertInstanceOf(AwaitingClarification.class, feedback);
+        } else {
+            assertTrue(feedbackOf(feedback).isCorrect());
+        }
     }
 
     /** Выбравший заблуждение после верного ответа узнаёт, что ответ верен, а рассуждение ошибочно. */
@@ -928,15 +1048,18 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         TestUserService.actAs(TestData.Users.GLOBAL_STUDENT_ID);
         var attempt = service.createExerciseAttempt(TestData.Exercises.TYPE_EVALUATION_ID, TestData.Users.GLOBAL_STUDENT_ID, null);
         var question = gradeCountQuestion(attempt.getAttemptId());
-        var asked = answerProductAsInteger(question);
+        var asked = clarificationOf(answerProductAsInteger(question));
 
         // Act.
-        var feedback = service.answerClarification(new ClarificationAnswerDto(question.getQuestionId(), optionOf(question.getQuestionId(), asked, "operand_type")));
+        var feedback = service.answerClarification(new ClarificationAnswerDto(question.getQuestionId(), asked.interactionId(),
+                optionOf(question.getQuestionId(), asked, "operand_type")));
 
         // Assert.
         assertEquals("Выражение <code>len(grades) * grade</code> действительно имеет тип <code>int</code>, но рассуждение"
                 + " ошибочно: тип результата задают правила арифметики, а не тип операнда, и оператор <code>*</code>"
-                + " над целыми операндами даёт целое число.", feedback.explanation());
+                + " над целыми операндами даёт целое число.", feedback.getMessages()[0].getMessage());
+        assertTrue(feedback.isCorrect());
+        assertEquals(FeedbackDto.MessageType.WARNING, feedback.getMessages()[0].getType());
         resetPersistenceContext();
         assertEquals(List.of("rule", "operand_type"), answeredClarifications(question.getQuestionId()));
     }
@@ -958,18 +1081,218 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         var attempt = service.createExerciseAttempt(TestData.Exercises.TYPE_EVALUATION_ID, TestData.Users.GLOBAL_STUDENT_ID, null);
         var question = gradeCountQuestion(attempt.getAttemptId());
         var lengthAsInt = new AnswerDto(TestData.TypeEvaluationBank.LEN_SLOT, TestData.TypeEvaluationBank.INT_TYPE, true, null);
-        var asked = service.addQuestionAnswer(new InteractionDto(question.getQuestionId(), new AnswerDto[] { lengthAsInt }));
-        service.answerClarification(new ClarificationAnswerDto(question.getQuestionId(), optionOf(question.getQuestionId(), asked, chosenHypothesis)));
+        var asked = clarificationOf(service.addQuestionAnswer(new InteractionDto(question.getQuestionId(), new AnswerDto[] { lengthAsInt })));
+        var accepted = service.answerClarification(new ClarificationAnswerDto(question.getQuestionId(), asked.interactionId(),
+                optionOf(question.getQuestionId(), asked, chosenHypothesis)));
         resetPersistenceContext();
         var productAsInt = new AnswerDto(TestData.TypeEvaluationBank.MUL_SLOT, TestData.TypeEvaluationBank.INT_TYPE, true, null);
 
         // Act.
         var feedback = service.addQuestionAnswer(new InteractionDto(question.getQuestionId(),
-                Stream.concat(Arrays.stream(asked.getCorrectAnswers()), Stream.of(productAsInt)).toArray(AnswerDto[]::new)));
+                Stream.concat(Arrays.stream(accepted.getCorrectAnswers()), Stream.of(productAsInt)).toArray(AnswerDto[]::new)));
 
         // Assert.
-        assertTrue(feedback.isCorrect());
-        assertEquals(isNextClarified, feedback.getClarification() != null);
+        if (isNextClarified) {
+            assertInstanceOf(AwaitingClarification.class, feedback);
+        } else {
+            assertTrue(feedbackOf(feedback).isCorrect());
+        }
+    }
+
+    /** Последний верный ответ можно засчитать без уточнения, повтор запроса не завершает попытку дважды. */
+    @Test
+    void skippingFinalClarificationFinishesAttemptOnceWithoutChoosingAReason() {
+        // Arrange.
+        setAnswerReaction("{\"correctAnswerClarification\":{\"mode\":\"ALWAYS\"}}");
+        TestUserService.actAs(TestData.Users.GLOBAL_STUDENT_ID);
+        var attempt = service.createExerciseAttempt(TestData.Exercises.TYPE_EVALUATION_ID, TestData.Users.GLOBAL_STUDENT_ID, null);
+        var question = gradeCountQuestion(attempt.getAttemptId());
+        var asked = clarificationOf(answerProductAsInteger(question));
+        var skip = new ClarificationAnswerDto(question.getQuestionId(), asked.interactionId(), null, true);
+        resetPersistenceContext();
+        assertEquals(AttemptStatus.INCOMPLETE, service.getExerciseAttempt(attempt.getAttemptId()).getStatus());
+        assertEquals(0, finishedEvents(attempt.getAttemptId()));
+        assertEquals(asked, clarificationOf(service.getQuestion(question.getQuestionId()).getFeedback()));
+
+        // Act.
+        var result = service.answerClarification(skip);
+        resetPersistenceContext();
+        var retry = service.answerClarification(skip);
+
+        // Assert.
+        assertEquals(Decision.FINISH, result.getStrategyDecision());
+        assertEquals(0.5f, result.getGrade(), GRADE_DELTA);
+        assertEquals(result, retry);
+        assertEquals(AttemptStatus.COMPLETED_BY_USER, service.getExerciseAttempt(attempt.getAttemptId()).getStatus());
+        assertEquals(1, finishedEvents(attempt.getAttemptId()));
+        var last = questionDataService.getQuestion(question.getQuestionId()).getInteractions().getLast();
+        assertFalse(last.getClarification().isAnswered());
+        assertNull(last.getClarification().chosenReasoning());
+    }
+
+    /** После завершения попытки можно повторить последний выбор причины, но нельзя его заменить. */
+    @Test
+    void finalClarificationCanBeRetriedButNotChanged() {
+        // Arrange.
+        setAnswerReaction("{\"correctAnswerClarification\":{\"mode\":\"ALWAYS\"}}");
+        TestUserService.actAs(TestData.Users.GLOBAL_STUDENT_ID);
+        var attempt = service.createExerciseAttempt(TestData.Exercises.TYPE_EVALUATION_ID, TestData.Users.GLOBAL_STUDENT_ID, null);
+        var question = gradeCountQuestion(attempt.getAttemptId());
+        var questionId = question.getQuestionId();
+        var asked = clarificationOf(answerProductAsInteger(question));
+        var answer = new ClarificationAnswerDto(questionId, asked.interactionId(), optionOf(questionId, asked, "rule"));
+        var another = new ClarificationAnswerDto(questionId, asked.interactionId(), optionOf(questionId, asked, "operand_type"));
+        var result = service.answerClarification(answer);
+        resetPersistenceContext();
+
+        // Act & Assert.
+        assertEquals(Decision.FINISH, result.getStrategyDecision());
+        assertEquals(result, service.answerClarification(answer));
+        assertThrows(IllegalStateException.class, () -> service.answerClarification(another));
+        assertEquals(1, finishedEvents(attempt.getAttemptId()));
+        assertEquals(List.of("rule", "rule"), answeredClarifications(questionId));
+    }
+
+    /** После начала новой попытки неуточнённая ошибка видна без оценки и не меняет прежний балл. */
+    @Test
+    void systemClosedAttemptShowsVerdictAndKeepsLastGradeWithoutAnsweringClarification() {
+        // Arrange.
+        setAnswerReaction("{\"reasoningSelection\":\"ALL\"}");
+        TestUserService.actAs(TestData.Users.GLOBAL_STUDENT_ID);
+        var attempt = service.createExerciseAttempt(TestData.Exercises.TYPE_EVALUATION_ID, TestData.Users.GLOBAL_STUDENT_ID, null);
+        var questionId = gradeCountQuestion(attempt.getAttemptId()).getQuestionId();
+        var length = new AnswerDto(TestData.TypeEvaluationBank.LEN_SLOT, TestData.TypeEvaluationBank.INT_TYPE, true, null);
+        var accepted = feedbackOf(service.addQuestionAnswer(new InteractionDto(questionId, new AnswerDto[]{length})));
+        // В старых попытках решение стратегии ещё не записывалось вместе с оценкой.
+        var first = entityManager.find(InteractionEntity.class, lastInteraction(attempt.getAttemptId()).interactionId());
+        first.getFeedback().setStrategyDecision(null);
+        entityManager.flush();
+        var product = new AnswerDto(TestData.TypeEvaluationBank.MUL_SLOT, TestData.TypeEvaluationBank.ERROR_TYPE, true, null);
+        var asked = clarificationOf(service.addQuestionAnswer(new InteractionDto(questionId,
+                new AnswerDto[]{accepted.getCorrectAnswers()[0], product})));
+
+        // Act.
+        service.createExerciseAttempt(TestData.Exercises.TYPE_EVALUATION_ID, TestData.Users.GLOBAL_STUDENT_ID, null);
+        resetPersistenceContext();
+        var verdict = feedbackOf(service.getQuestion(questionId).getFeedback());
+
+        // Assert.
+        assertEquals(AttemptStatus.COMPLETED_BY_SYSTEM, service.getExerciseAttempt(attempt.getAttemptId()).getStatus());
+        assertFalse(verdict.isCorrect());
+        assertNull(verdict.getGrade());
+        assertNull(verdict.getStrategyDecision());
+        assertEquals(0.25, service.getExerciseAttempt(attempt.getAttemptId()).getFinalGrade(), GRADE_DELTA);
+        var answer = new ClarificationAnswerDto(questionId, asked.interactionId(), asked.options().getFirst().id());
+        assertThrows(IllegalStateException.class, () -> service.answerClarification(answer));
+        assertThrows(IllegalStateException.class, () -> service.answerClarification(
+                new ClarificationAnswerDto(questionId, asked.interactionId(), null, true)));
+        var unanswered = questionDataService.getQuestion(questionId).getInteractions().getLast();
+        assertFalse(unanswered.getClarification().isAnswered());
+        assertNull(unanswered.getClarification().chosenReasoning());
+        assertNull(unanswered.getFeedback().getStrategyDecision());
+    }
+
+    /** При завершении через уточнение первого вопроса итог попытки не зависит от оценки последнего выданного вопроса. */
+    @Test
+    void finishingOnEarlierClarificationRestoresFinalGrade() {
+        // Arrange.
+        setAnswerReaction("{\"correctAnswerClarification\":{\"mode\":\"ALWAYS\"}}");
+        TestUserService.actAs(TestData.Users.GLOBAL_STUDENT_ID);
+        long attemptId = service.createExerciseAttempt(TestData.Exercises.TYPE_EVALUATION_ID,
+                TestData.Users.GLOBAL_STUDENT_ID, null).getAttemptId();
+        var first = gradeCountQuestion(attemptId);
+        var asked = clarificationOf(answerProductAsInteger(first));
+        var content = questionDataService.getQuestion(first.getQuestionId()).getContent();
+        var second = questionRepository.save(QuestionData.of(content), null, attemptId, 0);
+        service.generateNextCorrectAnswer(second.getId());
+        resetPersistenceContext();
+        assertNull(service.getExerciseAttempt(attemptId).getFinalGrade());
+
+        // Act.
+        service.answerClarification(new ClarificationAnswerDto(first.getQuestionId(), asked.interactionId(), null, true));
+        resetPersistenceContext();
+        var completed = service.getExerciseAttempt(attemptId);
+
+        // Assert.
+        assertEquals(0.5, completed.getFinalGrade(), GRADE_DELTA);
+        assertEquals(0.25f, feedbackOf(service.getQuestion(second.getId()).getFeedback()).getGrade(), GRADE_DELTA);
+    }
+
+    /** Уход с вопроса сохраняет уточнение, а при завершении учитываются все оставленные ответы без выдуманных причин. */
+    @Test
+    void finishingAnotherQuestionGradesBothUnansweredClarifications() {
+        // Arrange.
+        setAnswerReaction("{\"correctAnswerClarification\":{\"mode\":\"ALWAYS\"}}");
+        TestUserService.actAs(TestData.Users.GLOBAL_STUDENT_ID);
+        var attempt = service.createExerciseAttempt(TestData.Exercises.TYPE_EVALUATION_ID, TestData.Users.GLOBAL_STUDENT_ID, null);
+        var first = gradeCountQuestion(attempt.getAttemptId());
+        var content = questionDataService.getQuestion(first.getQuestionId()).getContent();
+        var length = new AnswerDto(TestData.TypeEvaluationBank.LEN_SLOT, TestData.TypeEvaluationBank.INT_TYPE, true, null);
+        var asked = clarificationOf(service.addQuestionAnswer(new InteractionDto(first.getQuestionId(), new AnswerDto[]{length})));
+        var second = questionRepository.save(QuestionData.of(content), null, attempt.getAttemptId(), 0);
+        var error = new AnswerDto(TestData.TypeEvaluationBank.LEN_SLOT, TestData.TypeEvaluationBank.ERROR_TYPE, true, null);
+        clarificationOf(service.addQuestionAnswer(new InteractionDto(second.getId(), new AnswerDto[]{error})));
+        var third = questionRepository.save(QuestionData.of(content), null, attempt.getAttemptId(), 0);
+        resetPersistenceContext();
+        assertEquals(asked, clarificationOf(service.getQuestion(first.getQuestionId()).getFeedback()));
+
+        // Act.
+        var result = solveByHints(service.getQuestion(third.getId()));
+        resetPersistenceContext();
+
+        // Assert.
+        assertEquals(Decision.FINISH, result.getStrategyDecision());
+        assertEquals(0.25f, result.getGrade(), GRADE_DELTA);
+        assertTrue(feedbackOf(service.getQuestion(first.getQuestionId()).getFeedback()).isCorrect());
+        assertFalse(feedbackOf(service.getQuestion(second.getId()).getFeedback()).isCorrect());
+        var questions = attemptDataService.getAttemptWithQuestions(attempt.getAttemptId()).questions();
+        assertEquals(Set.of("length_applicability", "operand_identification"),
+                Set.copyOf(questions.getFirst().interactions().getFirst().appliedKnowledge()));
+        assertEquals(List.of(), questions.get(1).interactions().getFirst().violatedKnowledge());
+        for (long id : List.of(first.getQuestionId(), second.getId())) {
+            var clarification = questionDataService.getQuestion(id).getInteractions().getLast().getClarification();
+            assertFalse(clarification.isAnswered());
+            assertNull(clarification.chosenReasoning());
+        }
+    }
+
+    /** Открытое уточнение не позволяет заменить ответ в этом вопросе или получить за него подсказку. */
+    @Test
+    void pendingClarificationProtectsSubmittedAnswer() {
+        // Arrange.
+        TestUserService.actAs(TestData.Users.GLOBAL_EXERCISE_AUTHOR_ID);
+        var question = typeEvaluationQuestion();
+        var asked = answerIntegerForTrueDivision(question);
+
+        // Act & Assert.
+        assertThrows(IllegalStateException.class, () -> service.generateNextCorrectAnswer(question.getQuestionId()));
+        assertThrows(IllegalStateException.class, () -> service.addQuestionAnswer(anyAnswer(question)));
+        assertEquals(asked, clarificationOf(service.getQuestion(question.getQuestionId()).getFeedback()));
+    }
+
+    /** Выбор с устаревшего экрана не закрывает новое уточнение с теми же вариантами. */
+    @Test
+    void staleReasonDoesNotAnswerNewClarification() {
+        // Arrange.
+        TestUserService.actAs(TestData.Users.GLOBAL_EXERCISE_AUTHOR_ID);
+        var question = typeEvaluationQuestion();
+        var first = answerIntegerForTrueDivision(question);
+        var old = new ClarificationAnswerDto(question.getQuestionId(), first.interactionId(), null);
+        var feedback = service.answerClarification(old);
+        var division = new AnswerDto(TestData.TypeEvaluationBank.DIV_SLOT, TestData.TypeEvaluationBank.INT_TYPE, true, null);
+        var second = clarificationOf(service.addQuestionAnswer(new InteractionDto(question.getQuestionId(),
+                new AnswerDto[]{feedback.getCorrectAnswers()[0], division})));
+
+        // Act & Assert.
+        assertThrows(IllegalStateException.class, () -> service.answerClarification(old));
+        assertEquals(second, clarificationOf(service.getQuestion(question.getQuestionId()).getFeedback()));
+    }
+
+    private long finishedEvents(long attemptId) {
+        return ((Number) entityManager.createNativeQuery("""
+                        select count(*) from outbox_event
+                        where event_type = 'ATTEMPT_FINISHED' and payload->>'$.attemptId' = :attemptId
+                        """).setParameter("attemptId", attemptId).getSingleResult()).longValue();
     }
 
     // ---- оценка стратегией внутри попытки ----
@@ -983,7 +1306,7 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         // Arrange.
         var exercise = entityManager.find(ExerciseEntity.class, TestData.Exercises.TYPE_EVALUATION_ID);
         var stage = exercise.getStages().getFirst();
-        exercise.setStages(List.of(new ExerciseStageData("GradeConfidenceBaseStrategy", Map.of(), stage.getNumberOfQuestions(),
+        exercise.setStages(List.of(new ExerciseStageData("GradeConfidenceBaseStrategy", stage.getNumberOfQuestions(),
                 stage.getComplexity(), stage.getLaws(), stage.getConcepts(), stage.getSkills())));
         entityManager.flush();
         TestUserService.actAs(TestData.Users.GLOBAL_STUDENT_ID);
@@ -991,7 +1314,7 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         var question = service.generateQuestion(attempt.getAttemptId());
 
         // Act.
-        var feedback = service.addQuestionAnswer(anyAnswer(question));
+        var feedback = feedbackOf(service.addQuestionAnswer(anyAnswer(question)));
 
         // Assert.
         assertFalse(Float.isNaN(feedback.getGrade()));
@@ -1007,7 +1330,7 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         var bankQuestion = TestData.ExpressionBank.byMetadataId(question.getQuestionMetadataId());
 
         // Act.
-        var feedback = service.addQuestionAnswer(interaction(question, bankQuestion.operatorAt(0)));
+        var feedback = feedbackOf(service.addQuestionAnswer(interaction(question, bankQuestion.operatorAt(0))));
 
         // Assert.
         assertTrue(feedback.isCorrect());
@@ -1026,7 +1349,7 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         var bankQuestion = TestData.ExpressionBank.byMetadataId(question.getQuestionMetadataId());
 
         // Act.
-        var feedback = service.addQuestionAnswer(interaction(question, bankQuestion.operatorAt(1)));
+        var feedback = feedbackOf(service.addQuestionAnswer(interaction(question, bankQuestion.operatorAt(1))));
 
         // Assert.
         assertFalse(feedback.isCorrect());
@@ -1110,6 +1433,32 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         assertEquals(AttemptStatus.COMPLETED_BY_USER, finished.getStatus());
         assertArrayEquals(new Long[] { first.getQuestionId(), second.getQuestionId() }, finished.getQuestionIds());
         assertNull(service.getExistingExerciseAttempt(TestData.Exercises.EXPRESSION_DT_ID, TestData.Users.GLOBAL_STUDENT_ID, null));
+    }
+
+    /** Завершение попытки в другой вкладке закрывает оставшиеся вопросы для любых изменений. */
+    @Test
+    void completedAttemptRejectsAnswersHintsAndNewQuestions() {
+        // Arrange.
+        setExpressionStages(1);
+        TestUserService.actAs(TestData.Users.GLOBAL_STUDENT_ID);
+        var attempt = service.createExerciseAttempt(TestData.Exercises.EXPRESSION_DT_ID, TestData.Users.GLOBAL_STUDENT_ID, null);
+        var open = service.generateQuestion(attempt.getAttemptId());
+        var bank = TestData.ExpressionBank.byMetadataId(open.getQuestionMetadataId());
+        var mistake = feedbackOf(service.addQuestionAnswer(interaction(open, bank.operatorAt(1))));
+        var supplementary = supplementaryQuestion(service.generateSupplementaryQuestion(open.getQuestionId(), knowledgeOf(mistake)));
+        var another = service.generateQuestion(attempt.getAttemptId());
+        solveByAnswers(another, TestData.ExpressionBank.byMetadataId(another.getQuestionMetadataId()));
+        resetPersistenceContext();
+
+        // Act & Assert.
+        assertEquals(AttemptStatus.COMPLETED_BY_USER, service.getExerciseAttempt(attempt.getAttemptId()).getStatus());
+        assertThrows(IllegalStateException.class, () -> service.addQuestionAnswer(interaction(open, bank.operatorAt(0))));
+        assertThrows(IllegalStateException.class, () -> service.generateNextCorrectAnswer(open.getQuestionId()));
+        assertThrows(IllegalStateException.class, () -> service.generateQuestion(attempt.getAttemptId()));
+        assertThrows(IllegalStateException.class, () -> service.generateSupplementaryQuestion(open.getQuestionId(), knowledgeOf(mistake)));
+        assertThrows(IllegalStateException.class, () -> service.addSupplementaryQuestionAnswer(anyAnswer(supplementary)));
+        assertEquals(1, questionDataService.getQuestion(open.getQuestionId()).getInteractions().size());
+        assertEquals(1, finishedEvents(attempt.getAttemptId()));
     }
 
     /** Когда на этапе решены все запланированные вопросы, следующий вопрос задаётся для следующего этапа. */
@@ -1198,7 +1547,7 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         TestUserService.actAs(TestData.Users.GLOBAL_EXERCISE_AUTHOR_ID);
         var bankQuestion = TestData.ExpressionBank.PARENTHESES_AND_UNARY_MINUS;
         var question = attemptlessQuestion(bankQuestion);
-        var mistake = service.addQuestionAnswer(interaction(question, bankQuestion.operatorAt(1)));
+        var mistake = feedbackOf(service.addQuestionAnswer(interaction(question, bankQuestion.operatorAt(1))));
 
         // Act.
         var supplementary = service.generateSupplementaryQuestion(question.getQuestionId(), knowledgeOf(mistake));
@@ -1218,7 +1567,7 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         TestUserService.actAs(TestData.Users.GLOBAL_EXERCISE_AUTHOR_ID);
         var bankQuestion = TestData.ExpressionBank.PARENTHESES_AND_UNARY_MINUS;
         var question = attemptlessQuestion(bankQuestion);
-        var laws = knowledgeOf(service.addQuestionAnswer(interaction(question, bankQuestion.operatorAt(1))));
+        var laws = knowledgeOf(feedbackOf(service.addQuestionAnswer(interaction(question, bankQuestion.operatorAt(1)))));
         var supplementary = supplementaryQuestion(service.generateSupplementaryQuestion(question.getQuestionId(), laws));
 
         // Act.
@@ -1237,7 +1586,7 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         TestUserService.actAs(TestData.Users.GLOBAL_EXERCISE_AUTHOR_ID);
         var bankQuestion = TestData.ExpressionBank.MEMBER_ACCESS_PLUS;
         var question = attemptlessQuestion(bankQuestion);
-        var laws = knowledgeOf(service.addQuestionAnswer(interaction(question, bankQuestion.endEvaluationAnswerId())));
+        var laws = knowledgeOf(feedbackOf(service.addQuestionAnswer(interaction(question, bankQuestion.endEvaluationAnswerId()))));
         var supplementary = supplementaryQuestion(service.generateSupplementaryQuestion(question.getQuestionId(), laws));
         var everythingSwitchedOn = new InteractionDto(supplementary.getQuestionId(), Arrays.stream(supplementary.getAnswers())
                 .map(answer -> new AnswerDto(answer.getId(), (long) MultiChoiceOptionsData.SWITCH_ON, true, null))
@@ -1272,7 +1621,7 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         var attempt = service.createExerciseAttempt(TestData.Exercises.EXPRESSION_DT_ID, TestData.Users.GLOBAL_STUDENT_ID, null);
         var question = service.generateQuestion(attempt.getAttemptId());
         var bankQuestion = TestData.ExpressionBank.byMetadataId(question.getQuestionMetadataId());
-        var mistake = service.addQuestionAnswer(interaction(question, bankQuestion.operatorAt(1)));
+        var mistake = feedbackOf(service.addQuestionAnswer(interaction(question, bankQuestion.operatorAt(1))));
 
         // Act.
         var supplementary = service.generateSupplementaryQuestion(question.getQuestionId(), knowledgeOf(mistake));
@@ -1302,7 +1651,7 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         FeedbackDto feedback = null;
         var given = new AnswerDto[0];
         for (int step = 0; step < bankQuestion.steps(); step++) {
-            feedback = service.addQuestionAnswer(interaction(question, given, bankQuestion.operatorAt(step)));
+            feedback = feedbackOf(service.addQuestionAnswer(interaction(question, given, bankQuestion.operatorAt(step))));
             assertTrue(feedback.isCorrect(), "шаг " + step + " для " + bankQuestion.expression());
             given = feedback.getCorrectAnswers();
         }
@@ -1321,6 +1670,14 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
             feedback = service.generateNextCorrectAnswer(question.getQuestionId());
         }
         return feedback;
+    }
+
+    private static @NotNull FeedbackDto feedbackOf(@Nullable AnswerResultDto result) {
+        return assertInstanceOf(FeedbackDto.class, result);
+    }
+
+    private static @NotNull ClarificationDto clarificationOf(@Nullable AnswerResultDto result) {
+        return assertInstanceOf(AwaitingClarification.class, result).clarification();
     }
 
     private static String[] knowledgeOf(FeedbackDto mistake) {
@@ -1343,9 +1700,9 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
     }
 
     // Идентификатор варианта с этими гипотезами в заданном вопросе; без гипотез — «другая причина».
-    private Integer optionOf(long questionId, FeedbackDto feedback, String hypotheses) {
+    private @Nullable Integer optionOf(long questionId, @NotNull ClarificationDto clarification, @Nullable String hypotheses) {
         var reasonings = questionDataService.getQuestion(questionId).getInteractions().getLast().getReasonings();
-        return hypotheses == null ? null : feedback.getClarification().options().stream()
+        return hypotheses == null ? null : clarification.options().stream()
                 .filter(option -> nameOf(reasonings, option.id()).equals(hypotheses))
                 .map(ClarificationDto.Option::id)
                 .findFirst()
@@ -1353,9 +1710,9 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
     }
 
     // Вариант уточнения называет рассуждение последнего ответа его идентификатором.
-    private Set<String> offeredHypotheses(long questionId, FeedbackDto feedback) {
+    private @NotNull Set<String> offeredHypotheses(long questionId, @NotNull ClarificationDto clarification) {
         var reasonings = questionDataService.getQuestion(questionId).getInteractions().getLast().getReasonings();
-        return feedback.getClarification().options().stream()
+        return clarification.options().stream()
                 .map(option -> nameOf(reasonings, option.id()))
                 .collect(Collectors.toSet());
     }
@@ -1375,23 +1732,22 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
     }
 
     /** Верный тип len(grades), затем int для total / len(grades): ошибка, которую объясняют два заблуждения. */
-    private FeedbackDto answerIntegerForTrueDivision(QuestionDto question) {
+    private @NotNull ClarificationDto answerIntegerForTrueDivision(@NotNull QuestionDto question) {
         var lengthAsInt = new AnswerDto(TestData.TypeEvaluationBank.LEN_SLOT, TestData.TypeEvaluationBank.INT_TYPE, true, null);
-        var afterLength = service.addQuestionAnswer(
-                new InteractionDto(question.getQuestionId(), new AnswerDto[] { lengthAsInt }));
+        var afterLength = feedbackOf(service.addQuestionAnswer(
+                new InteractionDto(question.getQuestionId(), new AnswerDto[] { lengthAsInt })));
         assertTrue(afterLength.isCorrect());
         var divisionAsInt = new AnswerDto(TestData.TypeEvaluationBank.DIV_SLOT, TestData.TypeEvaluationBank.INT_TYPE, true, null);
-        return service.addQuestionAnswer(new InteractionDto(question.getQuestionId(),
+        return clarificationOf(service.addQuestionAnswer(new InteractionDto(question.getQuestionId(),
                 Stream.concat(Arrays.stream(afterLength.getCorrectAnswers()), Stream.of(divisionAsInt))
-                        .toArray(AnswerDto[]::new)));
+                        .toArray(AnswerDto[]::new))));
     }
 
     private void setAnswerReaction(String settings) {
         var exercise = entityManager.find(ExerciseEntity.class, TestData.Exercises.TYPE_EVALUATION_ID);
         try {
             exercise.setOptions(exercise.getOptions().withAnswerReaction(new ObjectMapper().readValue(settings,
-                    new TypeReference<Map<String, Object>>() {
-                    })));
+                    AnswerReactionSettings.class)));
         } catch (JsonProcessingException e) {
             throw new IllegalArgumentException(e);
         }
@@ -1403,7 +1759,7 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         var exercise = entityManager.find(ExerciseEntity.class, TestData.Exercises.EXPRESSION_DT_ID);
         var content = exercise.getStages().getFirst();
         exercise.setStages(Arrays.stream(numbersOfQuestions)
-                .mapToObj(numberOfQuestions -> new ExerciseStageData(TestData.Exercises.STRATEGY_ID, Map.of(),
+                .mapToObj(numberOfQuestions -> new ExerciseStageData(TestData.Exercises.STRATEGY_ID,
                         numberOfQuestions, content.getComplexity(), content.getLaws(), content.getConcepts(), content.getSkills()))
                 .toList());
         entityManager.flush();
@@ -1422,20 +1778,21 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
     // len(grades) — int, к которому ведёт и путаница grade с grades вместе с заблуждением: если стратегия уточняет
     // верные ответы, студент подтверждает верное рассуждение. Затем len(grades) * grade — int, к которому ведёт
     // и заблуждение «тип операнда».
-    private FeedbackDto answerProductAsInteger(QuestionDto question) {
+    private @NotNull AnswerResultDto answerProductAsInteger(@NotNull QuestionDto question) {
         var lengthAsInt = new AnswerDto(TestData.TypeEvaluationBank.LEN_SLOT, TestData.TypeEvaluationBank.INT_TYPE, true, null);
         var afterLength = service.addQuestionAnswer(
                 new InteractionDto(question.getQuestionId(), new AnswerDto[] { lengthAsInt }));
-        assertTrue(afterLength.isCorrect());
-        if (afterLength.getClarification() != null) {
+        if (afterLength instanceof AwaitingClarification(var clarification)) {
             assertEquals(Set.of("rule", "name_confused + argument_type", "name_confused + inapplicable_call_gives_result"),
-                    offeredHypotheses(question.getQuestionId(), afterLength));
-            service.answerClarification(new ClarificationAnswerDto(question.getQuestionId(),
-                    optionOf(question.getQuestionId(), afterLength, "rule")));
+                    offeredHypotheses(question.getQuestionId(), clarification));
+            afterLength = service.answerClarification(new ClarificationAnswerDto(question.getQuestionId(),
+                    clarification.interactionId(), optionOf(question.getQuestionId(), clarification, "rule")));
         }
+        var accepted = feedbackOf(afterLength);
+        assertTrue(accepted.isCorrect());
         var productAsInt = new AnswerDto(TestData.TypeEvaluationBank.MUL_SLOT, TestData.TypeEvaluationBank.INT_TYPE, true, null);
         return service.addQuestionAnswer(new InteractionDto(question.getQuestionId(),
-                Stream.concat(Arrays.stream(afterLength.getCorrectAnswers()), Stream.of(productAsInt))
+                Stream.concat(Arrays.stream(accepted.getCorrectAnswers()), Stream.of(productAsInt))
                         .toArray(AnswerDto[]::new)));
     }
 

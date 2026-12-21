@@ -4,21 +4,25 @@ import org.jetbrains.annotations.NotNull;
 import org.vstu.compprehension.businesslogic.domains.Judgement;
 import org.vstu.compprehension.businesslogic.domains.Reasoning;
 import org.vstu.compprehension.data.exercise.ExerciseAttemptWithQuestionsData;
+import org.vstu.compprehension.data.exercise.reaction.AnswerReactionSettings;
+import org.vstu.compprehension.data.exercise.reaction.CorrectAnswerClarification;
+import org.vstu.compprehension.data.exercise.reaction.WrongAnswerClarification;
 import org.vstu.compprehension.data.exerciseattempt.AttemptQuestionInteractionData;
 import org.vstu.compprehension.enums.InteractionType;
 
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /** Как тренажёр по настройкам упражнения реагирует на ответ студента, который объясняют рассуждения. */
 public final class AnswerReactionPolicy {
 
     /** Реакция на ответ, который ещё не записан в попытку. */
-    public @NotNull AnswerReaction reactToAnswer(@NotNull ExerciseAttemptWithQuestionsData attempt,
+    public @NotNull AnswerReaction reactToAnswer(@NotNull AnswerReactionSettings settings,
+                                                 @NotNull Supplier<ExerciseAttemptWithQuestionsData> attempt,
                                                  @NotNull Judgement.Reasoned judgement) {
-        var settings = AnswerReactionSettings.TYPE.read(attempt.exercise().answerReaction());
         var probable = switch (settings.reasoningSelection()) {
             case FEWEST_ERRORS -> selectFewestErrorReasonings(judgement.reasonings());
             case ALL -> judgement.collectReasoningIds();
@@ -35,7 +39,7 @@ public final class AnswerReactionPolicy {
 
     // Верный ответ объяснять не нужно; спросить о нём есть смысл, только если к нему ведут и заблуждения.
     private static @NotNull AnswerReaction.Reply replyToCorrectAnswer(@NotNull List<Reasoning> offered,
-                                                                    @NotNull ExerciseAttemptWithQuestionsData attempt,
+                                                                    @NotNull Supplier<ExerciseAttemptWithQuestionsData> attempt,
                                                                     @NotNull CorrectAnswerClarification clarification) {
         boolean isMisreasoningOffered = offered.stream().anyMatch(Reasoning::isCorrect)
                 && offered.stream().anyMatch(reasoning -> !reasoning.isCorrect());
@@ -75,12 +79,12 @@ public final class AnswerReactionPolicy {
                 .collect(Collectors.toUnmodifiableSet());
     }
 
-    private static boolean shouldClarifyCorrectAnswer(@NotNull ExerciseAttemptWithQuestionsData attempt,
+    private static boolean shouldClarifyCorrectAnswer(@NotNull Supplier<ExerciseAttemptWithQuestionsData> attempt,
                                                       @NotNull CorrectAnswerClarification clarification) {
         return switch (clarification.mode()) {
             case NEVER -> false;
             case ALWAYS -> true;
-            case UNTIL_STREAK -> countConfirmedCorrectStreak(attempt) < clarification.streakLength();
+            case UNTIL_STREAK -> countConfirmedCorrectStreak(attempt.get()) < clarification.streakLength();
         };
     }
 

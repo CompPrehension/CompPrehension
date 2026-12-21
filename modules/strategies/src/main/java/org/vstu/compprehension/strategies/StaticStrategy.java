@@ -7,7 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.vstu.compprehension.businesslogic.QuestionRequest;
 import org.vstu.compprehension.businesslogic.domains.Domain;
 import org.vstu.compprehension.businesslogic.domains.DomainFactory;
-import org.vstu.compprehension.businesslogic.strategies.NoStrategySettings;
+import org.vstu.compprehension.businesslogic.strategies.StrategyDecision;
 import org.vstu.compprehension.businesslogic.strategies.StrategyOptions;
 import org.vstu.compprehension.businesslogic.strategies.StrategyBase;
 import org.vstu.compprehension.data.exerciseattempt.AttemptStageData;
@@ -27,7 +27,6 @@ public class StaticStrategy extends StrategyBase {
 
     @Autowired
     public StaticStrategy(DomainFactory domainFactory) {
-        super(NoStrategySettings.TYPE);
         this.domainFactory = domainFactory;
         this.options = StrategyOptions.builder()
                 .visibleToUser(true)
@@ -81,7 +80,11 @@ public class StaticStrategy extends StrategyBase {
     }
 
     @Override
-    public float grade(@NotNull AttemptStageData stage) {
+    public @NotNull StrategyDecision evaluate(@NotNull AttemptStageData stage, boolean canFinish) {
+        return new StrategyDecision(grade(stage), canFinish ? decide(stage) : Decision.CONTINUE);
+    }
+
+    private float grade(@NotNull AttemptStageData stage) {
         // current progress over questions of the stage
         float cumulativeGrade = 0;
         for(AttemptQuestionData q : stage.getQuestions()) {
@@ -98,11 +101,10 @@ public class StaticStrategy extends StrategyBase {
             cumulativeGrade += correctInteractions / (float) Math.max(4, knownInteractions);  // don't give best score for just first 1..3 interactions
         }
 
-        return cumulativeGrade / stage.getStage().getNumberOfQuestions();
+        return Math.min(1f, cumulativeGrade / stage.getStage().getNumberOfQuestions());
     }
 
-    @Override
-    public Decision decide(@NotNull AttemptStageData stage) {
+    private @NotNull Decision decide(@NotNull AttemptStageData stage) {
         /*Integer timeLimit = exerciseAttempt.getExercise().getTimeLimit(); // assuming minutes - NO! steps.
 
         if (timeLimit == null) {

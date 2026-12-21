@@ -16,6 +16,7 @@ class QuestionAttemptContextMapper implements Mapper<ExerciseAttemptEntity, Exer
         return new ExerciseAttemptContextData(
                 source.getId(),
                 source.getUser().getPreferred_language(),
-                List.copyOf(source.getExerciseSnapshot().stages()));
+                List.copyOf(source.getExerciseSnapshot().stages()),
+                source.getExerciseSnapshot().answerReaction());
     }
 }

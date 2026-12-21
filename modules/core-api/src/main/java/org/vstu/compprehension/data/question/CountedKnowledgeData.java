@@ -21,11 +21,18 @@ public final class CountedKnowledgeData {
     // единственное отобранное или выбранное студентом, а пока оно неизвестно — только знания, общие для отобранных.
     public CountedKnowledgeData(boolean isAnswerCorrect,
                            @NotNull List<InteractionReasoningData> reasonings,
-                           @Nullable Integer chosenReasoning) {
+                           @Nullable Integer chosenReasoning,
+                           boolean clarificationAnswered) {
         if (isAnswerCorrect) {
             var correct = reasonings.stream().filter(InteractionReasoningData::isCorrect).toList();
             this.violations = correct.stream().flatMap(reasoning -> reasoning.getViolations().stream()).distinct().toList();
             this.appliedKnowledge = correct.stream().flatMap(reasoning -> reasoning.getAppliedKnowledge().stream()).distinct().toList();
+            return;
+        }
+        // «Другая причина» отвергает предложенные варианты. Пропуск оставляет их возможными.
+        if (clarificationAnswered && chosenReasoning == null) {
+            this.violations = List.of();
+            this.appliedKnowledge = List.of();
             return;
         }
         var probable = reasonings.stream().filter(InteractionReasoningData::isProbable).toList();

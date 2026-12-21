@@ -42,7 +42,15 @@ export const InlineMatchingQuestionComponent = observer((props: InlineMatchingQu
         return null;
     }
     const { groups = [] } = question;
-    const accepted = new Set((getFeedback?.()?.correctAnswers ?? []).map(a => a.answer[0]));
+    const feedback = getFeedback?.();
+    const accepted = new Set((feedback?.correctAnswers ?? []).map(a => a.answer[0]));
+    if (!feedback && question.feedback && 'clarification' in question.feedback) {
+        // The restored selection includes the step under clarification. Only earlier steps are confirmed.
+        for (const { answer, createdByInteraction } of question.responses ?? []) {
+            if (createdByInteraction != null && createdByInteraction !== question.feedback.clarification.interactionId)
+                accepted.add(answer[0]);
+        }
+    }
 
     const choose = (slotId: number, groupId: number) => {
         const otherAnswers = getAnswers().filter(a => a.answer[0] !== slotId);

@@ -24,7 +24,7 @@ export class ExerciseStore {
     constructor() {
         // calc store initial state
         this.isDebug = getUrlParameterByName('debug') !== null;
-        this.currentQuestion = new QuestionStore();
+        this.currentQuestion = new QuestionStore(() => this.exerciseState === 'COMPLETED');
 
         const rawExerciseId = getUrlParameterByName('exerciseId');
         if (rawExerciseId === null) {
@@ -48,8 +48,9 @@ export class ExerciseStore {
         // and they write state. `makeAutoObservable` would infer `autoAction`, which keeps
         // tracking in that situation and would make each call invalidate its own caller;
         // a real action untracks, which is what they need.
-        makeAutoObservable(this, {
+        makeAutoObservable<this, 'completeAttempt'>(this, {
             setExerciseState: action,
+            completeAttempt: action,
             ensureQuestionSurveyExists: action,
         });
         this.registerOnStrategyDecisionChangedAction();
@@ -57,10 +58,19 @@ export class ExerciseStore {
 
     private registerOnStrategyDecisionChangedAction = () => {
         autorun(() => {
-            if (this.currentQuestion.feedback?.strategyDecision === 'FINISH' && this.exerciseState !== 'COMPLETED') {
-                this.setExerciseState('COMPLETED');
+            const completed = this.currentAttempt && this.currentAttempt.status !== 'INCOMPLETE';
+            if ((completed || this.currentQuestion.feedback?.strategyDecision === 'FINISH') && this.exerciseState !== 'COMPLETED') {
+                this.completeAttempt();
             }
         })
+    }
+
+    private completeAttempt = () => {
+        if (this.currentAttempt?.status === 'INCOMPLETE') {
+            this.currentAttempt.status = 'COMPLETED_BY_USER';
+            this.currentAttempt.finalGrade = this.currentQuestion.feedback?.grade;
+        }
+        this.setExerciseState('COMPLETED');
     }
 
     private forceSetValidState = () => {
@@ -192,8 +202,10 @@ export class ExerciseStore {
         }
 
         this.forceSetValidState();
-        await this.currentQuestion.generateQuestion(currentAttempt.attemptId);
-        currentAttempt.questionIds.push(this.currentQuestion.question?.questionId ?? -1);
+        const questionId = await this.currentQuestion.generateQuestion(currentAttempt.attemptId);
+        if (questionId != null) {
+            currentAttempt.questionIds.push(questionId);
+        }
     };
 
     loadSurvey = async () => {

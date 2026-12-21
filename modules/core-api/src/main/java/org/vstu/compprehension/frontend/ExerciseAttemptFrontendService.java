@@ -4,15 +4,15 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.vstu.compprehension.enums.Language;
 import org.vstu.compprehension.frontend.dto.*;
+import org.vstu.compprehension.frontend.dto.feedback.AnswerResultDto;
 import org.vstu.compprehension.frontend.dto.feedback.ClarificationAnswerDto;
-import org.vstu.compprehension.frontend.dto.feedback.ClarificationFeedbackDto;
 import org.vstu.compprehension.frontend.dto.feedback.FeedbackDto;
 import org.vstu.compprehension.frontend.dto.question.QuestionDto;
 
 public interface ExerciseAttemptFrontendService {
     @NotNull SupplementaryFeedbackDto addSupplementaryQuestionAnswer(@NotNull InteractionDto interaction);
 
-    @NotNull FeedbackDto addQuestionAnswer(@NotNull InteractionDto interaction);
+    @NotNull AnswerResultDto addQuestionAnswer(@NotNull InteractionDto interaction);
 
     @NotNull QuestionDto generateQuestion(@NotNull Long exAttemptId);
 
@@ -24,7 +24,7 @@ public interface ExerciseAttemptFrontendService {
 
     @NotNull FeedbackDto generateNextCorrectAnswer(@NotNull Long questionId);
 
-    @NotNull ClarificationFeedbackDto answerClarification(@NotNull ClarificationAnswerDto answer);
+    @NotNull FeedbackDto answerClarification(@NotNull ClarificationAnswerDto answer);
 
     @Nullable ExerciseAttemptDto getExerciseAttempt(@NotNull Long attemptId);
 

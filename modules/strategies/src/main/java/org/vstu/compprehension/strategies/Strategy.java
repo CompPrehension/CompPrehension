@@ -1,6 +1,5 @@
 package org.vstu.compprehension.strategies;
 
-import org.vstu.compprehension.businesslogic.strategies.NoStrategySettings;
 import lombok.extern.log4j.Log4j2;
 import lombok.val;
 import org.jetbrains.annotations.NotNull;
@@ -18,6 +17,7 @@ import org.vstu.compprehension.businesslogic.domains.ControlFlowStatementsDomain
 import org.vstu.compprehension.businesslogic.domains.Domain;
 import org.vstu.compprehension.businesslogic.domains.DomainFactory;
 import org.vstu.compprehension.businesslogic.domains.ProgrammingLanguageExpressionDomain;
+import org.vstu.compprehension.businesslogic.strategies.StrategyDecision;
 import org.vstu.compprehension.businesslogic.strategies.StrategyOptions;
 import org.vstu.compprehension.businesslogic.strategies.StrategyBase;
 import org.vstu.compprehension.enums.Decision;
@@ -39,7 +39,6 @@ public class Strategy extends StrategyBase {
     protected final StrategyOptions options;
 
     public Strategy(DomainFactory domainFactory, RandomProvider randomProvider) {
-        super(NoStrategySettings.TYPE);
         this.domainFactory = domainFactory;
         this.randomProvider = randomProvider;
         this.options = StrategyOptions.builder()
@@ -470,7 +469,11 @@ public class Strategy extends StrategyBase {
     }
 
     @Override
-    public float grade(@NotNull AttemptStageData attemptStage) {
+    public @NotNull StrategyDecision evaluate(@NotNull AttemptStageData stage, boolean canFinish) {
+        return new StrategyDecision(grade(stage), canFinish ? decide(stage) : Decision.CONTINUE);
+    }
+
+    private float grade(@NotNull AttemptStageData attemptStage) {
         val res = getLawGrade(attemptStage);
         if(res.keySet().isEmpty()){
             return (float)0;
@@ -487,8 +490,7 @@ public class Strategy extends StrategyBase {
         return summary/(float) res.size();
     }
 
-    @Override
-    public Decision decide(@NotNull AttemptStageData attemptStage) {
+    private @NotNull Decision decide(@NotNull AttemptStageData attemptStage) {
         var exerciseAttempt = attemptStage.getAttempt();
         // Должно быть задано не менее 3 вопросов и все вопросы должны быть завершены
         if(attemptStage.getQuestions().size() <= 3 ||

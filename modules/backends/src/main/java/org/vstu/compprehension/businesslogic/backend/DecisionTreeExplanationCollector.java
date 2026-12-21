@@ -8,6 +8,7 @@ import tpg.model.nodes.AggregationNode;
 import tpg.model.nodes.BranchResult;
 import tpg.model.nodes.BranchResultNode;
 import tpg.model.nodes.DecisionTree;
+import tpg.model.nodes.DecisionTreeElement;
 import tpg.questions.formulations.TemplatingUtils;
 import tpg.reasoner.LearningSituation;
 import tpg.reasoner.nodes.AggregationDecisionTreeTraceElement;
@@ -57,11 +58,22 @@ public final class DecisionTreeExplanationCollector {
             @NotNull DomainModel domainModel,
             @Nullable DomainTermDictionary termDictionary,
             @NotNull Language lang) {
+        return collect(type, trace, trace.getFirst().getNode().getDecisionTree(),
+                new LearningSituation(domainModel, trace.getFirst().getVariablesSnapshot()), termDictionary, lang);
+    }
+
+    public static @NotNull Explanation collect(
+            @NotNull Explanation.Type type,
+            @NotNull DecisionTreeTrace trace,
+            @NotNull DecisionTree root,
+            @NotNull LearningSituation situation,
+            @Nullable DomainTermDictionary termDictionary,
+            @NotNull Language lang) {
         DomainTermAnnotationProcessor annotationProcessor = termDictionary != null
                 ? new DomainTermAnnotationProcessor(termDictionary, lang.toLocale())
                 : null;
         Explanation result = Explanation.aggregate(type, collectExplanations(
-                type, trace, null, AggregationPolicy.DEFAULT, domainModel, annotationProcessor, lang));
+                type, trace, root, null, AggregationPolicy.DEFAULT, situation, annotationProcessor, lang));
         String prefix = Explanation.getCommonPrefix(result.getChildren(), "");
         if (result.getChildren().size() > 1 && !prefix.isEmpty()) {
             String header = prefix.trim();
@@ -78,9 +90,10 @@ public final class DecisionTreeExplanationCollector {
     private static @NotNull List<Explanation> collectExplanations(
             @NotNull Explanation.Type type,
             @NotNull DecisionTreeTrace trace,
+            @NotNull DecisionTree root,
             @Nullable Explanation parent,
             @NotNull AggregationPolicy policy,
-            @NotNull DomainModel domain,
+            @NotNull LearningSituation rootSituation,
             @Nullable DomainTermAnnotationProcessor annotationProcessor,
             @NotNull Language lang) {
         List<Explanation> traceExplanations = new ArrayList<>();
@@ -91,8 +104,8 @@ public final class DecisionTreeExplanationCollector {
                     && element.getNode() instanceof BranchResultNode res
                     && (type == Explanation.Type.ERROR) != BranchResult.CORRECT.equals(element.getNodeResult())
                     && element.getNode().getMetadata().containsAny("explanation")) {
-                LearningSituation learningSituation = new LearningSituation(domain, element.getVariablesSnapshot());
-                Explanation explanation = extractExplanation(res, lang, learningSituation);
+                LearningSituation learningSituation = new LearningSituation(rootSituation.getDomainModel(), element.getVariablesSnapshot());
+                Explanation explanation = extractExplanation(res, root, rootSituation, lang, learningSituation);
                 if (annotationProcessor != null) {
                     annotateTerms(explanation, annotationProcessor);
                 }
@@ -124,7 +137,7 @@ public final class DecisionTreeExplanationCollector {
                 if (hasNested) {
                     for (DecisionTreeTrace subTrace : getExplainingTraces(element)) {
                         traceExplanations.addAll(collectExplanations(
-                                type, subTrace, branchParent, newPolicy, domain, annotationProcessor, lang));
+                                type, subTrace, root, branchParent, newPolicy, rootSituation, annotationProcessor, lang));
                     }
                 }
                 if (createdBranch) {
@@ -183,6 +196,8 @@ public final class DecisionTreeExplanationCollector {
 
     private static @NotNull Explanation extractExplanation(
             @NotNull BranchResultNode resultNode,
+            @NotNull DecisionTree root,
+            @NotNull LearningSituation rootSituation,
             @NotNull Language lang,
             @NotNull LearningSituation learningSituation) {
         String localizationCode = lang.toLocaleString();
@@ -194,9 +209,9 @@ public final class DecisionTreeExplanationCollector {
         if (explanation == null) {
             expanded = getMessage("explanation.missing", lang);
         } else {
-            String prefix = resolveCommonExplanationPrefixTemplate(resultNode.getDecisionTree(), type, localizationCode);
-            String template = prefix.isEmpty() ? explanation.toString() : prefix.concat(explanation.toString());
-            expanded = TemplatingUtils.interpret(template, learningSituation, localizationCode, Map.of());
+            String prefix = renderPrefix(resultNode.getDecisionTree(), learningSituation, root, rootSituation,
+                    type == Explanation.Type.HINT ? "hint_prefix" : "error_prefix", localizationCode);
+            expanded = prefix + TemplatingUtils.interpret(explanation.toString(), learningSituation, localizationCode, Map.of());
         }
         Explanation result = new Explanation(type, expanded);
         String skillName = resultNode.getMetadata().getString("skill");
@@ -211,16 +226,25 @@ public final class DecisionTreeExplanationCollector {
         return result;
     }
 
-    static @NotNull String resolveCommonExplanationPrefixTemplate(
-            @Nullable DecisionTree dt,
-            @NotNull Explanation.Type type,
-            @NotNull String localizationCode) {
-        if (dt == null) {
-            return "";
+    static @Nullable String renderTemplate(@NotNull DecisionTreeElement element, @NotNull LearningSituation situation,
+                                           @NotNull String key, @NotNull String locale) {
+        var template = element.getMetadata().get(locale, key);
+        return template == null ? null : TemplatingUtils.interpret(template.toString(), situation, locale, Map.of());
+    }
+
+    static @NotNull String renderPrefix(
+            @Nullable DecisionTree tree, @NotNull LearningSituation situation,
+            @NotNull DecisionTree root, @NotNull LearningSituation rootSituation,
+            @NotNull String key, @NotNull String locale) {
+        var prefix = tree == null ? null : renderTemplate(tree.getMainBranch(), situation, key, locale);
+        // Вложенное дерево может переименовать аргумент или связать его с другим объектом.
+        if (prefix == null && tree != root) {
+            prefix = renderTemplate(root.getMainBranch(), rootSituation, key, locale);
         }
-        String key = (type == Explanation.Type.HINT ? "hint" : "error") + "_prefix";
-        Object meta = dt.getMainBranch().getMetadata().get(localizationCode, key);
-        return meta != null ? meta.toString() : "";
+        if (prefix == null && key.equals("misreasoning_prefix")) {
+            throw new IllegalStateException("Decision tree with hypotheses has no " + locale + " '" + key + "' metadata");
+        }
+        return prefix == null ? "" : prefix;
     }
 
     private static void propagateCommonKnowledgeName(@NotNull Explanation branch) {

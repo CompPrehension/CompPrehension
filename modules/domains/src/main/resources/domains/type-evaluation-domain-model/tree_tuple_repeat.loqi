@@ -1,0 +1,27 @@
+// В LOQI из целочисленной арифметики доступны сложение и вычитание. Сравниваем по одной копии,
+// ограничивая число шагов длиной предложенного кортежа даже при большом множителе.
+tpg TupleRepeat(Source: TupleType, Factor: Expr, Result: TupleType, Copies: TuplePosition, Offset: TuplePosition) {
+    ask (Offset.index == Result->endPosition.index) {
+        true -> {
+            ask (Copies.index == (Factor.intValue > 0 ? Factor.intValue : 0)) {
+                true -> { conclude: correct };
+                false -> { conclude: error };
+            }
+        };
+        false -> {
+            ask (Copies.index < Factor.intValue
+                    and Source->endPosition.index <= Result->endPosition.index - Offset.index
+                    and forAll TuplePosition i [$i.index < Source->endPosition.index] {
+                        Source->itemType<$i.index> == Result->itemType<Offset.index + $i.index>
+                    }
+                    and forAny TuplePosition n [$n.index == Copies.index + 1] {
+                        forAny TuplePosition p [$p.index == Offset.index + Source->endPosition.index] {
+                            subcall("tuple_repeat", Source, Factor, Result, $n, $p) == true
+                        }
+                    }) {
+                true -> { conclude: correct };
+                false -> { conclude: error };
+            }
+        };
+    }
+}

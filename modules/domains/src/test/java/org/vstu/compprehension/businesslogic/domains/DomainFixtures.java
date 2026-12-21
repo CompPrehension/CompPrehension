@@ -131,7 +131,7 @@ public final class DomainFixtures {
                             reasoning.isCorrect(), reasoning.reason(), reasoning.violations(), reasoning.appliedKnowledge()))
                     .toList();
         };
-        return new CountedKnowledgeData(judgement.isAnswerCorrect(), reasonings, null);
+        return new CountedKnowledgeData(judgement.isAnswerCorrect(), reasonings, null, false);
     }
 
     public static QuestionData withCorrectSteps(QuestionData question, List<AnswerObjectData> given, int totalSteps) {

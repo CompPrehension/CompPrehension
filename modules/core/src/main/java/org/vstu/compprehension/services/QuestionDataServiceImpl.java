@@ -4,8 +4,11 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import lombok.val;
 import org.jetbrains.annotations.NotNull;
+import org.vstu.compprehension.businesslogic.strategies.StrategyDecision;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.vstu.compprehension.data.exerciseattempt.AttemptStageData;
 import org.vstu.compprehension.data.question.AnswerData;
 import org.vstu.compprehension.data.question.BackendFactData;
 import org.vstu.compprehension.data.question.GeneratedQuestionData;
@@ -28,6 +31,7 @@ import org.vstu.compprehension.data.question.NewInteractionData;
 import org.vstu.compprehension.data.question.QuestionRequestLogData;
 import org.vstu.compprehension.data.question.QuestionInteractionData;
 import org.vstu.compprehension.data.question.SubmittedAnswerData;
+import org.vstu.compprehension.enums.AttemptStatus;
 import org.vstu.compprehension.enums.Language;
 import org.vstu.compprehension.enums.QuestionType;
 import org.vstu.compprehension.repositories.data.InteractionDataRepository;
@@ -39,6 +43,7 @@ import org.vstu.compprehension.mappers.Mapper;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.IntStream;
 
 @Log4j2
 @Service
@@ -53,13 +58,38 @@ class QuestionDataServiceImpl implements QuestionDataService {
     private final DomainFactory domainFactory;
     private final QuestionBank questionStorage;
     private final Mapper<QuestionRequest, QuestionRequestLogData> questionRequestLogMapper;
+    private final @NotNull QuestionPresentationService presentation;
     private final SupplementaryQuestionDtoMapper supplementaryQuestionDtoMapper;
 
 
+    @Transactional
     public QuestionData generateQuestion(long exerciseAttemptId) {
+        return generateQuestion(attemptStageService.findCurrentStage(exerciseAttemptId));
+    }
+
+    @Override
+    public int @NotNull [] getPlannedQuestionStageIndexes(long exerciseAttemptId) {
+        var stages = exerciseAttemptService.getAttemptWithQuestions(exerciseAttemptId).exercise().stages();
+        return IntStream.range(0, stages.size())
+                .flatMap(index -> IntStream.range(0, stages.get(index).getNumberOfQuestions()).map(_ -> index))
+                .toArray();
+    }
+
+    @Override
+    @Transactional
+    public @NotNull QuestionData generateQuestionForStage(long exerciseAttemptId, int stageIndex) {
+        var attempt = exerciseAttemptService.getAttemptWithQuestions(exerciseAttemptId);
+        return generateQuestion(new AttemptStageData(attempt, stageIndex));
+    }
+
+    private @NotNull QuestionData generateQuestion(@NotNull AttemptStageData stage) {
+        long exerciseAttemptId = stage.getAttempt().id();
+        // Банк может сохранить заявку в отдельной транзакции, которой нужен доступ к строке попытки по FK.
         var context = exerciseAttemptService.getGenerationContext(exerciseAttemptId);
+        if (context.status() != AttemptStatus.INCOMPLETE) {
+            throw new IllegalStateException("Cannot generate a question in a completed attempt");
+        }
         Domain domain = domainFactory.getDomain(context.domainId());
-        var stage = attemptStageService.findCurrentStage(exerciseAttemptId);
         AbstractStrategy strategy = strategyFactory.getStrategy(stage.getStage().getStrategyId());
 
         QuestionRequest qr = strategy.generateQuestionRequest(stage);
@@ -84,7 +114,9 @@ class QuestionDataServiceImpl implements QuestionDataService {
         return saveQuestion(QuestionData.of(generated.getContent()), null, null);
     }
 
+    @Transactional
     public @NotNull SupplementaryQuestionDto generateSupplementaryQuestion(long sourceQuestionId, @NotNull ViolationData violation, Language lang) {
+        lockQuestionForWriting(sourceQuestionId);
         val sourceQuestion = questionDataRepository.findById(sourceQuestionId);
         val domain = domainFactory.getDomain(sourceQuestion.getContent().getDomainId());
         val interactions = sourceQuestion.getInteractions();
@@ -99,16 +131,25 @@ class QuestionDataServiceImpl implements QuestionDataService {
                         null,
                         exerciseAttemptService.findAttemptIdOfQuestion(sourceQuestionId).orElse(null));
                 createStep(responseGen.getNewStep(), supplementary.getId());
-                yield supplementaryQuestionDtoMapper.map(supplementary, lang);
+                var content = supplementary.getContent();
+                boolean hasAnswers = content.getAnswerObjects().stream()
+                        .anyMatch(answer -> content.getQuestionType() != QuestionType.MATCHING || !answer.isRightCol());
+                if (!hasAnswers) {
+                    var message = domain.getQuestionText(content).replaceAll("<[^>]*>", "");
+                    yield supplementaryQuestionDtoMapper.map(message);
+                }
+                yield supplementaryQuestionDtoMapper.map(presentation.prepareQuestion(supplementary, lang));
             }
             case SupplementaryResponse.Feedback(var feedback) -> {
                 createStep(responseGen.getNewStep(), null);
-                yield new SupplementaryQuestionDto.Feedback(feedback);
+                yield supplementaryQuestionDtoMapper.map(feedback);
             }
         };
     }
 
+    @Transactional
     public SupplementaryFeedbackDto judgeSupplementaryQuestion(long supplementaryQuestionId, List<? extends AnswerData> responses, Language language) {
+        lockQuestionForWriting(supplementaryQuestionId);
         val step = supplementaryStepDataRepository.findBySupplementaryQuestionId(supplementaryQuestionId);
         if (step == null) {
             throw new IllegalArgumentException(
@@ -162,12 +203,18 @@ class QuestionDataServiceImpl implements QuestionDataService {
     }
 
     /** Выставить оценку за уже записанное взаимодействие. */
-    public void gradeInteraction(long interactionId, float grade) {
-        interactionDataRepository.grade(interactionId, grade);
+    public void gradeInteraction(long interactionId, @NotNull StrategyDecision decision) {
+        interactionDataRepository.grade(interactionId, decision);
     }
 
     public QuestionData getQuestion(Long questionId) {
         return questionDataRepository.findById(questionId);
+    }
+
+    private void lockQuestionForWriting(long questionId) {
+        if (!questionDataRepository.lockQuestionAndCheckWritable(questionId)) {
+            throw new IllegalStateException("Cannot change a question in a completed attempt");
+        }
     }
 
     /** Имя домена вопроса — скалярным запросом, без подъёма всего вопроса. */
@@ -175,8 +222,24 @@ class QuestionDataServiceImpl implements QuestionDataService {
         return questionDataRepository.getDomainId(questionId);
     }
 
+    @Transactional
+    public @NotNull QuestionData getQuestionForClarification(long questionId) {
+        boolean writable = questionDataRepository.lockQuestionAndCheckWritable(questionId);
+        var question = getQuestion(questionId);
+        // Если уточнение уже обработано, клиент может повторить тот же выбор после потери ответа.
+        if (!writable && question.findInteractionAwaitingClarification().isPresent()) {
+            throw new IllegalStateException("Cannot answer a clarification in a completed attempt");
+        }
+        return question;
+    }
+
+    @Transactional
     public QuestionData getSolvedQuestion(Long questionId) {
+        lockQuestionForWriting(questionId);
         val question = getQuestion(questionId);
+        if (question.findInteractionAwaitingClarification().isPresent()) {
+            throw new IllegalStateException("Answer the pending clarification before continuing the question");
+        }
         val content = question.getContent();
         var domain = domainFactory.getDomain(content.getDomainId());
         if (!domain.requiresSolving()) {

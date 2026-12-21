@@ -1,5 +1,5 @@
 import { Answer } from '../types/answer';
-import { Clarification, FeedbackMessage } from '../types/feedback';
+import { AnswerResult, ClarificationAnswer, Feedback } from '../types/feedback';
 import { MatchingQuestion, Question } from '../types/question';
 import { expressionFollowUp } from './supplementary-question';
 
@@ -17,7 +17,7 @@ const groups = [
 /** A clarifying question as the backend keeps it: every reason comes with the explanation of its misconception. */
 export type MockClarification = {
     prompt: string,
-    options: { reason: string, explanation: string }[],
+    options: { reason: string, explanation: string, correct?: boolean }[],
 };
 
 export type MockQuestion = {
@@ -190,7 +190,7 @@ export const mockQuestions: Record<number, MockQuestion> = {
             type: 'MATCHING',
             questionId: 10,
             questionMetadataId: 10,
-            text: "<style>/* Выражение с дугами над частями (домен типов выражений). --depth у выражения и --lvl у части — высота над самыми\n   внутренними частями; все высоты в px, чтобы дуги и подписи с разными размерами шрифта считались от одной линейки. */\n.comp-ph-typed-expr {\n    --base: 7px;\n    --step: 17px;\n\n    display: inline-block;\n    font-family: Consolas, Monaco, \"Cascadia Mono\", monospace;\n    font-size: 20px;\n    line-height: 1.3;\n    padding: calc(var(--base) + var(--depth, 1) * var(--step) + 12px) 14px 8px;\n    background: #fff;\n    border-radius: 6px;\n}\n\n.comp-ph-typed-expr .comp-ph-expr-token {\n    margin-left: 5px;\n}\n\n.comp-ph-typed-expr .comp-ph-expr-part {\n    position: relative;\n    white-space: nowrap;\n}\n\n.comp-ph-typed-expr .comp-ph-expr-part::after {\n    content: \"\";\n    position: absolute;\n    left: 3px;\n    right: 0;\n    top: calc(-1 * (var(--base) + var(--lvl) * var(--step)));\n    height: calc(var(--lvl) * var(--step));\n    border: 1px solid #9aa0a6;\n    border-bottom: none;\n    border-radius: calc(12px + var(--lvl) * 10px) calc(12px + var(--lvl) * 10px) 0 0;\n    pointer-events: none;\n}\n\n/* Подпись сидит на линии своей дуги; шаг между дугами больше её высоты, поэтому соседние уровни не пересекаются. */\n.comp-ph-typed-expr .comp-ph-expr-slot {\n    position: absolute;\n    left: 50%;\n    top: calc(-1 * (var(--base) + var(--lvl) * var(--step)));\n    transform: translate(-50%, -50%);\n    z-index: 5;\n    background: #fff;\n    padding: 0 3px;\n    font-size: 11px;\n    line-height: 13px;\n}\n\n.comp-ph-typed-expr .comp-ph-expr-slot.show {\n    z-index: 20;\n}\n\n.comp-ph-typed-expr .comp-ph-expr-slot > .dropdown-toggle {\n    font: inherit;\n    background: none;\n    border: none;\n    padding: 0 2px;\n    color: #0d6efd;\n    text-decoration: underline;\n    text-underline-offset: 2px;\n}\n\n.comp-ph-typed-expr .comp-ph-expr-slot > .dropdown-toggle:disabled {\n    opacity: 0.45;\n    text-decoration: none;\n    cursor: not-allowed;\n}\n\n.comp-ph-typed-expr .comp-ph-expr-part.solved > .comp-ph-expr-slot > .dropdown-toggle {\n    color: #198754;\n    font-weight: 600;\n    text-decoration: none;\n    opacity: 1;\n    cursor: default;\n}\n\n.comp-ph-typed-expr .comp-ph-expr-part.solved > .comp-ph-expr-slot > .dropdown-toggle::after {\n    display: none;\n}\n\n.comp-ph-typed-expr .comp-ph-expr-part:has(> .comp-ph-expr-slot:hover) > .comp-ph-expr-token {\n    background: #fff3cd;\n    border-radius: 3px;\n}\n\n.comp-ph-typed-expr .dropdown-menu {\n    font-family: inherit;\n    font-size: 14px;\n    min-width: 8rem;\n}\n\n/* Код программы, подсвеченный на стороне генератора (классы Pygments). */\n.comp-ph-code pre {\n    background: #f6f7f9;\n    border-radius: 6px;\n    padding: 12px 14px;\n    font-size: 15px;\n}\n\n.comp-ph-code .k, .comp-ph-code .kn, .comp-ph-code .kc, .comp-ph-code .ow { color: #a626a4; }\n.comp-ph-code .s, .comp-ph-code .s1, .comp-ph-code .s2 { color: #50a14f; }\n.comp-ph-code .mi, .comp-ph-code .mf { color: #986801; }\n.comp-ph-code .nb, .comp-ph-code .nf { color: #4078f2; }\n\n.comp-ph-code .c, .comp-ph-code .c1 {\n    color: #8a8f98;\n    font-style: italic;\n}\n</style><p>The program has stopped at the marked place. Choose the result type of every part of the expression, starting from the innermost ones: click the label above a part. If a part causes an error, choose the error.</p><div class=\"comp-ph-code\"><pre><code><span class=\"n\">student</span> <span class=\"o\">=</span> <span class=\"p\">{</span><span class=\"s2\">&quot;grades&quot;</span><span class=\"p\">:</span> <span class=\"p\">[</span><span class=\"mi\">5</span><span class=\"p\">,</span> <span class=\"mi\">4</span><span class=\"p\">,</span> <span class=\"mi\">5</span><span class=\"p\">]}</span>\n<span class=\"c1\"># ... вы находитесь здесь ...</span></code></pre></div><div class=\"comp-ph-typed-expr\" style=\"--depth:2\"><span class=\"comp-ph-expr-part\" style=\"--lvl:2\"><span class=\"comp-ph-expr-slot\" id=\"answer_1\"></span><span class=\"comp-ph-expr-part\" style=\"--lvl:1\"><span class=\"comp-ph-expr-slot\" id=\"answer_0\"></span><span class=\"comp-ph-expr-token\">student</span><span class=\"comp-ph-expr-token\">[</span><span class=\"comp-ph-expr-token\">&quot;grades&quot;</span><span class=\"comp-ph-expr-token\">]</span></span><span class=\"comp-ph-expr-token\">[</span><span class=\"comp-ph-expr-token\">0</span><span class=\"comp-ph-expr-token\">]</span></span></div>",
+            text: "<link rel=\"stylesheet\" href=\"/api/domains/type_eval_dt/question-style\"><p>The program has stopped at the marked place. Choose the result type of every part of the expression, starting from the innermost ones: click the label above a part. If a part causes an error, choose the error.</p><div class=\"comp-ph-code\"><pre><code><span class=\"n\">student</span> <span class=\"o\">=</span> <span class=\"p\">{</span><span class=\"s2\">&quot;grades&quot;</span><span class=\"p\">:</span> <span class=\"p\">[</span><span class=\"mi\">5</span><span class=\"p\">,</span> <span class=\"mi\">4</span><span class=\"p\">,</span> <span class=\"mi\">5</span><span class=\"p\">]}</span>\n<span class=\"c1\"># ... вы находитесь здесь ...</span></code></pre></div><div class=\"comp-ph-typed-expr\" style=\"--depth:2\"><span class=\"comp-ph-expr-part\" style=\"--lvl:2\"><span class=\"comp-ph-expr-slot\" id=\"answer_1\"></span><span class=\"comp-ph-expr-part\" style=\"--lvl:1\"><span class=\"comp-ph-expr-slot\" id=\"answer_0\"></span><span class=\"comp-ph-expr-token\">student</span><span class=\"comp-ph-expr-token\">[</span><span class=\"comp-ph-expr-token\">&quot;grades&quot;</span><span class=\"comp-ph-expr-token\">]</span></span><span class=\"comp-ph-expr-token\">[</span><span class=\"comp-ph-expr-token\">0</span><span class=\"comp-ph-expr-token\">]</span></span></div>",
             answers: [],
             groups: [{"id": 100, "text": "int"}, {"id": 101, "text": "str"}, {"id": 102, "text": "list[int]"}, {"id": 103, "text": "dict[str, list[int]]"}, {"id": 104, "text": "TypeError"}],
             responses: [],
@@ -203,6 +203,7 @@ export const mockQuestions: Record<number, MockQuestion> = {
                 prompt: 'Why did you choose the type <code>int</code>?',
                 options: [
                     {
+                        correct: true,
                         reason: 'Indexing takes one element out of <code>list[int]</code>, and its elements have the type <code>int</code>.',
                         explanation: 'The expression <code>student["grades"][0]</code> has the type <code>int</code> because indexing takes one element out of <code>list[int]</code>, and its elements have the type <code>int</code>.',
                     },
@@ -247,6 +248,7 @@ mockQuestions[11] = {
 export const mockAttempt = {
     attemptId: -1,
     exerciseId: -1,
+    status: 'INCOMPLETE',
     questionIds: Object.keys(mockQuestions).map(Number),
 };
 
@@ -258,30 +260,28 @@ function currentAnswers(questionId: number): Answer[] {
     return mockQuestions[questionId]?.question.responses ?? [];
 }
 
-export function recordAnswers(questionId: number, answers: Answer[]) {
+export function recordAnswers(questionId: number, answers: Answer[], result: AnswerResult | null = null) {
     const fixture = mockQuestions[questionId];
     if (fixture) {
-        fixture.question.responses = answers;
+        fixture.question.feedback = result;
+        fixture.question.responses = result && 'isCorrect' in result ? result.correctAnswers ?? answers : answers;
     }
 }
 
 export function resetAnswers(questionId: number) {
     recordAnswers(questionId, []);
+    pendingClarifications.delete(questionId);
 }
 
-export type Grade = {
-    isCorrect: boolean,
-    clarification: Clarification | null,
-    grade: number,
-    correctAnswers: Answer[],
-    correctSteps: number,
-    stepsWithErrors: number,
-    stepsLeft: number,
-    messages: FeedbackMessage[] | null,
-};
+let nextInteractionId = 1;
+const pendingClarifications = new Map<number, {
+    interactionId: number,
+    clarification: MockClarification,
+    feedback: Feedback,
+}>();
 
 /** A hint is the system's answer, so like the backend it is never clarified. */
-export function gradeAnswers(questionId: number, submitted: Answer[], isHint = false): Grade {
+export function gradeAnswers(questionId: number, submitted: Answer[], isHint = false): AnswerResult {
     const expected = mockQuestions[questionId]?.correctAnswers ?? [];
     const isRight = (a: Answer) => expected.some(pair => key(pair) === key(a.answer));
 
@@ -295,13 +295,8 @@ export function gradeAnswers(questionId: number, submitted: Answer[], isHint = f
     const clarification = isHint ? undefined : taken
         .map(a => mockQuestions[questionId]?.clarifications?.[key(a.answer)])
         .find(c => c !== undefined);
-    pendingClarifications[questionId] = clarification;
-
-    return {
+    const feedback: Feedback = {
         isCorrect: wrong.length === 0,
-        clarification: clarification
-            ? { prompt: clarification.prompt, options: clarification.options.map(({ reason }, id) => ({ id, reason })) }
-            : null,
         grade: expected.length === 0 ? 1 : correctAnswers.length / expected.length,
         correctAnswers,
         correctSteps: correctAnswers.length,
@@ -316,15 +311,35 @@ export function gradeAnswers(questionId: number, submitted: Answer[], isHint = f
                 knowledge: [{ name: 'mocked_knowledge', canCreateSupplementaryQuestion: !!mockQuestions[questionId]?.supplementaryQuestion }],
             })),
     };
+    if (!clarification) {
+        pendingClarifications.delete(questionId);
+        return feedback;
+    }
+
+    const interactionId = nextInteractionId++;
+    pendingClarifications.set(questionId, { interactionId, clarification, feedback });
+    return { clarification: {
+        interactionId,
+        prompt: clarification.prompt,
+        options: clarification.options.map(({ reason }, id) => ({ id, reason })),
+    } };
 }
 
-const pendingClarifications: Record<number, MockClarification | undefined> = {};
-
-/** Explanation of the misconception the student named; null for another reason. */
-export function answerClarification(questionId: number, option: number | null): string | null {
-    const clarification = pendingClarifications[questionId];
-    pendingClarifications[questionId] = undefined;
-    return option === null ? null : clarification?.options[option]?.explanation ?? null;
+export function answerClarification({ questionId, interactionId, option, skip }: ClarificationAnswer): Feedback | undefined {
+    const pending = pendingClarifications.get(questionId);
+    if (!pending || pending.interactionId !== interactionId) {
+        return;
+    }
+    const { clarification, feedback } = pending;
+    const chosen = skip || option === null ? null : clarification.options[option];
+    if (!chosen) {
+        return feedback;
+    }
+    return { ...feedback, messages: [{
+        type: !feedback.isCorrect ? 'ERROR' : chosen.correct ? 'SUCCESS' : 'WARNING',
+        message: chosen.explanation,
+        knowledge: [],
+    }] };
 }
 
 export function nextCorrectAnswer(questionId: number): Answer[] {

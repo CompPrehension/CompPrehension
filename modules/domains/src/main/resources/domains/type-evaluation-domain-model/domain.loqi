@@ -171,6 +171,8 @@ class Outcome {
 // Ранг задаёт порядок арифметических преобразований и сравним только внутри одного языка.
 class Type : Outcome {
 	class prop isArithmetic: bool = false ;
+	// Допускается как индекс последовательности и число повторений.
+	class prop isIndexInteger: bool = false ;
 	class prop conversionRank: int = 0 ;
 	// Значение такого типа может быть ключом словаря.
 	class prop isHashable: bool = true ;
@@ -188,6 +190,7 @@ class NumericType : Type {
 ]
 
 class IntegerType : NumericType {
+	isIndexInteger = true ;
 	isArithmetic = true ;
 } [
 	RU.localizedName = "целый тип" ;
@@ -334,6 +337,7 @@ class Expr : CodeElement {
 	obj prop isTruthy: bool ;
 	obj prop isNumericText: bool ;
 	obj prop intValue: int ;
+	obj prop hasIntValue: bool ;
 
 	// Только для уже решённых подвыражений: тип проверяемой операции в ситуацию не попадает.
 	rel hasType(Type) ;
@@ -365,6 +369,7 @@ class Literal : Expr {
 
 class Operation : Expr {
 	class prop group: OperationGroup ;
+	rel hasError(EvaluationError) ;
 
 	rel hasOperand<placement : OperandPlacement>(Expr) ;
 	// Выражение стоит в методе этого класса; без связи — вне классов.

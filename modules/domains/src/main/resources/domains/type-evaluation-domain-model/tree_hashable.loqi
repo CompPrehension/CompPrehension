@@ -1,0 +1,9 @@
+// Кортеж пригоден в качестве ключа, только если хешируем каждый его элемент.
+tpg Hashable(T: Type) {
+    ask (T.isHashable and (not (T is class:TupleType) or forAll Type item [(T as class:TupleType)=>itemType($item)] {
+        subcall("hashable", $item) == true
+    })) {
+        true -> { conclude: correct };
+        false -> { conclude: error };
+    }
+}

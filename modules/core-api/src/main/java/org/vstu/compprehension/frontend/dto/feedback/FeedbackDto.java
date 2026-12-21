@@ -16,7 +16,7 @@ import java.util.List;
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
-public class FeedbackDto {
+public final class FeedbackDto implements AnswerResultDto {
     @JsonProperty("isCorrect")
     private boolean isCorrect;
     private Float grade;
@@ -26,7 +26,6 @@ public class FeedbackDto {
     private AnswerDto[] correctAnswers;
     private Message[] messages;
     private Decision strategyDecision;
-    private ClarificationDto clarification;
     @Nullable
     private String[] trace;
 
@@ -35,6 +34,7 @@ public class FeedbackDto {
         ERROR,
         @JsonProperty("SUCCESS")
         SUCCESS,
+        WARNING,
     }
 
     @Data

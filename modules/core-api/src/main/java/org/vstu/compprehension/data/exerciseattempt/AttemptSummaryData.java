@@ -12,5 +12,6 @@ public record AttemptSummaryData(
         long exerciseId,
         @Nullable Long courseId,
         @NotNull AttemptStatus status,
+        @Nullable Float finalGrade,
         @NotNull List<Long> questionIds) {
 }

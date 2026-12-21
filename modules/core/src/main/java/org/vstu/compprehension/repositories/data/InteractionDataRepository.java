@@ -2,6 +2,7 @@ package org.vstu.compprehension.repositories.data;
 
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.vstu.compprehension.businesslogic.strategies.StrategyDecision;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -125,11 +126,12 @@ public class InteractionDataRepository {
     }
 
     @Transactional
-    public void grade(long interactionId, float grade) {
+    public void grade(long interactionId, @NotNull StrategyDecision decision) {
         var interaction = interactionRepository.findById(interactionId).orElseThrow(
                 () -> new NoSuchElementException("Interaction " + interactionId + " not found"));
-        Strict.required(interaction.getFeedback(), "feedback", "interaction " + interactionId)
-                .setGrade(grade);
+        var feedback = Strict.required(interaction.getFeedback(), "feedback", "interaction " + interactionId);
+        feedback.setGrade(decision.grade());
+        feedback.setStrategyDecision(decision.decision());
         interactionRepository.saveAndFlush(interaction);
     }
 

@@ -12,6 +12,8 @@ import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeE
 import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationDomainFixture.AVERAGE_BY_SUBJECT;
 import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationDomainFixture.BankQuestion;
 import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationDomainFixture.FIRST_CHAR_PLUS_ONE;
+import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationDomainFixture.GRADE_COUNT;
+import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationDomainFixture.answer;
 import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationDomainFixture.domain;
 import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationDomainFixture.question;
 import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationDomainFixture.solution;
@@ -36,6 +38,38 @@ class TypeEvaluationDTDomainSolutionTraceTest {
                 "<code>len(grades[subject]) or 1</code> вычислено: значение <code>1</code>, тип <code>int</code>",
                 "<code>totals[subject] / (len(grades[subject]) or 1)</code> вычислено: значение <code>0.0</code>, тип <code>float</code>"),
                 trace);
+    }
+
+    /** Повторный выбор того же типа оставляет в трассе одну запись об операции. */
+    @Test
+    void repeatedTypeIsShownOnceInTrace() {
+        // Arrange.
+        var question = question(AGE_NEXT_YEAR);
+        var greeting = solution(question, AGE_NEXT_YEAR, 1).getFirst();
+        var answered = withCorrectAnswers(question, List.of(greeting, greeting), 4);
+
+        // Act.
+        var trace = traceOf(answered);
+
+        // Assert.
+        assertEquals(List.of("<code>name + \", через год вам будет \"</code> вычислено: тип <code>str</code>"), trace);
+    }
+
+    /** Трасса показывает исправленную длину без неверного типа и преждевременно указанного произведения. */
+    @Test
+    void traceOmitsWrongLengthAndPrematureProduct() {
+        // Arrange.
+        var question = question(GRADE_COUNT);
+        var wrongLength = answer(question, "op_len", "t_float");
+        var prematureProduct = answer(question, "op_mul", "t_int");
+        var length = answer(question, "op_len", "t_int");
+        var answered = withCorrectAnswers(question, List.of(wrongLength, prematureProduct, length), 1);
+
+        // Act.
+        var trace = traceOf(answered);
+
+        // Assert.
+        assertEquals(List.of("<code>len(grades)</code> вычислено: значение <code>3</code>, тип <code>int</code>"), trace);
     }
 
     /** Если значение зависит от ввода пользователя и не известно студенту, трасса остаётся только с типами. */

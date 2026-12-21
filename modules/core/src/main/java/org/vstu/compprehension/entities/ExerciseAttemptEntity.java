@@ -14,6 +14,8 @@ import org.vstu.compprehension.entities.course.CourseEntity;
 
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
+import org.jetbrains.annotations.Nullable;
 
 @Entity
 @Data
@@ -47,6 +49,10 @@ public class ExerciseAttemptEntity {
     @Type(JsonType.class)
     @Column(name = "exercise_snapshot_json", columnDefinition = "json", nullable = false, updatable = false)
     private AttemptExerciseData exerciseSnapshot;
+
+    @Type(JsonType.class)
+    @Column(name = "passed_stage_grades", columnDefinition = "json")
+    private @Nullable Map<Integer, Float> passedStageGrades;
 
     @ToString.Exclude
     @ManyToOne(fetch = FetchType.LAZY)

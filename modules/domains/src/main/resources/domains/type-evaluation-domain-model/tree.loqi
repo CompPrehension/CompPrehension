@@ -34,12 +34,21 @@ lambda hasTuplePosition(Source: TupleType, i: int) = i < 0
         ? Source=>endPosition() and Source->endPosition.index + i >= 0 and Source=>itemType<Source->endPosition.index + i>()
         : (not (Source=>endPosition()) or i < Source->endPosition.index) and Source=>itemType<i>();
 
-lambda hasTupleIndex(X: Type, Right: Expr) = not (X is class:TupleType and Right->hasType is class:IntegerType)
-        or hasTuplePosition((X as class:TupleType), Right.intValue);
+lambda hasTupleIndex(X: Type, Right: Expr) = not (X is class:TupleType and Right->hasType.isIndexInteger)
+        or Right.hasIntValue and hasTuplePosition((X as class:TupleType), Right.intValue);
+
+lambda tupleRepeatNeedsData(S: Type, Factor: Expr, T: Outcome) = S is class:TupleType and Factor->hasType.isIndexInteger
+        and T is class:TupleType and (subcall("tuple_shape", S) != true or subcall("tuple_shape", T) != true
+            or (S as class:TupleType)->endPosition.index > 0 and not Factor.hasIntValue);
 
 tpg ExprType(E: Operation, T: Outcome) {
     ask (tupleConcatNeedsPositions(E, T)) out false else { conclude: null };
     // Неполные данные завершают проверку здесь: в агрегации прочтений итог null превращается в ошибку студента.
+    ask (E is class:ArithmeticOperation and (E as class:ArithmeticOperation).repeatsSequence
+            and (tupleRepeatNeedsData(E->hasOperand<OperandPlacement:left>->hasType, E->hasOperand<OperandPlacement:right>, T)
+                or tupleRepeatNeedsData(E->hasOperand<OperandPlacement:right>->hasType, E->hasOperand<OperandPlacement:left>, T))) out false else {
+        conclude: null
+    };
     ask (E is class:IndexingOperation and not hasTupleIndex(E->hasOperand<OperandPlacement:left>->hasType, E->hasOperand<OperandPlacement:right>)) out false else {
         conclude: null
     };

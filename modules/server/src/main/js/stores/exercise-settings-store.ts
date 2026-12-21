@@ -1,8 +1,8 @@
-import { IReactionDisposer, autorun, makeAutoObservable, observable, toJS, untracked } from "mobx";
+import { IReactionDisposer, autorun, makeAutoObservable, observable, untracked } from "mobx";
 import { courseController, exerciseSettingsController } from "../controllers";
-import { Domain, ExerciseCard, ExerciseCardConcept, ExerciseCardConceptKind, ExerciseCardLaw, ExerciseCardPermissions, ExerciseCardSkill, ExerciseList, ExerciseListItem, ExerciseListPermissions, ExerciseStage, QuestionBankSearchResult, SettingsForm, Strategy, noExerciseListPermissions } from "../types/exercise-settings";
+import { Domain, ExerciseCard, ExerciseCardConcept, ExerciseCardConceptKind, ExerciseCardLaw, ExerciseCardPermissions, ExerciseCardSkill, ExerciseList, ExerciseListItem, ExerciseListPermissions, ExerciseStage, QuestionBankSearchResult, Strategy, noExerciseListPermissions } from "../types/exercise-settings";
 import * as E from "fp-ts/lib/Either";
-import { ExerciseOptions, SettingValues } from "../types/exercise-options";
+import { AnswerReaction, ExerciseOptions, resolveAnswerReaction } from "../types/exercise-options";
 import { RequestError } from "../types/request-error";
 import * as NEA from "fp-ts/lib/NonEmptyArray";
 import { pipe } from "fp-ts/lib/function";
@@ -15,7 +15,7 @@ export type ExerciseCardViewModel = {
     backendId: string,
     tags: string[],
     stages: NEA.NonEmptyArray<ExerciseStageStore>,
-    options: ExerciseOptions,
+    options: ExerciseOptions & { answerReaction: AnswerReaction },
     isPublic: boolean,
     permissions: ExerciseCardPermissions,
 }
@@ -23,9 +23,10 @@ export type ExerciseCardViewModel = {
 export type ExerciseLinkType = 'global' | 'original' | 'inherited' | 'cloned';
 
 export class ExerciseStageStore implements Disposable {
+    private static nextKey = 1;
+    readonly key = ExerciseStageStore.nextKey++;
     card: ExerciseCardViewModel
     strategyId: string
-    strategySettings: SettingValues
     concepts: ExerciseCardConcept[]
     laws: ExerciseCardLaw[]
     skills: ExerciseCardSkill[]
@@ -39,7 +40,6 @@ export class ExerciseStageStore implements Disposable {
     constructor(private readonly courseId: number | null,
                 card: ExerciseCardViewModel, stage: ExerciseStage) {
         this.strategyId = stage.strategyId;
-        this.strategySettings = stage.strategySettings;
         this.concepts = stage.concepts;
         this.laws     = stage.laws;
         this.skills     = stage.skills;
@@ -109,7 +109,6 @@ export class ExerciseSettingsStore {
     domains: Domain[] | null = null;
     backends: string[] | null = null;
     strategies: Strategy[] | null = null;
-    answerReactionSettings: SettingsForm | null = null;
     currentCard: ExerciseCardViewModel | null = null;
     courseId: number | null = null;
     storeState: { tag: 'VALID' } | { tag: 'ERROR', error: RequestError } = { tag: 'VALID' };
@@ -138,6 +137,7 @@ export class ExerciseSettingsStore {
 
         const result: ExerciseCardViewModel = observable({
             ...card,
+            options: { ...card.options, answerReaction: resolveAnswerReaction(card.options.answerReaction) },
             tags: card.tags.filter(t => cardDomain.tags.some(tt => tt === t)),
             stages: [] as unknown as NonEmptyArray<ExerciseStageStore>,
         });
@@ -154,7 +154,7 @@ export class ExerciseSettingsStore {
             ...card,
             stages: pipe(
                 card.stages,
-                NEA.map(stage => ({ strategyId: stage.strategyId, strategySettings: stage.strategySettings, concepts: stage.concepts, laws: stage.laws, skills: stage.skills, numberOfQuestions: stage.numberOfQuestions, complexity: stage.complexity })),
+                NEA.map(stage => ({ strategyId: stage.strategyId, concepts: stage.concepts, laws: stage.laws, skills: stage.skills, numberOfQuestions: stage.numberOfQuestions, complexity: stage.complexity })),
             ),
         }
     }
@@ -167,14 +167,13 @@ export class ExerciseSettingsStore {
         this.storeState = { tag: 'VALID' };
         this.exercisesLoadStatus = 'LOADING';
         this.courseId = courseId;
-        const [rawExercises, domains, backends, strategies, answerReactionSettings] = await Promise.all([
+        const [rawExercises, domains, backends, strategies] = await Promise.all([
             exerciseSettingsController.listExercises(courseId),
             exerciseSettingsController.getDomains(),
             exerciseSettingsController.getBackends(),
             exerciseSettingsController.getStrategies(),
-            exerciseSettingsController.getAnswerReactionSettings(),
         ])
-        const failed = [rawExercises, domains, backends, strategies, answerReactionSettings].find(E.isLeft);
+        const failed = [rawExercises, domains, backends, strategies].find(E.isLeft);
         if (failed) {
             this.storeState = { tag: 'ERROR', error: failed.left };
             this.exercisesLoadStatus = 'NONE';
@@ -185,7 +184,6 @@ export class ExerciseSettingsStore {
         this.domains = (domains as E.Right<Domain[]>).right;
         this.backends = (backends as E.Right<string[]>).right;
         this.strategies = (strategies as E.Right<Strategy[]>).right;
-        this.answerReactionSettings = (answerReactionSettings as E.Right<SettingsForm>).right;
         this.exercisesLoadStatus = 'LOADED';
     }
 
@@ -297,17 +295,16 @@ export class ExerciseSettingsStore {
     }
 
 
-    async saveCard() {
-        if (!this.currentCard)
-            return;
+    async saveCard(card: ExerciseCardViewModel): Promise<RequestError | null> {
+        const saved = await exerciseSettingsController.saveExercise(this.fromCardViewModel(card), this.courseId);
+        return E.isLeft(saved) ? saved.left : null;
+    }
 
-        this.exercisesLoadStatus = 'EXERCISELOADING';
-        await exerciseSettingsController.saveExercise(this.fromCardViewModel(this.currentCard), this.courseId);
+    async refreshExerciseList() {
         const newExercisesList = await exerciseSettingsController.listExercises(this.courseId);
         if (E.isRight(newExercisesList)) {
             this.applyExerciseList(newExercisesList.right);
         }
-        this.exercisesLoadStatus = 'LOADED';
     }
 
     setCardName(name: string) {
@@ -322,6 +319,7 @@ export class ExerciseSettingsStore {
         if (domainId !== this.currentCard.domainId) {
             this.currentCard.stages[0].laws = [];
             this.currentCard.stages[0].concepts = [];
+            this.currentCard.stages[0].skills = [];
             this.currentCard.stages.splice(1);
             this.currentCard.domainId = domainId;
         }
@@ -333,24 +331,6 @@ export class ExerciseSettingsStore {
         if (!stage || stage.strategyId === strategyId)
             return;
         stage.strategyId = strategyId;
-        // Settings of one strategy mean nothing to another one.
-        stage.strategySettings = copyDefaults(this.strategies?.find(s => s.id === strategyId)?.settings);
-    }
-
-    /** Sets one setting of the stage strategy; the path leads through setting groups to the field. */
-    setStageStrategySetting(stageIdx: number, path: string[], value: boolean | number | string) {
-        const stage = this.currentCard?.stages[stageIdx];
-        if (!stage)
-            return;
-        stage.strategySettings = putSetting(stage.strategySettings, path, value);
-    }
-
-    /** Sets one setting of the reaction to answers; the path leads through setting groups to the field. */
-    setCardAnswerReactionSetting(path: string[], value: boolean | number | string) {
-        if (!this.currentCard)
-            return;
-        const settings = this.currentCard.options.answerReaction ?? copyDefaults(this.answerReactionSettings);
-        this.currentCard.options.answerReaction = putSetting(settings, path, value);
     }
 
     setCardStageComplexity(stageIdx: number, rawComplexity: string) {
@@ -466,7 +446,7 @@ export class ExerciseSettingsStore {
         }
     }
 
-     setCardStageSkillValue(stageIdx: number, skillName: string, skillValue: ExerciseCardConceptKind) {
+    setCardStageSkillValue(stageIdx: number, skillName: string, skillValue: ExerciseCardConceptKind) {
         if (!this.currentCard || !this.currentCard.stages[stageIdx])
             return;
         const stage = this.currentCard.stages[stageIdx];
@@ -492,41 +472,15 @@ export class ExerciseSettingsStore {
     }
 
     setCardCommonSkillValue(skillName: string, skillValue: ExerciseCardConceptKind) {
-        if (!this.currentCard)
-            return;
-        for(const stage of this.currentCard.stages) {
-            const targetSkillIdx = stage.skills.findIndex(x => x.name == skillName);
-            let targetSkill = targetSkillIdx !== -1 ? stage.laws[targetSkillIdx] : null;
-            if (skillValue === 'PERMITTED') {
-                if (targetSkill)
-                    stage.laws.splice(targetSkillIdx, 1)
-                continue;
-            }
-            if (!targetSkill) {
-                targetSkill = {
-                    name: skillName,
-                    kind: skillValue,
-                }
-                stage.skills = [...stage.skills, targetSkill];
-            } else {
-                stage.skills[targetSkillIdx] = {
-                    ...targetSkill,
-                    kind: skillValue,
-                }
-            }
-        }        
+        this.currentCard?.stages.forEach((_, stageIdx) => this.setCardStageSkillValue(stageIdx, skillName, skillValue));
     }
-    
-    setCardStageNumberOfQuestions(stageIdx: number, rawNumberOfQuesions: string) {
-        if (!this.currentCard || !this.currentCard.stages[stageIdx])
-            return;
-        const stage = this.currentCard.stages[stageIdx];
-        if (!rawNumberOfQuesions.match(/^\d*$/))
-            return;
-        const numb = +rawNumberOfQuesions || 1;
-        stage.numberOfQuestions = numb;
+
+    setCardStageNumberOfQuestions(stageIdx: number, numberOfQuestions: number) {
+        const stage = this.currentCard?.stages[stageIdx];
+        if (stage)
+            stage.numberOfQuestions = numberOfQuestions;
     }
-    
+
     setCardSurveyEnabled(enabled: boolean) {
         if (!this.currentCard)
             return;
@@ -560,7 +514,7 @@ export class ExerciseSettingsStore {
         this.currentCard.tags = tags;
     }
 
-    setCardOption<TKey extends keyof ExerciseOptions, TValue extends ExerciseOptions[TKey]>(optionId: TKey, value: TValue) {
+    setCardOption<TKey extends keyof ExerciseOptions>(optionId: TKey, value: ExerciseCardViewModel['options'][TKey]) {
         if (!this.currentCard)
             return;
         this.currentCard.options[optionId] = value;
@@ -595,7 +549,6 @@ export class ExerciseSettingsStore {
             card,
             {
                 strategyId: previousStage.strategyId,
-                strategySettings: structuredClone(toJS(previousStage.strategySettings)),
                 numberOfQuestions: 10,
                 complexity: 0.5,
                 laws: [],
@@ -618,21 +571,4 @@ export class ExerciseSettingsStore {
 
         this.currentCard.stages.splice(stageIdx, 1);
     }
-}
-
-function copyDefaults(form: SettingsForm | null | undefined): SettingValues {
-    return structuredClone(toJS(form?.defaults ?? {}));
-}
-
-/** Puts the value at the path, creating the setting groups on the way. */
-function putSetting(settings: SettingValues, path: string[], value: boolean | number | string): SettingValues {
-    let group = settings;
-    for (const name of path.slice(0, -1)) {
-        if (typeof group[name] !== 'object') {
-            group[name] = {};
-        }
-        group = group[name] as SettingValues;
-    }
-    group[path[path.length - 1]] = value;
-    return settings;
 }

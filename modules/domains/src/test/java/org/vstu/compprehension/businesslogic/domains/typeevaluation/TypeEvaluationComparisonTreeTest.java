@@ -1,5 +1,6 @@
 package org.vstu.compprehension.businesslogic.domains.typeevaluation;
 
+import org.jetbrains.annotations.NotNull;
 import tpg.model.nodes.BranchResult;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -34,6 +35,12 @@ class TypeEvaluationComparisonTreeTest {
             "py_in, t_int,          t_list_int,     t_bool",
             "py_in, t_str,          t_str,          t_bool",
             "py_in, t_str,          t_dict_str_int, t_bool",
+            "py_in, t_int,          t_dict_str_int, t_bool",
+            "py_in, t_list_int,     t_dict_str_int, t_error",
+            "py_in, t_dict_str_int, t_dict_str_int, t_error",
+            "py_in, t_tuple_list,   t_dict_str_int, t_error",
+            "py_in, t_tuple_str_int,t_dict_str_int, t_bool",
+            "py_in, t_list_int,     t_list_int,     t_bool",
             "py_in, t_int,          t_str,          t_error",
             "py_in, t_int,          t_int,          t_error",
     })
@@ -70,11 +77,12 @@ class TypeEvaluationComparisonTreeTest {
         assertEquals(Set.of(ORDERING_SKILL), verdict.skills());
     }
 
-    /** Ответ bool на поиск числа в строке объясняется тем, что студент считает такую проверку вхождения допустимой. */
-    @Test
-    void booleanForNumberInTextIsInapplicableComparison() {
+    /** Ответ bool при недопустимом поиске означает, что студент считает проверку вхождения применимой всегда. */
+    @ParameterizedTest
+    @CsvSource({"t_int, t_str", "t_list_int, t_dict_str_int"})
+    void booleanForInvalidMembershipTestIsAMisconception(@NotNull String element, @NotNull String container) {
         // Act.
-        var verdict = judge("py_in", "t_int", "t_str", "t_bool");
+        var verdict = judge("py_in", element, container, "t_bool");
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());

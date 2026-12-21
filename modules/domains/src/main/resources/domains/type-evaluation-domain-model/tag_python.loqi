@@ -17,6 +17,7 @@ class py_float : FloatingType {
 
 // bool в Python — подтип int и участвует в арифметике.
 class py_bool : BooleanType {
+	isIndexInteger = true ;
 	isArithmetic = true ;
 	conversionRank = 1 ;
 } [

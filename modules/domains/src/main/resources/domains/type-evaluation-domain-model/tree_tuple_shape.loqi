@@ -13,13 +13,3 @@ tpg TupleShape(T: TupleType) {
         false -> { conclude: null };
     }
 }
-[
-    RU.error_prefix = "Состав кортежа определить нельзя, потому что ";
-    EN.error_prefix = "The tuple's element types cannot be determined because ";
-    RU.hint_prefix = "Состав кортежа известен, потому что ";
-    EN.hint_prefix = "The tuple's element types are known because ";
-    RU.error_statement = "Для проверки кортежа нужны его длина и тип элемента на каждой позиции.";
-    EN.error_statement = "Checking a tuple requires its length and the element type at each position.";
-    RU.misreasoning_prefix = "Длина кортежа известна, однако ";
-    EN.misreasoning_prefix = "The length of the tuple is known, but ";
-]

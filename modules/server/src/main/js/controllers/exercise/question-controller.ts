@@ -1,5 +1,5 @@
 import { API_URL } from "../../appconfig";
-import { ClarificationAnswer, ClarificationFeedback, Feedback, TClarificationFeedback, TFeedback } from "../../types/feedback";
+import { AnswerResult, ClarificationAnswer, Feedback, TAnswerResult, TFeedback } from "../../types/feedback";
 import { Interaction } from "../../types/interaction";
 import { Question, TQuestion } from "../../types/question";
 import { RequestError } from "../../types/request-error";
@@ -28,12 +28,12 @@ export class QuestionController {
         return ajaxGet(`${API_URL}/api/question/generateNextCorrectAnswer?questionId=${questionId}`, TFeedback);
     }
 
-    addQuestionAnswer(interaction: Interaction): PromiseEither<RequestError, Feedback> {
-        return ajaxPost(`${API_URL}/api/question/addQuestionAnswer`, interaction, TFeedback);
+    addQuestionAnswer(interaction: Interaction): PromiseEither<RequestError, AnswerResult> {
+        return ajaxPost(`${API_URL}/api/question/addQuestionAnswer`, interaction, TAnswerResult);
     }
     
-    answerClarification(answer: ClarificationAnswer): PromiseEither<RequestError, ClarificationFeedback> {
-        return ajaxPost(`${API_URL}/api/question/answerClarification`, answer, TClarificationFeedback);
+    answerClarification(answer: ClarificationAnswer): PromiseEither<RequestError, Feedback> {
+        return ajaxPost(`${API_URL}/api/question/answerClarification`, answer, TFeedback);
     }
 
     addSupplementaryQuestionAnswer(interaction: Interaction): PromiseEither<RequestError, SupplementaryFeedback> {

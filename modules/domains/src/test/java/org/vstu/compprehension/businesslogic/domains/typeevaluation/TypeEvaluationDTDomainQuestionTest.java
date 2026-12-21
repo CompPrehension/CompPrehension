@@ -2,21 +2,24 @@ package org.vstu.compprehension.businesslogic.domains.typeevaluation;
 
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationDomainFixture.AVERAGE_OF_GRADES;
 import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationDomainFixture.question;
 
 class TypeEvaluationDTDomainQuestionTest {
 
-    /** Вопрос приходит вместе со стилями домена: фронтенд оформления выражения с дугами не знает. */
+    /** Студент получает выражение с разметкой для выбора типов без встроенной таблицы стилей. */
     @Test
-    void questionTextCarriesDomainStyles() {
+    void questionContainsTypedExpressionWithoutStylesheet() {
+        // Arrange.
+        var bankQuestion = AVERAGE_OF_GRADES;
+
         // Act.
-        var text = question(AVERAGE_OF_GRADES).getContent().getQuestionText();
+        var text = question(bankQuestion).getContent().getQuestionText();
 
         // Assert.
-        assertTrue(text.startsWith("<style>"), text.substring(0, Math.min(80, text.length())));
-        assertTrue(text.contains(".comp-ph-typed-expr .comp-ph-expr-part::after"));
         assertTrue(text.contains("class=\"comp-ph-typed-expr\""));
+        assertFalse(text.contains("<style"));
     }
 }

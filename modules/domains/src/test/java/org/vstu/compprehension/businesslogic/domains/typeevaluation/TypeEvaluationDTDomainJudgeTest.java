@@ -22,6 +22,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.vstu.compprehension.businesslogic.domains.DomainFixtures.appliedKnowledge;
 import static org.vstu.compprehension.businesslogic.domains.DomainFixtures.onlyReasoning;
@@ -73,6 +74,75 @@ class TypeEvaluationDTDomainJudgeTest {
             assertEquals(steps - step, result.stepsLeft());
             assertFalse(appliedKnowledge(result).isEmpty(), bankQuestion.file() + " на шаге " + step);
         }
+    }
+
+    /** Повторный ответ о длине списка не решает произведение, даже если у них один тип. */
+    @Test
+    void repeatedLengthLeavesProductUnsolved() {
+        // Arrange.
+        var question = question(GRADE_COUNT);
+        var length = answer(question, "op_len", "t_int");
+
+        // Act.
+        var result = judge(question, List.of(length, length));
+
+        // Assert.
+        assertTrue(result.isAnswerCorrect());
+        assertEquals(1, result.stepsLeft());
+    }
+
+    /** Повторное указание ошибки вычисления не создаёт ещё один шаг. */
+    @Test
+    void repeatedEvaluationErrorKeepsQuestionSolved() {
+        // Arrange.
+        var question = question(GRADES_PLUS_ONE);
+        var error = answer(question, "op_add", "t_error");
+        var responses = List.of(error, error, error);
+        var tags = domain().resolveTags(question.getContent().getTags());
+
+        // Act.
+        var input = domain().getBackendInterface().prepareBackendInfoForJudge(question, responses, tags);
+        var result = judge(question, responses);
+
+        // Assert.
+        input.situationDomainModel().validateAndThrow();
+        assertTrue(result.isAnswerCorrect());
+        assertEquals(0, result.stepsLeft());
+    }
+
+    /** Выбранный до определения длины тип произведения не засчитывается задним числом. */
+    @Test
+    void prematureProductStillNeedsAnAnswerAfterLength() {
+        // Arrange.
+        var question = question(GRADE_COUNT);
+        var product = answer(question, "op_mul", "t_int");
+        var length = answer(question, "op_len", "t_int");
+
+        // Act.
+        var result = judge(question, List.of(product, length));
+
+        // Assert.
+        assertTrue(result.isAnswerCorrect());
+        assertEquals(1, result.stepsLeft());
+    }
+
+    /** Для определения типа нужны слот операции и вариант результата в этом порядке. */
+    @Test
+    void missingOrReversedTypeSelectionIsInvalid() {
+        // Arrange.
+        var question = question(GRADE_COUNT);
+        var length = answer(question, "op_len", "t_int");
+        var reversed = new AnswerData.Pair(length.right(), length.left());
+        var missingOperation = new AnswerData.Pair(length.left().toBuilder().domainInfo(null).build(), length.right());
+        var missingType = new AnswerData.Pair(length.left(), length.right().toBuilder().domainInfo(null).build());
+
+        // Act & Assert.
+        assertThrows(IllegalArgumentException.class, () -> judge(question, List.of()));
+        assertThrows(IllegalArgumentException.class, () -> judge(question, List.of(reversed)));
+        assertThrows(IllegalArgumentException.class, () -> judge(question, List.of(reversed, length)));
+        assertThrows(IllegalArgumentException.class, () -> judge(question, List.of(new AnswerData.Pair(length.left(), length.left()))));
+        assertThrows(IllegalArgumentException.class, () -> judge(question, List.of(missingOperation, length)));
+        assertThrows(IllegalArgumentException.class, () -> judge(question, List.of(missingType)));
     }
 
     /** Тип части выражения, чьи операнды ещё не определены, не оценивается и считается нарушением порядка. */
@@ -586,6 +656,12 @@ class TypeEvaluationDTDomainJudgeTest {
                                 + " нельзя применить к операндам типов <code>int</code> и <code>list[int]</code>, и ни один"
                                 + " из операндов не может стать его результатом.")),
                 offered(result));
+        var combined = reasoning(result, "name_confused + element_appended").explanation();
+        assertEquals(Set.of("operand_identification", "sequence_operation_applicability"), combined.getKnowledgeNames());
+        combined.muteDeniedSkills(List.of("operand_identification"));
+        assertEquals("Выражение <code>count + total</code> не может иметь тип <code>list[int]</code>, потому что оператор"
+                + " <code>+</code> соединяет два списка и не добавляет к списку <code>list[int]</code> отдельный элемент"
+                + " типа <code>int</code>.", combined.toHyperText(Language.RUSSIAN).getText());
         assertEquals(Set.of(2L), reasoned(result).reasonings().stream().map(Reasoning::countErrors).collect(Collectors.toSet()));
         assertEquals(Set.of("operand_identification", "sequence_operation_applicability"),
                 reasoned(result).reasonings().stream().flatMap(reasoning -> lawNames(reasoning.violations()).stream())
@@ -760,7 +836,7 @@ class TypeEvaluationDTDomainJudgeTest {
         return reasoned(judgement).reasonings().stream()
                 .filter(reasoning -> reasoning.reason() != null)
                 .map(reasoning -> new Offered(nameOf(reasoning), reasoning.reason(),
-                        reasoning.explanation().getRawMessage().getText()))
+                        reasoning.explanation().toHyperText(Language.RUSSIAN).getText()))
                 .collect(Collectors.toSet());
     }
 

@@ -13,7 +13,6 @@ import org.vstu.compprehension.repositories.entity.ExerciseRepository;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -660,7 +659,7 @@ class ExerciseSettingsControllerAuthorizationTest extends AbstractAuthorizationT
                 .backendId(exercise.getBackendId())
                 .tags(new ArrayList<>())
                 .options(exercise.getOptions())
-                .stages(List.of(new ExerciseStageDto(TestData.Exercises.STRATEGY_ID, Map.of(), 5, 0.5f,
+                .stages(List.of(new ExerciseStageDto(TestData.Exercises.STRATEGY_ID, 5, 0.5f,
                         new ArrayList<>(), new ArrayList<>(), new ArrayList<>())))
                 .isPublic(exercise.isPublic())
                 .build();

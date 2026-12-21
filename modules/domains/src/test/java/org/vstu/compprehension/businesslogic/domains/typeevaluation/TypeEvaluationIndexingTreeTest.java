@@ -41,6 +41,12 @@ class TypeEvaluationIndexingTreeTest {
     @CsvSource({
             "t_list_int,      t_int, t_int",
             "t_str,           t_int, t_str",
+            "t_str,           t_bool, t_str",
+            "t_list_int,      t_bool, t_int",
+            "t_list_int,      t_float, t_error",
+            "t_list_tuple,    t_bool, t_tuple_str_int",
+            "t_tuple_str_int, t_float, t_error",
+            "t_dict_str_int,  t_tuple_list, t_error",
             "t_list_list_int, t_int, t_list_int",
             "t_dict_str_int,  t_str, t_int",
             "t_list_int,      t_str, t_error",
@@ -54,6 +60,26 @@ class TypeEvaluationIndexingTreeTest {
         // Assert.
         assertEquals(BranchResult.CORRECT, verdict.result());
         assertTrue(verdict.hypotheses().contains(RULE), verdict.hypotheses().toString());
+    }
+
+    /** В Python False выбирает первый элемент кортежа, True — второй. */
+    @ParameterizedTest
+    @CsvSource({"false, t_str", "true, t_int"})
+    void booleanIndexSelectsTupleItem(boolean index, @NotNull String answer) {
+        // Arrange.
+        var situation = TUPLES + """
+                obj flag : py_bool {}
+                obj x : Variable { hasType(source); }
+                obj i : Literal { hasType(flag); isTruthy = %s; }
+                var E = obj op : py_index { hasOperand<OperandPlacement:left>(x); hasOperand<OperandPlacement:right>(i); }
+                var T = %s
+                """.formatted(index, answer);
+
+        // Act.
+        var verdict = judgeSituation(situation);
+
+        // Assert.
+        assertEquals(BranchResult.CORRECT, verdict.result());
     }
 
     /** Элемент кортежа имеет тип своей позиции, позиции считаются с нуля. */

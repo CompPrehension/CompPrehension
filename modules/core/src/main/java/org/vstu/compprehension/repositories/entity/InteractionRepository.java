@@ -14,6 +14,15 @@ import java.util.List;
 @Repository
 public interface InteractionRepository extends JpaRepository<InteractionEntity, Long> {
 
+    @Query("""
+            select i.id from InteractionClarificationEntity c
+            join c.interaction i join i.feedback f
+            where i.question.exerciseAttempt.id = :attemptId and i.id <> :currentId
+              and c.answeredAt is null and f.strategyDecision is null
+            order by i.id
+            """)
+    List<Long> findUnansweredInteractionIds(@Param("attemptId") long attemptId, @Param("currentId") long currentId);
+
     interface InteractionRow {
         Long getQuestionId();
         Long getInteractionId();
@@ -24,6 +33,7 @@ public interface InteractionRepository extends JpaRepository<InteractionEntity, 
         List<InteractionReasoningData> getReasonings();
         Long getClarificationId();
         Integer getChosenReasoning();
+        boolean getClarificationAnswered();
     }
 
     @Query("""
@@ -31,14 +41,17 @@ public interface InteractionRepository extends JpaRepository<InteractionEntity, 
                    i.orderNumber as orderNumber, i.interactionType as interactionType,
                    f.interactionsLeft as interactionsLeft,
                    i.isCorrect as isCorrect, i.reasonings as reasonings,
-                   c.id as clarificationId, c.chosenReasoning as chosenReasoning
+                   c.id as clarificationId, c.chosenReasoning as chosenReasoning,
+                   c.answeredAt is not null as clarificationAnswered
             from InteractionEntity i
             left join i.feedback f
             left join InteractionClarificationEntity c on c.interaction = i
             where i.question.id in :questionIds
+              and (c.id is null or c.answeredAt is not null or f.strategyDecision is not null or i.id in :evaluating)
             order by i.id
             """)
-    List<InteractionRow> findRowsByQuestionIdIn(@Param("questionIds") Collection<Long> questionIds);
+    List<InteractionRow> findRowsByQuestionIdIn(@Param("questionIds") Collection<Long> questionIds,
+                                               @Param("evaluating") Collection<Long> evaluating);
 
     /** Взаимодействия вопроса с оценкой и уточняющим вопросом. */
     @Query("""

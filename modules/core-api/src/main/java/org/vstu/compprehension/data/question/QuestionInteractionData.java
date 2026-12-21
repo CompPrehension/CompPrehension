@@ -38,9 +38,15 @@ public class QuestionInteractionData {
         this.answers = this.responses.stream().map(ResponseData::getAnswer).toList();
         this.clarification = clarification;
         var counted = new CountedKnowledgeData(isCorrect, this.reasonings,
-                clarification == null ? null : clarification.chosenReasoning());
+                clarification == null ? null : clarification.chosenReasoning(), clarification != null && clarification.isAnswered());
         this.violations = counted.getViolations();
         this.appliedKnowledge = counted.getAppliedKnowledge();
+    }
+
+    // При пропуске оценка уже выставлена, но ответа студента на уточнение нет.
+    public boolean isAwaitingClarification() {
+        return clarification != null && !clarification.isAnswered()
+                && (feedback == null || feedback.getStrategyDecision() == null);
     }
 
     public boolean allowsMoreSteps() {

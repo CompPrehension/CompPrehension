@@ -57,6 +57,10 @@ public class Explanation {
         return rawMessage.getText().isEmpty() && children.isEmpty();
     }
 
+    public @NotNull Collection<Explanation> splitMessages() {
+        return rawMessage.isEmpty() ? children : List.of(this);
+    }
+
     public boolean containsAggregated() {
         return !children.isEmpty();
     }
@@ -78,7 +82,9 @@ public class Explanation {
 
     public Set<String> getKnowledgeNames() {
         return Stream.concat(
-                Stream.of(currentKnowledgeName),
+                Stream.ofNullable(currentKnowledgeName)
+                        .flatMap(name -> name.indexOf(';') < 0 ? Stream.of(name) : Arrays.stream(name.split(";")))
+                        .map(String::trim).filter(name -> !name.isEmpty()),
                 children.stream().map(Explanation::getKnowledgeNames).flatMap(Set<String>::stream)
         ).filter(Objects::nonNull).collect(Collectors.toSet());
     }
@@ -241,9 +247,13 @@ public class Explanation {
         }
         Set<String> denied = new HashSet<>(deniedSkills);
         muteDeniedLeaves(denied);
-        if (denied.containsAll(getKnowledgeNames())) {
+        if (allLeavesMuted()) {
             removeAllMute();
         }
+    }
+
+    private boolean allLeavesMuted() {
+        return children.isEmpty() ? muted : children.stream().allMatch(Explanation::allLeavesMuted);
     }
 
     private void muteDeniedLeaves(Set<String> deniedSkills) {

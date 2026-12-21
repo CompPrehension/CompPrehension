@@ -27,6 +27,15 @@ public interface Domain {
     @NotNull String getDisplayName(Language language);
     @Nullable String getDescription(Language language);
 
+    default @NotNull String getQuestionText(@NotNull QuestionContentData content) {
+        return content.getQuestionText();
+    }
+
+    /** Общая таблица стилей для разметки вопросов этого домена. */
+    default @Nullable String getQuestionStyle() {
+        return null;
+    }
+
     /**
      * Get domain-defined backend id, which determines the backend used to SOLVE/JUDGE this domain's questions
      */

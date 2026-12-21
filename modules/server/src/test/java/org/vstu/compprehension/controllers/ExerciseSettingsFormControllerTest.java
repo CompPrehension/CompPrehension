@@ -1,6 +1,8 @@
 package org.vstu.compprehension.controllers;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
@@ -9,9 +11,6 @@ import org.vstu.compprehension.infrastructure.TestData;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-import java.util.Map;
-
-import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -38,11 +37,13 @@ class ExerciseSettingsFormControllerTest extends AbstractAuthorizationTest {
         // Assert.
         saved.andExpect(status().isOk());
         mockMvc.perform(get("/api/exercise").param("id", String.valueOf(TestData.Exercises.GLOBAL_POOL_ID)))
+                .andExpect(jsonPath("$.options.answerReaction.reasoningSelection").value("FEWEST_ERRORS"))
+                .andExpect(jsonPath("$.options.answerReaction.wrongAnswerClarification").value("WHEN_AMBIGUOUS"))
                 .andExpect(jsonPath("$.options.answerReaction.correctAnswerClarification.mode").value("ALWAYS"))
                 .andExpect(jsonPath("$.options.answerReaction.correctAnswerClarification.streakLength").value(7));
     }
 
-    /** Стратегия, выбранная для этапа в форме упражнения, сохраняется через карточку вместе со своими настройками. */
+    /** Стратегия, выбранная для этапа в форме упражнения, сохраняется в карточке упражнения. */
     @Test
     void stageStrategyIsSavedAndReturnedWithExerciseCard() throws Exception {
         // Arrange.
@@ -50,7 +51,6 @@ class ExerciseSettingsFormControllerTest extends AbstractAuthorizationTest {
         var card = loadCard();
         var stage = (ObjectNode) card.get("stages").get(0);
         stage.put("strategyId", ADAPTIVE_STRATEGY_ID);
-        stage.set("strategySettings", objectMapper.createObjectNode());
 
         // Act.
         var saved = saveCard(card);
@@ -58,38 +58,31 @@ class ExerciseSettingsFormControllerTest extends AbstractAuthorizationTest {
         // Assert.
         saved.andExpect(status().isOk());
         mockMvc.perform(get("/api/exercise").param("id", String.valueOf(TestData.Exercises.GLOBAL_POOL_ID)))
-                .andExpect(jsonPath("$.stages[0].strategyId").value(ADAPTIVE_STRATEGY_ID))
-                .andExpect(jsonPath("$.stages[0].strategySettings").isMap());
+                .andExpect(jsonPath("$.stages[0].strategyId").value(ADAPTIVE_STRATEGY_ID));
     }
 
-    /** Форма реакции на ответы отдаётся с полями и значениями по умолчанию как обычный JSON. */
-    @Test
-    void answerReactionFormIsDescribedAsJson() throws Exception {
+    /** Неверные режимы и нецелые длины серии не должны молча заменяться допустимыми значениями. */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "null", "{\"unknownSetting\":true}", "{\"reasoningSelection\":null}",
+            "{\"wrongAnswerClarification\":0}", "{\"correctAnswerClarification\":null}",
+            "{\"correctAnswerClarification\":{\"mode\":\"SOMETIMES\"}}",
+            "{\"correctAnswerClarification\":{\"streakLength\":0}}",
+            "{\"correctAnswerClarification\":{\"streakLength\":1.5}}",
+            "{\"correctAnswerClarification\":{\"streakLength\":\"2\"}}",
+            "{\"correctAnswerClarification\":{\"streakLength\":null}}"
+    })
+    void invalidReactionIsRejected(String settings) throws Exception {
         // Arrange.
         actingAs(TestData.Users.GLOBAL_EXERCISE_AUTHOR_ID);
+        var card = loadCard();
+        card.withObject("options").set("answerReaction", objectMapper.readTree(settings));
 
         // Act.
-        var result = mockMvc.perform(get("/api/refTables/answerReactionSettings"));
+        var saved = saveCard(card);
 
         // Assert.
-        result.andExpect(status().isOk())
-                .andExpect(jsonPath("$.fields[0].kind").value("CHOICE"))
-                .andExpect(jsonPath("$.defaults.correctAnswerClarification.mode").value("NEVER"));
-    }
-
-    /** Список стратегий отдаёт форму настроек каждой, даже если собственных настроек у стратегии нет. */
-    @Test
-    void strategiesListDescribesSettingsAsJson() throws Exception {
-        // Arrange.
-        actingAs(TestData.Users.GLOBAL_EXERCISE_AUTHOR_ID);
-
-        // Act.
-        var result = mockMvc.perform(get("/api/refTables/strategies"));
-
-        // Assert.
-        result.andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.id == '" + TestData.Exercises.STRATEGY_ID + "')].settings.defaults",
-                        hasItem(Map.of())));
+        saved.andExpect(status().isBadRequest());
     }
 
     private ObjectNode loadCard() throws Exception {
