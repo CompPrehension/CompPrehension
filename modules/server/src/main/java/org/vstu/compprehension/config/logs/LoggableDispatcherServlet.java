@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.log4j.Log4j2;
 import org.apache.logging.log4j.ThreadContext;
+import org.jetbrains.annotations.NotNull;
 import org.springframework.web.servlet.DispatcherServlet;
 import org.springframework.web.servlet.HandlerExecutionChain;
 import org.springframework.web.util.ContentCachingResponseWrapper;
@@ -43,15 +44,19 @@ public class LoggableDispatcherServlet extends DispatcherServlet {
         // bypass files
         var uri = request.getRequestURI();
         var isLogNeeded = !uri.endsWith(".html") && !uri.endsWith(".js") && !uri.endsWith(".css");
+        var correlationId = isLogNeeded ? UUID.randomUUID().toString() : null;
 
         try {
-            if (isLogNeeded)
-                logBeforeRequest(request, handler);
+            if (correlationId != null)
+                logBeforeRequest(request, correlationId);
             super.doDispatch(request, response);
         } catch (Exception e) {
-            if (isLogNeeded)
-                log.error("error: {}", e.getMessage(), e);
-            response.sendError(500, e.getMessage() + ". For additional info see logs. CorrelationId: " + request.getSession().getId());
+            var message = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+            if (correlationId != null) {
+                log.error("error: {}", message, e);
+                message += ". For additional info see logs. CorrelationId: " + correlationId;
+            }
+            response.sendError(500, message);
         } finally {
             if (isLogNeeded)
                 logAfterRequest(request, response, handler);
@@ -59,10 +64,13 @@ public class LoggableDispatcherServlet extends DispatcherServlet {
         }
     }
 
-    private void logBeforeRequest(CachedHttpServletRequest requestToCache, HandlerExecutionChain handler) throws Exception {
+    private void logBeforeRequest(CachedHttpServletRequest requestToCache, @NotNull String correlationId) {
         // init some request context variables
-        ThreadContext.put("correlationId", UUID.randomUUID().toString());
-        ThreadContext.put("sessionId", requestToCache.getSession().getId());
+        ThreadContext.put("correlationId", correlationId);
+        var session = requestToCache.getSession(false);
+        if (session != null) {
+            ThreadContext.put("sessionId", session.getId());
+        }
         ThreadContext.put("userId", userService.tryGetCurrentUser()
                 .map(u -> String.valueOf(u.id())).orElse(null));
 

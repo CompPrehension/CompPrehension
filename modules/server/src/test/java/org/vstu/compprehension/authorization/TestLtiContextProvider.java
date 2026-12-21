@@ -2,6 +2,7 @@ package org.vstu.compprehension.authorization;
 
 import org.vstu.compprehension.infrastructure.TestData;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
@@ -16,6 +17,7 @@ import java.util.Optional;
 @Primary
 @Component
 @Profile("test")
+@ConditionalOnProperty(name = "test.auth-stubs.enabled", matchIfMissing = true)
 public class TestLtiContextProvider implements LtiContextProvider {
 
     private static final ThreadLocal<LtiContext> CONTEXT = new ThreadLocal<>();

@@ -8,7 +8,7 @@ import {isNullOrUndefined} from "../../../utils/helpers";
 
 type OrderQuestionComponentProps = {
     question: OrderQuestion,
-    getFeedback: () => Feedback | undefined, 
+    getFeedback: () => Feedback | undefined,
     answers: Answer[],
     getAnswers: () => Answer[],
     onChanged: (newAnswers: Answer[]) => void,

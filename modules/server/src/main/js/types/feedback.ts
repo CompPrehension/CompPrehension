@@ -61,4 +61,3 @@ export const TAnswerResult = io.union([
     TFeedback,
 ], 'AnswerResult');
 export type AnswerResult = io.TypeOf<typeof TAnswerResult>;
-

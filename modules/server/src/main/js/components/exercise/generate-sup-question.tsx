@@ -18,7 +18,7 @@ type GenerateSupQuestionProps = {
 }
 
 export const GenerateSupQuestion = observer((props : GenerateSupQuestionProps) => {
-    const { knowledge, store } = props;    
+    const { knowledge, store } = props;
     const [isModalVisible, setIsModalVisible] = useState(false);
     const [isButtonsVisible, setIsButtonsVisible] = useState(true);
     const [isAllVisible, setAllVisible] = useState(true);
