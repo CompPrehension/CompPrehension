@@ -16,10 +16,9 @@ import java.util.List;
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
-public final class FeedbackDto implements AnswerResultDto {
+public final class FeedbackDto implements QuestionFeedbackDto {
     @JsonProperty("isCorrect")
     private boolean isCorrect;
-    private Float grade;
     private Integer correctSteps;
     private Integer stepsLeft;
     private Integer stepsWithErrors;

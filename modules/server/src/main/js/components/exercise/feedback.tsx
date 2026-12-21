@@ -16,11 +16,6 @@ type FeedbackProps = {
     store: QuestionStore,
     showExtendedFeedback: boolean,
 }
-export const GradeBadge = ({ grade }: { grade: number }) => {
-    const { t } = useTranslation();
-    return <Badge className='comp-ph-feedback-grade' bg='primary'>{t('grade_feeback')}: {grade}</Badge>;
-};
-
 export const Feedback = observer(({ store, showExtendedFeedback }: FeedbackProps) => {
     const { feedback, isFeedbackVisible, question } = store;
     const isFeedbackLoading = store.questionState === 'ANSWER_EVALUATING';
@@ -84,7 +79,6 @@ export const Feedback = observer(({ store, showExtendedFeedback }: FeedbackProps
             </div>
             {showExtendedFeedback && (
               <div>
-                {!store.isQuestionFreezed && feedback.grade != null && <><GradeBadge grade={feedback.grade} />{' '}</>}
                 {!isNullOrUndefined(feedback.correctSteps) && (
                   <>
                     <Badge bg='success'>

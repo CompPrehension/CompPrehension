@@ -1,8 +1,9 @@
 import * as E from "fp-ts/lib/Either";
-import { action, autorun, makeAutoObservable, toJS } from "mobx";
+import { action, makeAutoObservable, toJS } from "mobx";
 import { exerciseController, surveyController } from "../controllers";
 import { Exercise } from "../types/exercise";
 import { ExerciseAttempt } from "../types/exercise-attempt";
+import { EvaluatedAnswer } from "../types/feedback";
 import { RequestError } from "../types/request-error";
 import { Survey, SurveyQuestion } from "../types/survey";
 import { getUrlParameterByName } from "../types/utils";
@@ -24,7 +25,7 @@ export class ExerciseStore {
     constructor() {
         // calc store initial state
         this.isDebug = getUrlParameterByName('debug') !== null;
-        this.currentQuestion = new QuestionStore(() => this.exerciseState === 'COMPLETED');
+        this.currentQuestion = new QuestionStore(() => this.exerciseState === 'COMPLETED', this.applyEvaluation);
 
         const rawExerciseId = getUrlParameterByName('exerciseId');
         if (rawExerciseId === null) {
@@ -43,34 +44,19 @@ export class ExerciseStore {
             this.currentAttemptId = +rawAttemptId;
         }
 
-        // both of these are called from inside a derivation - setExerciseState from the
-        // autorun below, ensureQuestionSurveyExists straight from the exercise page render -
-        // and they write state. `makeAutoObservable` would infer `autoAction`, which keeps
-        // tracking in that situation and would make each call invalidate its own caller;
-        // a real action untracks, which is what they need.
-        makeAutoObservable<this, 'completeAttempt'>(this, {
-            setExerciseState: action,
-            completeAttempt: action,
-            ensureQuestionSurveyExists: action,
-        });
-        this.registerOnStrategyDecisionChangedAction();
+        // Called from the exercise page render. A real action untracks the reads made while updating the survey.
+        makeAutoObservable(this, { ensureQuestionSurveyExists: action });
     }
 
-    private registerOnStrategyDecisionChangedAction = () => {
-        autorun(() => {
-            const completed = this.currentAttempt && this.currentAttempt.status !== 'INCOMPLETE';
-            if ((completed || this.currentQuestion.feedback?.strategyDecision === 'FINISH') && this.exerciseState !== 'COMPLETED') {
-                this.completeAttempt();
-            }
-        })
-    }
+    private applyEvaluation = ({ feedback, attemptGrade }: EvaluatedAnswer) => {
+        if (this.currentAttempt?.status !== 'INCOMPLETE' || attemptGrade == null)
+            return;
 
-    private completeAttempt = () => {
-        if (this.currentAttempt?.status === 'INCOMPLETE') {
+        this.currentAttempt.grade = attemptGrade;
+        if (feedback.strategyDecision === 'FINISH') {
             this.currentAttempt.status = 'COMPLETED_BY_USER';
-            this.currentAttempt.finalGrade = this.currentQuestion.feedback?.grade;
+            this.setExerciseState('COMPLETED');
         }
-        this.setExerciseState('COMPLETED');
     }
 
     private forceSetValidState = () => {

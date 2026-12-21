@@ -43,10 +43,11 @@ class UpgradeExerciseAttemptsTest extends AbstractIntegrationTest {
                 createDevelopSchema(migrations);
                 var tags = "\t , Python ,,  \"quoted\" , , C:\\code , ";
                 insertAttemptWithSupplementaryQuestion(db, tags);
-                db.update("insert into feedback (id, grade, interactions_left) values (1, 0, 1), (2, 1, 0)");
+                db.update("insert into feedback (id, grade, interactions_left) values (1, 0, 1), (2, 0.75, 0), (3, 1, 0)");
                 db.update("""
                         insert into interaction (id, order_number, interaction_type, feedback_id, question_id, created_at)
-                        values (1, 1, 'SEND_RESPONSE', 1, 1, now()), (2, 2, 'SEND_RESPONSE', 2, 1, now())
+                        values (1, 1, 'SEND_RESPONSE', 1, 1, now()), (2, 2, 'SEND_RESPONSE', 2, 1, now()),
+                               (3, 1, 'SEND_RESPONSE', 3, 3, now())
                         """);
                 db.update("""
                         insert into violation (id, interaction_id, law_name, violation_facts)
@@ -67,6 +68,7 @@ class UpgradeExerciseAttemptsTest extends AbstractIntegrationTest {
                 assertUpgradedAttempt(db, tags);
 
                 migrations.rollback("develop", new Contexts());
+                assertEquals(0.75f, db.queryForObject("select grade from feedback where id = 2", Float.class));
                 assertEquals("StaticStrategy", db.queryForObject("""
                         select strategy_id from exercise where stages_json = cast('[{},{}]' as json) and tags = ?
                         """, String.class, tags));
@@ -124,8 +126,10 @@ class UpgradeExerciseAttemptsTest extends AbstractIntegrationTest {
         assertEquals(Arrays.asList(0, 0, null, 0, 0, 0, 1),
                 db.queryForList("select stage_index from question order by id", Integer.class));
 
-        assertEquals(List.of(false, true), db.queryForList("select is_correct from interaction order by id", Boolean.class));
-        var responses = db.queryForList("select reasonings from interaction order by id", String.class);
+        assertEquals(0.75f, db.queryForObject("select grade from exercise_attempt where id = 1", Float.class));
+        assertEquals(List.of(false, true), db.queryForList(
+                "select is_correct from interaction where question_id = 1 order by id", Boolean.class));
+        var responses = db.queryForList("select reasonings from interaction where question_id = 1 order by id", String.class);
         var violation = ViolationData.builder()
                 .knowledgeName("precedence")
                 .violationFacts(List.of(new BackendFactData(null, "a", "before", null, "b")))

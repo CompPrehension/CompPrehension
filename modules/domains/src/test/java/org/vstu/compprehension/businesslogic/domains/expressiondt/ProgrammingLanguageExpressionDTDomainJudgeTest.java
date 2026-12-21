@@ -1,5 +1,6 @@
 package org.vstu.compprehension.businesslogic.domains.expressiondt;
 
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.api.Test;
@@ -34,10 +35,8 @@ import static org.vstu.compprehension.businesslogic.domains.expressiondt.Express
 import static org.vstu.compprehension.businesslogic.domains.expressiondt.ExpressionDtDomainFixture.endToken;
 import static org.vstu.compprehension.businesslogic.domains.expressiondt.ExpressionDtDomainFixture.operator;
 import static org.vstu.compprehension.businesslogic.domains.expressiondt.ExpressionDtDomainFixture.operatorsInOrder;
-import static org.vstu.compprehension.businesslogic.domains.DomainFixtures.appliedKnowledge;
 import static org.vstu.compprehension.businesslogic.domains.DomainFixtures.interaction;
 import static org.vstu.compprehension.businesslogic.domains.DomainFixtures.verdict;
-import static org.vstu.compprehension.businesslogic.domains.DomainFixtures.violations;
 import static org.vstu.compprehension.businesslogic.domains.DomainFixtures.answers;
 import static org.vstu.compprehension.businesslogic.domains.DomainFixtures.violation;
 
@@ -71,9 +70,9 @@ class ProgrammingLanguageExpressionDTDomainJudgeTest {
 
             // Assert.
             assertTrue(result.isAnswerCorrect(), bankQuestion.expression() + " на шаге " + operator.getHyperText());
-            assertEquals(List.of(), violations(result));
+            assertEquals(List.of(), result.violations());
             assertEquals(bankQuestion.steps() - given.size(), result.stepsLeft());
-            assertFalse(appliedKnowledge(result).isEmpty());
+            assertFalse(result.appliedKnowledge().isEmpty());
         }
     }
 
@@ -91,7 +90,7 @@ class ProgrammingLanguageExpressionDTDomainJudgeTest {
 
         // Assert.
         assertTrue(result.isAnswerCorrect());
-        assertEquals(List.of(), violations(result));
+        assertEquals(List.of(), result.violations());
         assertEquals(0, result.stepsLeft());
     }
 
@@ -108,9 +107,9 @@ class ProgrammingLanguageExpressionDTDomainJudgeTest {
         // Assert.
         assertFalse(result.isAnswerCorrect());
         assertEquals(bankQuestion.steps(), result.stepsLeft());
-        assertTrue(lawNames(violations(result)).contains(EARLY_FINISH_VIOLATION));
-        assertTrue(lawNames(violations(result)).contains(EARLY_FINISH_SKILL));
-        assertFalse(verdict(result).explanation().toHyperText(Language.ENGLISH).getText().isBlank());
+        assertTrue(lawNames(result.violations()).contains(EARLY_FINISH_VIOLATION));
+        assertTrue(lawNames(result.violations()).contains(EARLY_FINISH_SKILL));
+        assertFalse(result.explanation().toHyperText(Language.ENGLISH).getText().isBlank());
     }
 
     /** Второй по порядку оператор первым не принимается. */
@@ -127,8 +126,8 @@ class ProgrammingLanguageExpressionDTDomainJudgeTest {
         // Assert.
         assertFalse(result.isAnswerCorrect());
         assertEquals(bankQuestion.steps(), result.stepsLeft());
-        assertFalse(violations(result).isEmpty());
-        assertFalse(verdict(result).explanation().toHyperText(Language.ENGLISH).getText().isBlank());
+        assertFalse(result.violations().isEmpty());
+        assertFalse(result.explanation().toHyperText(Language.ENGLISH).getText().isBlank());
     }
 
     /** Оператор слева с большим приоритетом: `->` раньше `+`. */
@@ -141,7 +140,7 @@ class ProgrammingLanguageExpressionDTDomainJudgeTest {
         var result = judge(question, List.of(operator(question, "+")));
 
         // Assert.
-        assertEquals(List.of(LEFT_OPERATOR_HAS_PRIORITY), lawNames(violations(result)));
+        assertEquals(List.of(LEFT_OPERATOR_HAS_PRIORITY), lawNames(result.violations()));
     }
 
     /** Оператор справа с большим приоритетом: унарный `-` раньше `&`. */
@@ -154,7 +153,7 @@ class ProgrammingLanguageExpressionDTDomainJudgeTest {
         var result = judge(question, List.of(operator(question, "&")));
 
         // Assert.
-        assertEquals(List.of(RIGHT_OPERATOR_HAS_PRIORITY), lawNames(violations(result)));
+        assertEquals(List.of(RIGHT_OPERATOR_HAS_PRIORITY), lawNames(result.violations()));
     }
 
     /** Левая ассоциативность: `+` раньше `-` при равном приоритете. */
@@ -168,7 +167,7 @@ class ProgrammingLanguageExpressionDTDomainJudgeTest {
 
         // Assert.
         assertFalse(result.isAnswerCorrect());
-        assertEquals(List.of(LEFT_OPERATOR_BY_ASSOCIATIVITY), lawNames(violations(result)));
+        assertEquals(List.of(LEFT_OPERATOR_BY_ASSOCIATIVITY), lawNames(result.violations()));
         assertEquals(MUL_PLUS_MINUS.steps() - 1, result.stepsLeft());
     }
 
@@ -183,7 +182,7 @@ class ProgrammingLanguageExpressionDTDomainJudgeTest {
 
         // Assert.
         assertFalse(result.isAnswerCorrect());
-        assertEquals(List.of(RIGHT_OPERATOR_HAS_PRIORITY), lawNames(violations(result)));
+        assertEquals(List.of(RIGHT_OPERATOR_HAS_PRIORITY), lawNames(result.violations()));
     }
 
     /** Объяснение ошибки локализовано. */
@@ -283,7 +282,7 @@ class ProgrammingLanguageExpressionDTDomainJudgeTest {
             // Assert.
             assertEquals(NESTED_TERNARIES.evaluationOrder().get(step), given.getLast().getDomainInfo());
             assertTrue(result.isAnswerCorrect(), "шаг " + step);
-            assertEquals(List.of(), violations(result));
+            assertEquals(List.of(), result.violations());
             assertEquals(expectedIterationsLeft.get(step), result.stepsLeft());
         }
     }
@@ -387,9 +386,9 @@ class ProgrammingLanguageExpressionDTDomainJudgeTest {
 
     // ---- вспомогательное ----
 
-    private static Judgement judge(QuestionData question, List<AnswerObjectData> answers) {
+    private static @NotNull Judgement.Verdict judge(@NotNull QuestionData question, @NotNull List<AnswerObjectData> answers) {
         List<Tag> tags = domain().resolveTags(question.getContent().getTags());
-        return domain().judgeAnswer(question, answers(answers), tags, Language.ENGLISH);
+        return verdict(domain().judgeAnswer(question, answers(answers), tags, Language.ENGLISH));
     }
 
     private static List<String> lawNames(List<ViolationData> violations) {

@@ -38,7 +38,6 @@ export const TFeedback = io.intersection([
         isCorrect: io.boolean,
     }),
     io.partial({
-        grade: io.union([io.number, io.null]),
         correctAnswers: io.union([io.array(TAnswer), io.null]),
         correctSteps: io.union([io.number, io.null]),
         stepsLeft: io.union([io.number, io.null]),
@@ -56,8 +55,15 @@ export const TFeedback = io.intersection([
 ], 'Feedback');
 export type Feedback = io.TypeOf<typeof TFeedback>;
 
-export const TAnswerResult = io.union([
-    io.type({ clarification: TClarification }),
-    TFeedback,
-], 'AnswerResult');
+const TAwaitingClarification = io.type({ clarification: TClarification });
+export const TQuestionFeedback = io.union([TAwaitingClarification, TFeedback]);
+export type QuestionFeedback = io.TypeOf<typeof TQuestionFeedback>;
+
+export const TEvaluatedAnswer = io.type({
+    feedback: TFeedback,
+    attemptGrade: io.union([io.number, io.null]),
+});
+export type EvaluatedAnswer = io.TypeOf<typeof TEvaluatedAnswer>;
+
+export const TAnswerResult = io.union([TAwaitingClarification, TEvaluatedAnswer], 'AnswerResult');
 export type AnswerResult = io.TypeOf<typeof TAnswerResult>;

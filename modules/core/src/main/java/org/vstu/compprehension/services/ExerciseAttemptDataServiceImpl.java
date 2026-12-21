@@ -6,6 +6,7 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.vstu.compprehension.businesslogic.strategies.StrategyDecision;
 import org.vstu.compprehension.enums.AttemptStatus;
 import org.vstu.compprehension.enums.Decision;
 import org.vstu.compprehension.enums.Language;
@@ -19,6 +20,7 @@ import org.vstu.compprehension.data.outbox.AttemptFinishedEvent;
 import org.vstu.compprehension.repositories.data.ExerciseAttemptDataRepository;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -66,6 +68,11 @@ class ExerciseAttemptDataServiceImpl implements ExerciseAttemptDataService {
     }
 
     @Transactional(readOnly = true)
+    public @Nullable Float findGradeByQuestionId(long questionId) {
+        return exerciseAttemptDataRepository.findGradeByQuestionId(questionId);
+    }
+
+    @Transactional(readOnly = true)
     public Optional<Long> findAttemptIdOfQuestion(long questionId) {
         return exerciseAttemptDataRepository.findAttemptContextByQuestionId(questionId)
                 .map(ExerciseAttemptContextData::attemptId);
@@ -105,14 +112,12 @@ class ExerciseAttemptDataServiceImpl implements ExerciseAttemptDataService {
     }
 
     @Transactional(propagation = Propagation.REQUIRED)
-    public void ensureAttemptStatus(long attemptId, Decision decision) {
-        if (decision != Decision.FINISH) {
-            return;
+    public void saveProgress(long attemptId, @NotNull StrategyDecision result,
+                             @NotNull Map<Integer, Float> passedStageGrades) {
+        boolean finished = result.decision() == Decision.FINISH;
+        boolean saved = exerciseAttemptDataRepository.saveProgress(attemptId, result.grade(), passedStageGrades, finished);
+        if (saved && finished) {
+            outboxDataService.publish(new AttemptFinishedEvent(attemptId, result.grade(), Instant.now()));
         }
-        if (!exerciseAttemptDataRepository.finishIfIncomplete(attemptId)) {
-            return;
-        }
-        outboxDataService.publish(new AttemptFinishedEvent(
-                attemptId, exerciseAttemptDataRepository.getFinalGrade(attemptId), Instant.now()));
     }
 }

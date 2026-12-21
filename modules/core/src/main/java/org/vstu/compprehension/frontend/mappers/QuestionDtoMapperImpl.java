@@ -9,7 +9,7 @@ import org.vstu.compprehension.data.question.QuestionViewData;
 import org.vstu.compprehension.data.question.ResponseData;
 import org.vstu.compprehension.frontend.dto.AnswerDto;
 import org.vstu.compprehension.frontend.dto.QuestionAnswerDto;
-import org.vstu.compprehension.frontend.dto.feedback.AnswerResultDto;
+import org.vstu.compprehension.frontend.dto.feedback.QuestionFeedbackDto;
 import org.vstu.compprehension.frontend.dto.question.MatchingQuestionDto;
 import org.vstu.compprehension.frontend.dto.question.QuestionDto;
 import org.vstu.compprehension.mappers.Mapper;
@@ -26,7 +26,7 @@ class QuestionDtoMapperImpl implements Mapper<QuestionViewData, QuestionDto> {
     @Override
     public @NotNull QuestionDto map(@NotNull QuestionViewData question) {
         var content = question.content();
-        AnswerResultDto feedback;
+        QuestionFeedbackDto feedback;
         AnswerDto[] responses;
         String[] initialTrace;
         switch (question.progress()) {

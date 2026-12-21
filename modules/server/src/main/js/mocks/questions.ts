@@ -1,5 +1,6 @@
 import { Answer } from '../types/answer';
-import { AnswerResult, ClarificationAnswer, Feedback } from '../types/feedback';
+import type { ExerciseAttempt } from '../types/exercise-attempt';
+import { QuestionFeedback, ClarificationAnswer, Feedback } from '../types/feedback';
 import { MatchingQuestion, Question } from '../types/question';
 import { expressionFollowUp } from './supplementary-question';
 
@@ -245,8 +246,9 @@ mockQuestions[11] = {
     },
 };
 
-export const mockAttempt = {
+export const mockAttempt: ExerciseAttempt = {
     attemptId: -1,
+    grade: null,
     exerciseId: -1,
     status: 'INCOMPLETE',
     questionIds: Object.keys(mockQuestions).map(Number),
@@ -260,7 +262,7 @@ function currentAnswers(questionId: number): Answer[] {
     return mockQuestions[questionId]?.question.responses ?? [];
 }
 
-export function recordAnswers(questionId: number, answers: Answer[], result: AnswerResult | null = null) {
+export function recordAnswers(questionId: number, answers: Answer[], result: QuestionFeedback | null = null) {
     const fixture = mockQuestions[questionId];
     if (fixture) {
         fixture.question.feedback = result;
@@ -281,7 +283,7 @@ const pendingClarifications = new Map<number, {
 }>();
 
 /** A hint is the system's answer, so like the backend it is never clarified. */
-export function gradeAnswers(questionId: number, submitted: Answer[], isHint = false): AnswerResult {
+export function gradeAnswers(questionId: number, submitted: Answer[], isHint = false): QuestionFeedback {
     const expected = mockQuestions[questionId]?.correctAnswers ?? [];
     const isRight = (a: Answer) => expected.some(pair => key(pair) === key(a.answer));
 
@@ -297,7 +299,6 @@ export function gradeAnswers(questionId: number, submitted: Answer[], isHint = f
         .find(c => c !== undefined);
     const feedback: Feedback = {
         isCorrect: wrong.length === 0,
-        grade: expected.length === 0 ? 1 : correctAnswers.length / expected.length,
         correctAnswers,
         correctSteps: correctAnswers.length,
         stepsWithErrors: submitted.length - correctAnswers.length,

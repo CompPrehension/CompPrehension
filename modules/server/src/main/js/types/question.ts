@@ -1,6 +1,6 @@
 import { MatchingQuestionOptions, MultiChoiceQuestionOptions, OrderQuestionOptions, QuestionOptions, SingleChoiceQuestionOptions, TMatchingQuestionOptions, TMultiChoiceQuestionOptions, TOrderQuestionOptions, TQuestionOptions, TSingleChoiceQuestionOptions } from "./question-options";
 import * as io from 'io-ts'
-import { AnswerResult, TAnswerResult } from "./feedback";
+import { QuestionFeedback, TQuestionFeedback } from "./feedback";
 import { MergeIntersectionsDeep } from "./utils";
 import { TOptionalRequestResult } from "../utils/helpers";
 import { Answer, TAnswer } from "./answer";
@@ -33,7 +33,7 @@ type QuestionBase = {
     text: Html,
     answers: QuestionAnswer[],
     responses: Answer[] | null,
-    feedback: AnswerResult | null,
+    feedback: QuestionFeedback | null,
     initialTrace?: string[] | null,
 }
 const TQuestionBase : io.Type<QuestionBase> = io.intersection([io.type({
@@ -44,7 +44,7 @@ const TQuestionBase : io.Type<QuestionBase> = io.intersection([io.type({
     text: THtml,
     answers: io.array(TQuestionAnswer),
     responses: io.union([io.array(TAnswer), io.null]),
-    feedback: io.union([TAnswerResult, io.null]),
+    feedback: io.union([TQuestionFeedback, io.null]),
 }), io.partial({
     initialTrace: io.union([io.array(io.string), io.null]),
 })], 'QuestionBase');

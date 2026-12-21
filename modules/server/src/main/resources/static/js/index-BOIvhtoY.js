@@ -138,7 +138,7 @@ instance.use(initReactI18next).init({
 			tour_exprs_hint_title: "Request a hint",
 			tour_exprs_error_hint: "This section shows information about an error you made while solving the task, along with a short hint for resolving it.",
 			tour_exprs_error_hint_title: "Hint about the mistake",
-			tour_exprs_feedback_grade: "This section shows your score for solving the task, in the range from 0 to 1.",
+			tour_exprs_feedback_grade: "Your grade for this attempt ranges from 0 to 1.",
 			tour_exprs_feedback_grade_title: "Score",
 			tour_exprs_feedback_steps: "This section shows the steps remaining until the task is completed.",
 			tour_exprs_feedback_steps_title: "Remaining steps",
@@ -346,7 +346,7 @@ instance.use(initReactI18next).init({
 			tour_exprs_hint_title: "Запрос подсказки",
 			tour_exprs_error_hint: "На красном фоне даётся описание текущей ошибки и подсказка",
 			tour_exprs_error_hint_title: "Ошибки",
-			tour_exprs_feedback_grade: "Ваша оценка за решение всех заданий, в диапазоне от 0 до 1",
+			tour_exprs_feedback_grade: "Оценка за текущую попытку — от 0 до 1.",
 			tour_exprs_feedback_grade_title: "Оценка за серию вопросов",
 			tour_exprs_feedback_steps: "Столько шагов остаётся до окончания решения задачи",
 			tour_exprs_feedback_steps_title: "Обратный счётчик шагов",
@@ -1085,11 +1085,7 @@ var TExerciseAttempt = type({
 	attemptId: number,
 	exerciseId: number,
 	questionIds: array(number),
-	finalGrade: union([
-		number,
-		nullType,
-		undefinedType
-	]),
+	grade: union([number, nullType]),
 	status: keyof({
 		INCOMPLETE: null,
 		COMPLETED_BY_USER: null,
@@ -1225,7 +1221,6 @@ var TClarification = type({
 	}))
 });
 var TFeedback = intersection([type({ isCorrect: boolean }), partial({
-	grade: union([number, nullType]),
 	correctAnswers: union([array(TAnswer), nullType]),
 	correctSteps: union([number, nullType]),
 	stepsLeft: union([number, nullType]),
@@ -1237,7 +1232,13 @@ var TFeedback = intersection([type({ isCorrect: boolean }), partial({
 	}), nullType]),
 	trace: union([array(string), nullType])
 })], "Feedback");
-var TAnswerResult = union([type({ clarification: TClarification }), TFeedback], "AnswerResult");
+var TAwaitingClarification = type({ clarification: TClarification });
+var TQuestionFeedback = union([TAwaitingClarification, TFeedback]);
+var TEvaluatedAnswer = type({
+	feedback: TFeedback,
+	attemptGrade: union([number, nullType])
+});
+var TAnswerResult = union([TAwaitingClarification, TEvaluatedAnswer], "AnswerResult");
 //#endregion
 //#region src/main/js/types/question-options.ts
 var TQuestionOptions = intersection([type({
@@ -1305,7 +1306,7 @@ var TQuestionBase = intersection([type({
 	text: THtml,
 	answers: array(TQuestionAnswer),
 	responses: union([array(TAnswer), nullType]),
-	feedback: union([TAnswerResult, nullType])
+	feedback: union([TQuestionFeedback, nullType])
 }), partial({ initialTrace: union([array(string), nullType]) })], "QuestionBase");
 var TOrderQuestion = intersection([TQuestionBase, type({
 	type: literal("ORDER"),
@@ -1366,13 +1367,13 @@ var QuestionController = class {
 		return ajaxPost(`/api/question/generateSupplementaryQuestion`, questionRequest, TSupplementaryQuestion);
 	}
 	generateNextCorrectAnswer(questionId) {
-		return ajaxGet(`/api/question/generateNextCorrectAnswer?questionId=${questionId}`, TFeedback);
+		return ajaxGet(`/api/question/generateNextCorrectAnswer?questionId=${questionId}`, TEvaluatedAnswer);
 	}
 	addQuestionAnswer(interaction) {
 		return ajaxPost(`/api/question/addQuestionAnswer`, interaction, TAnswerResult);
 	}
 	answerClarification(answer) {
-		return ajaxPost(`/api/question/answerClarification`, answer, TFeedback);
+		return ajaxPost(`/api/question/answerClarification`, answer, TEvaluatedAnswer);
 	}
 	addSupplementaryQuestionAnswer(interaction) {
 		return ajaxPost(`/api/question/addSupplementaryQuestionAnswer`, interaction, TSupplementaryFeedback);
@@ -1670,6 +1671,7 @@ var SupplementaryQuestionStore = class {
 */
 var QuestionStore = class {
 	isAttemptClosed;
+	onEvaluated;
 	isFeedbackVisible = true;
 	feedback = void 0;
 	/**
@@ -1682,8 +1684,9 @@ var QuestionStore = class {
 	supplementaryQuestion;
 	questionState = "INITIAL";
 	storeState = { tag: "VALID" };
-	constructor(isAttemptClosed = () => false) {
+	constructor(isAttemptClosed = () => false, onEvaluated) {
 		this.isAttemptClosed = isAttemptClosed;
+		this.onEvaluated = onEvaluated;
 		makeAutoObservable(this);
 	}
 	get isRequestPending() {
@@ -1714,9 +1717,10 @@ var QuestionStore = class {
 			return;
 		}
 		this.clarification = void 0;
-		this.feedback = result;
-		this.lastAnswer = result.correctAnswers ?? this.lastAnswer;
-		this.setQuestionState(result.stepsLeft === 0 ? "COMPLETED" : "LOADED");
+		this.feedback = result.feedback;
+		this.lastAnswer = result.feedback.correctAnswers ?? this.lastAnswer;
+		this.setQuestionState(result.feedback.stepsLeft === 0 ? "COMPLETED" : "LOADED");
+		this.onEvaluated?.(result);
 	}
 	setQuestionState = (newState) => {
 		if (this.questionState !== newState) this.questionState = newState;
@@ -1820,7 +1824,7 @@ var ExerciseStore = class {
 	isDebug = false;
 	constructor() {
 		this.isDebug = getUrlParameterByName("debug") !== null;
-		this.currentQuestion = new QuestionStore(() => this.exerciseState === "COMPLETED");
+		this.currentQuestion = new QuestionStore(() => this.exerciseState === "COMPLETED", this.applyEvaluation);
 		const rawExerciseId = getUrlParameterByName("exerciseId");
 		if (rawExerciseId === null) {
 			this.exerciseState = "LAUNCH_ERROR";
@@ -1834,24 +1838,15 @@ var ExerciseStore = class {
 		if (rawCourseId !== null) this.courseId = +rawCourseId;
 		const rawAttemptId = getUrlParameterByName("attemptId");
 		if (rawAttemptId !== null) this.currentAttemptId = +rawAttemptId;
-		makeAutoObservable(this, {
-			setExerciseState: action,
-			completeAttempt: action,
-			ensureQuestionSurveyExists: action
-		});
-		this.registerOnStrategyDecisionChangedAction();
+		makeAutoObservable(this, { ensureQuestionSurveyExists: action });
 	}
-	registerOnStrategyDecisionChangedAction = () => {
-		autorun(() => {
-			if ((this.currentAttempt && this.currentAttempt.status !== "INCOMPLETE" || this.currentQuestion.feedback?.strategyDecision === "FINISH") && this.exerciseState !== "COMPLETED") this.completeAttempt();
-		});
-	};
-	completeAttempt = () => {
-		if (this.currentAttempt?.status === "INCOMPLETE") {
+	applyEvaluation = ({ feedback, attemptGrade }) => {
+		if (this.currentAttempt?.status !== "INCOMPLETE" || attemptGrade == null) return;
+		this.currentAttempt.grade = attemptGrade;
+		if (feedback.strategyDecision === "FINISH") {
 			this.currentAttempt.status = "COMPLETED_BY_USER";
-			this.currentAttempt.finalGrade = this.currentQuestion.feedback?.grade;
+			this.setExerciseState("COMPLETED");
 		}
-		this.setExerciseState("COMPLETED");
 	};
 	forceSetValidState = () => {
 		if (this.storeState.tag !== "VALID") this.storeState = { tag: "VALID" };
@@ -2962,18 +2957,6 @@ var Clarification = observer(({ store }) => {
 });
 //#endregion
 //#region src/main/js/components/exercise/feedback.tsx
-var GradeBadge = ({ grade }) => {
-	const { t } = useTranslation();
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Badge, {
-		className: "comp-ph-feedback-grade",
-		bg: "primary",
-		children: [
-			t("grade_feeback"),
-			": ",
-			grade
-		]
-	});
-};
 var Feedback = observer(({ store, showExtendedFeedback }) => {
 	const { feedback, isFeedbackVisible, question } = store;
 	const isFeedbackLoading = store.questionState === "ANSWER_EVALUATING";
@@ -3010,7 +2993,6 @@ var Feedback = observer(({ store, showExtendedFeedback }) => {
 				showGenerateSupQuestion: showExtendedFeedback && !store.isQuestionFreezed && question.options.showSupplementaryQuestions && m.type === "ERROR" && !!m.knowledge?.length && m.knowledge.every((e) => e.canCreateSupplementaryQuestion)
 			}, i))
 		}), showExtendedFeedback && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
-			!store.isQuestionFreezed && feedback.grade != null && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(GradeBadge, { grade: feedback.grade }), " "] }),
 			!isNullOrUndefined(feedback.correctSteps) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Badge, {
 				bg: "success",
 				children: [
@@ -3430,7 +3412,15 @@ var ExerciseHeader = observer(() => {
 	const questionTitle = currentQuestionIdx !== -1 ? t("question_header", { questionNumber: currentQuestionIdx + 1 }) : "";
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Header, {
 		crumbs: questionTitle ? [{ label: questionTitle }] : [],
-		pagination: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pagination, {}),
+		pagination: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [exercise.options.supplementaryQuestionsEnabled && currentAttempt.grade != null && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Badge, {
+			className: "comp-ph-feedback-grade",
+			bg: "primary",
+			children: [
+				t("grade_feeback"),
+				": ",
+				currentAttempt.grade
+			]
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pagination, {})] }),
 		languageHint: t("language_header"),
 		language: user.language,
 		userHint: t("signedin_as_header"),
@@ -3649,7 +3639,7 @@ var steps = [
 		text: "tour_exprs_feedback_grade",
 		attachTo: {
 			element: ".comp-ph-feedback-grade",
-			on: "top"
+			on: "bottom"
 		},
 		buttons: [{ text: "skip" }, { text: "next" }]
 	},
@@ -3930,13 +3920,9 @@ var Exercise = observer(() => {
 								isVisible: exerciseState === "COMPLETED",
 								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 									className: "mt-3",
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Alert_default, {
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Alert_default, {
 										variant: "success",
-										children: [
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: t("exercise_completed") }),
-											" ",
-											exerciseStore.exercise?.options.supplementaryQuestionsEnabled && exerciseStore.currentAttempt?.finalGrade != null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(GradeBadge, { grade: exerciseStore.currentAttempt.finalGrade })
-										]
+										children: t("exercise_completed")
 									})
 								})
 							}),

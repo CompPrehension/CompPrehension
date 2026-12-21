@@ -4,6 +4,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.vstu.compprehension.businesslogic.strategies.StrategyDecision;
 import org.vstu.compprehension.data.question.AnswerFeedbackData;
+import org.vstu.compprehension.data.question.EvaluatedAnswerData;
 import org.vstu.compprehension.data.question.QuestionData;
 import org.vstu.compprehension.data.question.QuestionInteractionData;
 import org.vstu.compprehension.data.question.QuestionViewData;
@@ -19,8 +20,8 @@ public interface QuestionPresentationService {
 
     @NotNull AnswerFeedbackData restoreFeedback(@NotNull QuestionData question, @NotNull Language language);
 
-    @NotNull AnswerFeedbackData prepareFeedback(@NotNull QuestionData question, @NotNull Language language,
+    @NotNull EvaluatedAnswerData prepareFeedback(@NotNull QuestionData question, @NotNull Language language,
                                                @Nullable List<AnswerFeedbackData.Message> messages,
-                                               @NotNull List<ResponseData> correctAnswers, boolean correct,
-                                               int stepsLeft, @NotNull StrategyDecision decision);
+                                               @NotNull List<ResponseData> correctResponses, boolean correct,
+                                               int stepsLeft, @Nullable StrategyDecision decision);
 }

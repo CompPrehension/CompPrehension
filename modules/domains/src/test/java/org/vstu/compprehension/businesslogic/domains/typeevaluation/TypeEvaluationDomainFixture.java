@@ -24,57 +24,57 @@ final class TypeEvaluationDomainFixture {
     private static final String BANK_LOCATION = "org/vstu/compprehension/businesslogic/domains/typeevaluation/";
 
     /** Вопрос банка и его решение: операции в порядке вычисления с эталонными типами. */
-    record BankQuestion(String file, List<Step> solution) {
+    record BankQuestion(@NotNull String file, @NotNull List<Step> solution) {
     }
 
-    record Step(String operation, String type) {
+    record Step(@NotNull String operation, @NotNull String type) {
     }
 
-    static final BankQuestion AVERAGE_OF_GRADES = new BankQuestion("average_of_grades",
+    static final @NotNull BankQuestion AVERAGE_OF_GRADES = new BankQuestion("average_of_grades",
             List.of(new Step("op_len", "t_int"), new Step("op_div", "t_float")));
-    static final BankQuestion EMPTY_NAME_OR_NAMES = new BankQuestion("empty_name_or_names",
+    static final @NotNull BankQuestion EMPTY_NAME_OR_NAMES = new BankQuestion("empty_name_or_names",
             List.of(new Step("op_or", "t_list_str"), new Step("op_len", "t_int")));
-    static final BankQuestion STUDENT_FIRST_GRADE = new BankQuestion("student_first_grade",
+    static final @NotNull BankQuestion STUDENT_FIRST_GRADE = new BankQuestion("student_first_grade",
             List.of(new Step("op_key", "t_list_int"), new Step("op_first", "t_int")));
-    static final BankQuestion FIRST_CHAR_PLUS_ONE = new BankQuestion("first_char_plus_one",
+    static final @NotNull BankQuestion FIRST_CHAR_PLUS_ONE = new BankQuestion("first_char_plus_one",
             List.of(new Step("op_first", "t_str"), new Step("op_add", "t_error")));
     static final @NotNull BankQuestion TUPLE_TAIL = new BankQuestion("tuple_tail",
             List.of(new Step("op_slice", "t_tail")));
-    static final BankQuestion GRADE_COUNT = new BankQuestion("grade_count",
+    static final @NotNull BankQuestion GRADE_COUNT = new BankQuestion("grade_count",
             List.of(new Step("op_len", "t_int"), new Step("op_mul", "t_int")));
-    static final BankQuestion GRADES_PLUS_ONE = new BankQuestion("grades_plus_one",
+    static final @NotNull BankQuestion GRADES_PLUS_ONE = new BankQuestion("grades_plus_one",
             List.of(new Step("op_add", "t_error")));
-    static final BankQuestion AVERAGE_BY_SUBJECT = new BankQuestion("average_by_subject",
+    static final @NotNull BankQuestion AVERAGE_BY_SUBJECT = new BankQuestion("average_by_subject",
             List.of(new Step("op_total", "t_int"), new Step("op_grades", "t_list_int"), new Step("op_len", "t_int"),
                     new Step("op_or", "t_int"), new Step("op_div", "t_float")));
-    static final BankQuestion AGE_NEXT_YEAR = new BankQuestion("age_next_year",
+    static final @NotNull BankQuestion AGE_NEXT_YEAR = new BankQuestion("age_next_year",
             List.of(new Step("op_greeting", "t_str"), new Step("op_int", "t_int"), new Step("op_next", "t_int"),
                     new Step("op_str", "t_str"), new Step("op_message", "t_str")));
 
     /** count + total, где у обоих операндов в условии есть похожие списки counts и totals. */
-    static final BankQuestion COUNT_PLUS_TOTAL = new BankQuestion("count_plus_total",
+    static final @NotNull BankQuestion COUNT_PLUS_TOTAL = new BankQuestion("count_plus_total",
             List.of(new Step("op_add", "t_int")));
 
     /** Student("Ann").name: операнд создания объекта — имя класса, а не часть выражения со слотом. */
-    static final BankQuestion STUDENT_NAME = new BankQuestion("student_name",
+    static final @NotNull BankQuestion STUDENT_NAME = new BankQuestion("student_name",
             List.of(new Step("op_new", "t_student"), new Step("op_name", "t_str")));
 
-    static final BankQuestion OOP_LIST_APPEND = new BankQuestion("oop_list_append",
+    static final @NotNull BankQuestion OOP_LIST_APPEND = new BankQuestion("oop_list_append",
             List.of(new Step("op_append", "t_none")));
-    static final BankQuestion OOP_SPLIT_WORDS = new BankQuestion("oop_split_words",
+    static final @NotNull BankQuestion OOP_SPLIT_WORDS = new BankQuestion("oop_split_words",
             List.of(new Step("op_split", "t_list_str"), new Step("op_len", "t_int")));
-    static final BankQuestion OOP_STUDENT_AVERAGE = new BankQuestion("oop_student_average",
+    static final @NotNull BankQuestion OOP_STUDENT_AVERAGE = new BankQuestion("oop_student_average",
             List.of(new Step("op_grades", "t_list_int"), new Step("op_len", "t_int"), new Step("op_average", "t_float"),
                     new Step("op_add", "t_float")));
-    static final BankQuestion OOP_STATIC_COUNTER = new BankQuestion("oop_static_counter",
+    static final @NotNull BankQuestion OOP_STATIC_COUNTER = new BankQuestion("oop_static_counter",
             List.of(new Step("op_count", "t_int"), new Step("op_add", "t_int")));
-    static final BankQuestion OOP_FIELD_VIA_CLASS = new BankQuestion("oop_field_via_class",
+    static final @NotNull BankQuestion OOP_FIELD_VIA_CLASS = new BankQuestion("oop_field_via_class",
             List.of(new Step("op_name", "t_attribute_error")));
-    static final BankQuestion OOP_TEXT_APPEND = new BankQuestion("oop_text_append",
+    static final @NotNull BankQuestion OOP_TEXT_APPEND = new BankQuestion("oop_text_append",
             List.of(new Step("op_append", "t_attribute_error")));
-    static final BankQuestion OOP_INHERITED_NAME = new BankQuestion("oop_inherited_name",
+    static final @NotNull BankQuestion OOP_INHERITED_NAME = new BankQuestion("oop_inherited_name",
             List.of(new Step("op_name", "t_str"), new Step("op_upper", "t_str")));
-    static final BankQuestion OOP_PRIVATE_BALANCE = new BankQuestion("oop_private_balance",
+    static final @NotNull BankQuestion OOP_PRIVATE_BALANCE = new BankQuestion("oop_private_balance",
             List.of(new Step("op_balance", "t_attribute_error")));
 
     static final List<BankQuestion> BANK = List.of(

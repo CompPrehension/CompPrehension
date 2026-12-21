@@ -93,11 +93,9 @@ public class ExerciseAttemptDataRepository {
                 attempt.getPassedStageGrades() == null ? Map.of() : Map.copyOf(attempt.getPassedStageGrades()));
     }
 
-    @Transactional
-    public void savePassedStageGrades(long attemptId, @NotNull Map<Integer, Float> grades) {
-        var attempt = exerciseAttemptRepository.findById(attemptId).orElseThrow();
-        attempt.setPassedStageGrades(Map.copyOf(grades));
-        exerciseAttemptRepository.saveAndFlush(attempt);
+    @Transactional(readOnly = true)
+    public @Nullable Float findGradeByQuestionId(long questionId) {
+        return exerciseAttemptRepository.findGradeByQuestionId(questionId);
     }
 
     @Transactional(readOnly = true)
@@ -191,17 +189,21 @@ public class ExerciseAttemptDataRepository {
                 AttemptStatus.INCOMPLETE, null, List.of());
     }
 
-    /**
-     * Отметить попытку завершённой пользователем.
-     */
     @Transactional
-    public boolean finishIfIncomplete(long attemptId) {
+    public boolean saveProgress(long attemptId, float grade, @NotNull Map<Integer, Float> passedStageGrades,
+                                boolean finished) {
         var attempt = exerciseAttemptRepository.findById(attemptId)
                 .orElseThrow(() -> new NoSuchElementException("Exercise attempt " + attemptId + " not found"));
         if (attempt.getAttemptStatus() != AttemptStatus.INCOMPLETE) {
             return false;
         }
-        attempt.setAttemptStatus(AttemptStatus.COMPLETED_BY_USER);
+        attempt.setGrade(grade);
+        if (!passedStageGrades.equals(attempt.getPassedStageGrades())) {
+            attempt.setPassedStageGrades(Map.copyOf(passedStageGrades));
+        }
+        if (finished) {
+            attempt.setAttemptStatus(AttemptStatus.COMPLETED_BY_USER);
+        }
         exerciseAttemptRepository.saveAndFlush(attempt);
         return true;
     }
@@ -212,12 +214,6 @@ public class ExerciseAttemptDataRepository {
                 .map(gradePassbackTargetMapper::map);
     }
 
-    /** Итоговая оценка попытки; 0, если оценивать нечего. */
-    @Transactional(readOnly = true)
-    public double getFinalGrade(long attemptId) {
-        return exerciseAttemptRepository.calculateFinalGrade(attemptId).orElse(0.0);
-    }
-
     /** Вопросы попытки в строку не входят и приходят отдельным запросом. */
     private @NotNull AttemptSummaryData toSummaryData(@NotNull AttemptSummaryRow row) {
         return new AttemptSummaryData(
@@ -226,7 +222,7 @@ public class ExerciseAttemptDataRepository {
                 row.getExerciseId(),
                 row.getCourseId(),
                 row.getStatus(),
-                row.getStatus() == AttemptStatus.INCOMPLETE ? null : (float) getFinalGrade(row.getAttemptId()),
+                row.getGrade(),
                 exerciseAttemptRepository.findNonSupplementaryQuestionIds(row.getAttemptId()));
     }
 

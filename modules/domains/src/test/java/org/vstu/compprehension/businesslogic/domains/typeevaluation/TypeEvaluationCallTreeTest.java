@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationTreeFixture.Verdict;
 
 import java.util.Set;
 
@@ -38,9 +37,12 @@ class TypeEvaluationCallTreeTest {
             "py_str_call,   t_int,          t_str",
             "py_str_call,   t_list_int,     t_str",
     })
-    void answerByCallRuleIsCorrect(String function, String argument, String answer) {
+    void answerByCallRuleIsCorrect(@NotNull String function, @NotNull String argument, @NotNull String answer) {
+        // Arrange.
+        var situation = buildFunctionCall(function, argument, answer);
+
         // Act.
-        var verdict = judgeCall(function, argument, answer);
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.CORRECT, verdict.result());
@@ -50,8 +52,11 @@ class TypeEvaluationCallTreeTest {
     /** Функция ввода возвращает строку. */
     @Test
     void inputGivesText() {
+        // Arrange.
+        var situation = buildInputCall("t_str");
+
         // Act.
-        var verdict = judgeInput("t_str");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.CORRECT, verdict.result());
@@ -61,9 +66,12 @@ class TypeEvaluationCallTreeTest {
     /** Числовой ответ на вызов функции ввода объясняется тем, что студент ждёт от неё число. */
     @ParameterizedTest
     @ValueSource(strings = {"t_int", "t_float"})
-    void numericAnswerForInputIsInputReturnsNumber(String answer) {
+    void numericAnswerForInputIsInputReturnsNumber(@NotNull String answer) {
+        // Arrange.
+        var situation = buildInputCall(answer);
+
         // Act.
-        var verdict = judgeInput(answer);
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -71,23 +79,34 @@ class TypeEvaluationCallTreeTest {
         assertEquals(Set.of("call_fixed_result"), verdict.skills());
     }
 
-    /** Тип коллекции в ответе на длину объясняется тем, что студент сохранил тип аргумента. */
-    @Test
-    void argumentTypeForLengthIsArgumentType() {
+    /** Студент переносит тип аргумента на результат функции. */
+    @ParameterizedTest
+    @CsvSource({
+            "py_len,      t_list_int, length_applicability",
+            "py_int_call, t_float,    conversion_applicability",
+            "py_str_call, t_int,      call_fixed_result",
+    })
+    void argumentTypeMistakenForResult(@NotNull String function, @NotNull String argument, @NotNull String skill) {
+        // Arrange.
+        var situation = buildFunctionCall(function, argument, argument);
+
         // Act.
-        var verdict = judgeCall("py_len", "t_list_int", "t_list_int");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
         assertEquals(Set.of(ARGUMENT_TYPE), verdict.hypotheses());
-        assertEquals(Set.of(LENGTH_SKILL), verdict.skills());
+        assertEquals(Set.of(skill), verdict.skills());
     }
 
     /** Ответ int на длину числа объясняется и верой в то, что длина есть у всего, и типом аргумента. */
     @Test
     void integerForLengthOfNumberHasTwoHypotheses() {
+        // Arrange.
+        var situation = buildFunctionCall("py_len", "t_int", "t_int");
+
         // Act.
-        var verdict = judgeCall("py_len", "t_int", "t_int");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -95,40 +114,19 @@ class TypeEvaluationCallTreeTest {
         assertEquals(Set.of(LENGTH_SKILL), verdict.skills());
     }
 
-    /** Ответ float на преобразование float в int объясняется тем, что студент считает, что преобразование сохраняет тип. */
-    @Test
-    void argumentTypeForConversionIsArgumentType() {
-        // Act.
-        var verdict = judgeCall("py_int_call", "t_float", "t_float");
-
-        // Assert.
-        assertEquals(BranchResult.ERROR, verdict.result());
-        assertEquals(Set.of(ARGUMENT_TYPE), verdict.hypotheses());
-        assertEquals(Set.of(CONVERSION_SKILL), verdict.skills());
-    }
-
     /** Ответ int на преобразование списка в число объясняется тем, что студент считает преобразование возможным. */
     @Test
     void integerForConversionOfListIsInapplicableCall() {
+        // Arrange.
+        var situation = buildFunctionCall("py_int_call", "t_list_int", "t_int");
+
         // Act.
-        var verdict = judgeCall("py_int_call", "t_list_int", "t_int");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
         assertEquals(Set.of(INAPPLICABLE_GIVES_RESULT), verdict.hypotheses());
         assertEquals(Set.of(CONVERSION_SKILL), verdict.skills());
-    }
-
-    /** Тип аргумента в ответе на преобразование в строку объясняется тем, что студент сохранил тип аргумента. */
-    @Test
-    void argumentTypeForTextConversionIsArgumentType() {
-        // Act.
-        var verdict = judgeCall("py_str_call", "t_int", "t_int");
-
-        // Assert.
-        assertEquals(BranchResult.ERROR, verdict.result());
-        assertEquals(Set.of(ARGUMENT_TYPE), verdict.hypotheses());
-        assertEquals(Set.of("call_fixed_result"), verdict.skills());
     }
 
     /** Ответ «ошибка» на допустимый вызов объясняется тем, что студент счёл функцию неприменимой к аргументу. */
@@ -138,9 +136,12 @@ class TypeEvaluationCallTreeTest {
             "py_len,      t_list_int, length_applicability",
             "py_int_call, t_str,      conversion_applicability",
     })
-    void errorForApplicableCallIsInapplicableAssumed(String function, String argumentType, String skill) {
+    void errorForApplicableCallIsInapplicableAssumed(@NotNull String function, @NotNull String argumentType, @NotNull String skill) {
+        // Arrange.
+        var situation = buildFunctionCall(function, argumentType, "t_error");
+
         // Act.
-        var verdict = judgeCall(function, argumentType, "t_error");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -148,19 +149,19 @@ class TypeEvaluationCallTreeTest {
         assertEquals(Set.of(skill), verdict.skills());
     }
 
-    private static @NotNull Verdict judgeCall(@NotNull String function, @NotNull String argumentType,
-                                              @NotNull String answerType) {
-        return judgeSituation(TYPES + """
+    private static @NotNull String buildFunctionCall(@NotNull String function, @NotNull String argumentType,
+                                                     @NotNull String answerType) {
+        return TYPES + """
                 obj x : Variable { hasType(%s); }
                 var E = obj op : %s { hasOperand<OperandPlacement:left>(x); }
                 var T = %s
-                """.formatted(argumentType, function, answerType));
+                """.formatted(argumentType, function, answerType);
     }
 
-    private static @NotNull Verdict judgeInput(@NotNull String answerType) {
-        return judgeSituation(TYPES + """
+    private static @NotNull String buildInputCall(@NotNull String answerType) {
+        return TYPES + """
                 var E = obj op : py_input {}
                 var T = %s
-                """.formatted(answerType));
+                """.formatted(answerType);
     }
 }

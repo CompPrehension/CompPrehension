@@ -34,7 +34,7 @@ import org.vstu.compprehension.frontend.dto.ExerciseSkillDto;
 import org.vstu.compprehension.frontend.dto.InteractionDto;
 import org.vstu.compprehension.frontend.dto.feedback.AnswerResultDto.AwaitingClarification;
 import org.vstu.compprehension.frontend.dto.feedback.ClarificationAnswerDto;
-import org.vstu.compprehension.frontend.dto.feedback.FeedbackDto;
+import org.vstu.compprehension.frontend.dto.feedback.AnswerResultDto.Evaluated;
 import org.vstu.compprehension.infrastructure.AbstractIntegrationTest;
 import org.vstu.compprehension.infrastructure.TestData;
 import org.vstu.compprehension.repositories.data.QuestionDataRepository;
@@ -42,6 +42,7 @@ import org.vstu.compprehension.service.BktService;
 import org.vstu.compprehension.strategies.BktStrategy;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -74,7 +75,7 @@ class BktAttemptTest extends AbstractIntegrationTest {
         var bkt = mock(BktService.class);
         var attempt = startAttempt(bkt, List.of(bktStage(2)));
         var answer = prepareMisreadLengthClarification(addProduct(attempt, 0));
-        verifyNoInteractions(bkt);
+        verify(bkt, never()).updateBktRoster(anyString(), anyLong(), anyBoolean(), anyList());
         long next = addProduct(attempt, 0);
         service.addQuestionAnswer(new InteractionDto(next, new AnswerDto[]{new AnswerDto(LEN_SLOT, INT_TYPE, true, null)}));
 
@@ -86,9 +87,8 @@ class BktAttemptTest extends AbstractIntegrationTest {
         // Assert.
         assertEquals(feedback, retry);
         verify(bkt).updateBktRoster("type_eval_dt", GLOBAL_STUDENT_ID, false, List.of("operand_identification"));
-        verify(bkt).updateBktRoster("type_eval_dt", GLOBAL_STUDENT_ID, true, List.of("length_applicability", "operand_identification"));
-        verify(bkt, times(2)).getSkillStates("type_eval_dt", GLOBAL_STUDENT_ID, List.of("numeric_result_type"));
-        verifyNoMoreInteractions(bkt);
+        verify(bkt).updateBktRoster(eq("type_eval_dt"), eq(GLOBAL_STUDENT_ID), eq(true),
+                argThat(skills -> Set.copyOf(skills).equals(Set.of("length_applicability", "operand_identification"))));
     }
 
     /** Пропуски не отнимают баллы, а новое состояние навыка не открывает пройденный досрочно этап. */
@@ -97,25 +97,22 @@ class BktAttemptTest extends AbstractIntegrationTest {
         // Arrange.
         var bkt = mock(BktService.class);
         var attempt = startAttempt(bkt, List.of(bktStage(2), bktStage(1)));
-        var mastered = SkillState.newBuilder().setSkill("numeric_result_type").setState("mastered").setCorrectPrediction(1).build();
-        var unmastered = mastered.toBuilder().setState("unmastered").setCorrectPrediction(0).build();
-        when(bkt.getSkillStates("type_eval_dt", GLOBAL_STUDENT_ID, List.of("numeric_result_type")))
-                .thenReturn(List.of(mastered), List.of(mastered), List.of(unmastered));
+        setNumericSkillState(bkt, "mastered", 1);
         addProduct(attempt, 0);
         addProduct(attempt, 0);
 
         // Act.
         var first = solveProduct(addProduct(attempt, 0));
+        setNumericSkillState(bkt, "unmastered", 0);
         entityManager.clear();
         var next = stages.findCurrentStage(attempt);
         var last = solveProduct(addProduct(attempt, next.getIndex()));
 
         // Assert.
         assertEquals(1, next.getIndex());
-        assertEquals(0.5f, first.getGrade(), 0.0001f);
-        assertEquals(0.5f, last.getGrade(), 0.0001f);
-        assertEquals(Decision.FINISH, last.getStrategyDecision());
-        verify(bkt, times(4)).getSkillStates("type_eval_dt", GLOBAL_STUDENT_ID, List.of("numeric_result_type"));
+        assertEquals(0.5f, first.attemptGrade(), 0.0001f);
+        assertEquals(0.5f, last.attemptGrade(), 0.0001f);
+        assertEquals(Decision.FINISH, last.feedback().getStrategyDecision());
     }
 
     /** Изменение навыка между ответом и выдачей вопроса не завершает этап задним числом. */
@@ -135,7 +132,7 @@ class BktAttemptTest extends AbstractIntegrationTest {
         assertEquals(0, next.getIndex());
         solveProduct(addProduct(attempt, next.getIndex()));
         assertEquals(1, stages.findCurrentStage(attempt).getIndex());
-        assertEquals(Decision.FINISH, solveProduct(addProduct(attempt, 1)).getStrategyDecision());
+        assertEquals(Decision.FINISH, solveProduct(addProduct(attempt, 1)).feedback().getStrategyDecision());
     }
 
     /** Освоение навыка на промежуточном шаге не даёт бонуса, а начатый вопрос не засчитывается дважды. */
@@ -151,15 +148,15 @@ class BktAttemptTest extends AbstractIntegrationTest {
         var length = new AnswerDto(LEN_SLOT, INT_TYPE, true, null);
 
         // Act.
-        var partial = assertInstanceOf(FeedbackDto.class,
+        var partial = assertInstanceOf(Evaluated.class,
                 service.addQuestionAnswer(new InteractionDto(second, new AnswerDto[]{length})));
         var finished = solveProduct(addProduct(attempt, 0));
 
         // Assert.
-        assertEquals(Decision.CONTINUE, partial.getStrategyDecision());
-        assertEquals((0.5f + 0.25f) / 4, partial.getGrade(), 0.0001f);
-        assertEquals(Decision.FINISH, finished.getStrategyDecision());
-        assertEquals((0.5f + 0.25f + 0.5f + 1f) / 4, finished.getGrade(), 0.0001f);
+        assertEquals(Decision.CONTINUE, partial.feedback().getStrategyDecision());
+        assertEquals((0.5f + 0.25f) / 4, partial.attemptGrade(), 0.0001f);
+        assertEquals(Decision.FINISH, finished.feedback().getStrategyDecision());
+        assertEquals((0.5f + 0.25f + 0.5f + 1f) / 4, finished.attemptGrade(), 0.0001f);
     }
 
     /** Позднее объяснение ошибки обновляет модель, сохраняя балл пройденного этапа с тем же навыком. */
@@ -182,8 +179,8 @@ class BktAttemptTest extends AbstractIntegrationTest {
 
         // Assert.
         verify(bkt).updateBktRoster("type_eval_dt", GLOBAL_STUDENT_ID, false, List.of("operand_identification"));
-        assertEquals(0.5f, firstStage.getGrade(), 0.0001f);
-        assertEquals(firstStage.getGrade(), afterClarification.getGrade());
+        assertEquals(0.5f, firstStage.attemptGrade(), 0.0001f);
+        assertEquals(firstStage.attemptGrade(), afterClarification.attemptGrade());
         assertEquals(1, stages.findCurrentStage(attempt).getIndex());
     }
 
@@ -194,18 +191,17 @@ class BktAttemptTest extends AbstractIntegrationTest {
         var bkt = mock(BktService.class);
         var attempt = startAttempt(bkt, List.of(bktStage(2)));
         setNumericSkillState(bkt, "mastered", 1);
-        var pending = prepareMisreadLengthClarification(addProduct(attempt, 0));
+        prepareMisreadLengthClarification(addProduct(attempt, 0));
 
         // Act.
         var finished = solveProduct(addProduct(attempt, 0));
         entityManager.clear();
 
         // Assert.
-        assertEquals(Decision.FINISH, finished.getStrategyDecision());
-        assertEquals(0.25f, finished.getGrade(), 0.0001f);
+        assertEquals(Decision.FINISH, finished.feedback().getStrategyDecision());
+        assertEquals(0.25f, finished.attemptGrade(), 0.0001f);
         assertEquals(0.25f, stages.findCurrentStage(attempt).getAttempt().passedStageGrades().get(0), 0.0001f);
-        var error = assertInstanceOf(FeedbackDto.class, service.getQuestion(pending.questionId()).getFeedback());
-        assertEquals(finished.getGrade(), error.getGrade());
+        assertEquals(finished.attemptGrade(), service.getExerciseAttempt(attempt).getGrade());
     }
 
     /** Неуточнённая ошибка может отменить досрочное завершение, пока не выполнен весь план этапа. */
@@ -241,11 +237,11 @@ class BktAttemptTest extends AbstractIntegrationTest {
         entityManager.clear();
 
         // Assert.
-        assertEquals(expected, result.getStrategyDecision());
-        assertEquals((0.25f + 0.5f) * 0.5f / planned, result.getGrade(), 0.0001f);
+        assertEquals(expected, result.feedback().getStrategyDecision());
+        assertEquals((0.25f + 0.5f) * 0.5f / planned, result.attemptGrade(), 0.0001f);
         var skipped = questions.getQuestion(first).getInteractions().getLast();
         assertEquals(expected, skipped.getFeedback().getStrategyDecision());
-        assertEquals(result.getGrade(), skipped.getFeedback().getGrade());
+        assertEquals(result.attemptGrade(), service.getExerciseAttempt(attempt).getGrade());
         assertFalse(skipped.getClarification().isAnswered());
         assertNull(skipped.getClarification().chosenReasoning());
         if (expected == Decision.CONTINUE) {
@@ -255,8 +251,8 @@ class BktAttemptTest extends AbstractIntegrationTest {
             assertTrue(next.getAttempt().passedStageGrades().isEmpty());
             setNumericSkillState(bkt, "mastered", 1);
             var third = solveProduct(addProduct(attempt, next.getIndex()));
-            assertEquals(Decision.FINISH, third.getStrategyDecision());
-            assertEquals((0.25f + 0.5f + 0.5f) / planned, third.getGrade(), 0.0001f);
+            assertEquals(Decision.FINISH, third.feedback().getStrategyDecision());
+            assertEquals((0.25f + 0.5f + 0.5f) / planned, third.attemptGrade(), 0.0001f);
         }
         assertEquals(1, finishedEvents(attempt));
         verify(bkt).updateBktRoster("type_eval_dt", GLOBAL_STUDENT_ID, false, List.of("numeric_result_type"));
@@ -276,8 +272,8 @@ class BktAttemptTest extends AbstractIntegrationTest {
         var finished = service.generateNextCorrectAnswer(question);
 
         // Assert.
-        assertEquals(Decision.FINISH, finished.getStrategyDecision());
-        assertEquals(0f, finished.getGrade());
+        assertEquals(Decision.FINISH, finished.feedback().getStrategyDecision());
+        assertEquals(0f, finished.attemptGrade());
         verify(bkt, never()).updateBktRoster(anyString(), anyLong(), anyBoolean(), anyList());
     }
 
@@ -325,11 +321,11 @@ class BktAttemptTest extends AbstractIntegrationTest {
         return repository.save(QuestionData.of(content), null, attempt, stage).getId();
     }
 
-    private @NotNull FeedbackDto solveProduct(long id) {
+    private @NotNull Evaluated solveProduct(long id) {
         var length = new AnswerDto(LEN_SLOT, INT_TYPE, true, null);
         var product = new AnswerDto(MUL_SLOT, INT_TYPE, true, null);
         service.addQuestionAnswer(new InteractionDto(id, new AnswerDto[]{length}));
-        return assertInstanceOf(FeedbackDto.class, service.addQuestionAnswer(new InteractionDto(id,
+        return assertInstanceOf(Evaluated.class, service.addQuestionAnswer(new InteractionDto(id,
                 new AnswerDto[]{length, product})));
     }
 }

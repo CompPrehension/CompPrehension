@@ -7,14 +7,13 @@ import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.Nullable;
 import org.vstu.compprehension.enums.Decision;
 
-/** Оценка и остаток шагов по итогам взаимодействия. */
+/** Остаток шагов и решение стратегии после взаимодействия. */
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class FeedbackData {
     private Long id;
-    private float grade;
     private int interactionsLeft;
     private @Nullable Decision strategyDecision;
 }

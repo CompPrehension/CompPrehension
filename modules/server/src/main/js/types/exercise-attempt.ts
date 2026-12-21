@@ -5,7 +5,7 @@ export const TExerciseAttempt = io.type({
     attemptId: io.number,
     exerciseId: io.number,
     questionIds: io.array(io.number),
-    finalGrade: io.union([io.number, io.null, io.undefined]),
+    grade: io.union([io.number, io.null]),
     status: io.keyof({ INCOMPLETE: null, COMPLETED_BY_USER: null, COMPLETED_BY_SYSTEM: null }),
 }, 'ExerciseAttempt');
 export type ExerciseAttempt = io.TypeOf<typeof TExerciseAttempt>;

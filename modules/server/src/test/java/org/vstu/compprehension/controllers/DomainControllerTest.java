@@ -13,6 +13,7 @@ import org.vstu.compprehension.services.QuestionDataService;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -37,7 +38,8 @@ class DomainControllerTest extends AbstractAuthorizationTest {
         var unchanged = mockMvc.perform(get(url).header(HttpHeaders.IF_NONE_MATCH, tag));
 
         // Assert.
-        assertFalse(stored.contains("<style>"));
+        assertTrue(stored.contains("class=\"comp-ph-typed-expr\""));
+        assertFalse(stored.contains("<style"));
         assertEquals("<link rel=\"stylesheet\" href=\"" + url + "\">" + stored, question.getText());
         changed.andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith("text/css"))

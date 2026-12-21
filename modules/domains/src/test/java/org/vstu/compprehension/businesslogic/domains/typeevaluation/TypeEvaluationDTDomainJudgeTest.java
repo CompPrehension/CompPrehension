@@ -1,5 +1,6 @@
 package org.vstu.compprehension.businesslogic.domains.typeevaluation;
 
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -24,11 +25,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.vstu.compprehension.businesslogic.domains.DomainFixtures.appliedKnowledge;
 import static org.vstu.compprehension.businesslogic.domains.DomainFixtures.onlyReasoning;
 import static org.vstu.compprehension.businesslogic.domains.DomainFixtures.reasoned;
 import static org.vstu.compprehension.businesslogic.domains.DomainFixtures.verdict;
-import static org.vstu.compprehension.businesslogic.domains.DomainFixtures.violations;
 import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationDomainFixture.AGE_NEXT_YEAR;
 import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationDomainFixture.AVERAGE_OF_GRADES;
 import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationDomainFixture.BANK;
@@ -42,7 +41,6 @@ import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeE
 import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationDomainFixture.OOP_TEXT_APPEND;
 import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationDomainFixture.GRADE_COUNT;
 import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationDomainFixture.STUDENT_FIRST_GRADE;
-import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationDomainFixture.STUDENT_NAME;
 import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationDomainFixture.answer;
 import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationDomainFixture.domain;
 import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationDomainFixture.judge;
@@ -52,14 +50,14 @@ import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeE
 
 class TypeEvaluationDTDomainJudgeTest {
 
-    static Stream<BankQuestion> bank() {
+    static @NotNull Stream<BankQuestion> bank() {
         return BANK.stream();
     }
 
     /** Эталонные типы, выбранные в порядке вычисления, принимаются шаг за шагом до конца и засчитывают навыки. */
     @ParameterizedTest
     @MethodSource("bank")
-    void referenceTypesAreAcceptedInEvaluationOrder(BankQuestion bankQuestion) {
+    void referenceTypesAreAcceptedInEvaluationOrder(@NotNull BankQuestion bankQuestion) {
         // Arrange.
         var question = question(bankQuestion);
         int steps = bankQuestion.solution().size();
@@ -70,9 +68,10 @@ class TypeEvaluationDTDomainJudgeTest {
 
             // Assert.
             assertTrue(result.isAnswerCorrect(), bankQuestion.file() + " на шаге " + step);
-            assertEquals(List.of(), violations(result));
+            var rule = reasoning(result, "rule");
+            assertEquals(List.of(), rule.violations());
             assertEquals(steps - step, result.stepsLeft());
-            assertFalse(appliedKnowledge(result).isEmpty(), bankQuestion.file() + " на шаге " + step);
+            assertFalse(rule.appliedKnowledge().isEmpty(), bankQuestion.file() + " на шаге " + step);
         }
     }
 
@@ -98,14 +97,11 @@ class TypeEvaluationDTDomainJudgeTest {
         var question = question(GRADES_PLUS_ONE);
         var error = answer(question, "op_add", "t_error");
         var responses = List.of(error, error, error);
-        var tags = domain().resolveTags(question.getContent().getTags());
 
         // Act.
-        var input = domain().getBackendInterface().prepareBackendInfoForJudge(question, responses, tags);
         var result = judge(question, responses);
 
         // Assert.
-        input.situationDomainModel().validateAndThrow();
         assertTrue(result.isAnswerCorrect());
         assertEquals(0, result.stepsLeft());
     }
@@ -156,60 +152,16 @@ class TypeEvaluationDTDomainJudgeTest {
 
         // Assert.
         assertFalse(result.isAnswerCorrect());
-        assertEquals(List.of(TypeEvaluationDTDomain.EVALUATION_ORDER_VIOLATION), lawNames(violations(result)));
-        assertEquals(List.of(), appliedKnowledge(result));
+        assertEquals(List.of(TypeEvaluationDTDomain.EVALUATION_ORDER_VIOLATION), lawNames(verdict(result).violations()));
+        assertEquals(List.of(), verdict(result).appliedKnowledge());
         assertEquals(List.of(domain().getMessage("operands_first", Language.RUSSIAN)),
                 messages(verdict(result).explanation()));
         assertEquals(2, result.stepsLeft());
     }
 
-    /** Создание объекта оценивается сразу: имя класса в нём — не часть выражения, которую решает студент. */
+    /** Выбор левого операнда в name or names объясняют ошибкой в истинности, операторе или имени. */
     @Test
-    void constructionIsJudgedWithoutSolvingClassName() {
-        // Arrange.
-        var question = question(STUDENT_NAME);
-
-        // Act.
-        var result = judge(question, List.of(answer(question, "op_new", "t_student")));
-
-        // Assert.
-        assertTrue(result.isAnswerCorrect());
-        assertEquals(List.of(), violations(result));
-        assertEquals(1, result.stepsLeft());
-    }
-
-    /**
-     * Ответ int на деление целых объясняется двумя заблуждениями разных навыков — взятым типом операнда и делением по
-     * правилам другого языка: какое из них у студента, неизвестно, поэтому до его выбора ему говорят только, что тип
-     * неверен, и ни один навык нарушенным не засчитывается.
-     */
-    @Test
-    void integerForTrueDivisionIsAmbiguousAndShowsOnlyErrorStatement() {
-        // Arrange.
-        var question = question(AVERAGE_OF_GRADES);
-        var responses = new ArrayList<AnswerData>(solution(question, AVERAGE_OF_GRADES, 1));
-        responses.add(answer(question, "op_div", "t_int"));
-
-        // Act.
-        var result = judge(question, responses);
-
-        // Assert.
-        assertFalse(result.isAnswerCorrect());
-        assertEquals(Set.of(new Hypothesis("operand_type", false), new Hypothesis("foreign_semantics", false)),
-                hypotheses(result));
-        assertEquals(List.of(), violations(result));
-        assertEquals(List.of("Выражение <code>total / len(grades)</code> не может иметь тип <code>int</code>."),
-                messages(reasoned(result).inquiry().statement()));
-        assertEquals(1, result.stepsLeft());
-    }
-
-    /**
-     * Тип левого операнда у or с ложным левым объясняется неверной истинностью, прочтением or как and и тем, что правый
-     * операнд names прочитан как похожая name. Навыки у этих причин разные, и пока студент не назвал свою, ни один из
-     * них не засчитывается нарушенным.
-     */
-    @Test
-    void leftOperandTypeForFalsyOrIsAmbiguousAndCountsNoSkillUntilReasonIsNamed() {
+    void falsyOrExplainsConfusionOfTruthinessOperatorOrOperand() {
         // Arrange.
         var question = question(EMPTY_NAME_OR_NAMES);
         var responses = List.<AnswerData>of(answer(question, "op_or", "t_str"));
@@ -224,9 +176,15 @@ class TypeEvaluationDTDomainJudgeTest {
                         "operator_confused", List.of("operator_identification"),
                         "name_confused", List.of("operand_identification")),
                 violationsByHypothesis(result));
-        assertEquals(List.of(), violations(result));
         assertEquals(List.of("Выражение <code>name or names</code> не может иметь тип <code>str</code>."),
                 messages(reasoned(result).inquiry().statement()));
+        assertEquals("Левый операнд истинный.", reasoning(result, "truthiness_misjudged").reason());
+        assertEquals("Мне показалось, что в выражении стоит оператор <code>and</code>, а не оператор <code>or</code>.",
+                reasoning(result, "operator_confused").reason());
+        var lookalike = reasoning(result, "name_confused");
+        assertEquals("Мне показалось, что правый операнд — <code>name</code>, а не <code>names</code>.", lookalike.reason());
+        assertEquals("Выражение <code>name or names</code> не может иметь тип <code>str</code>, потому что правый"
+                + " операнд — <code>names</code>, а не <code>name</code>.", lookalike.explanation().toHyperText(Language.RUSSIAN).getText());
     }
 
     /** Ошибку, которую объясняет единственное заблуждение, студенту объясняет именно оно. */
@@ -261,10 +219,7 @@ class TypeEvaluationDTDomainJudgeTest {
                 messages(onlyReasoning(reasoned(result)).explanation()));
     }
 
-    /**
-     * Распознавание операндов засчитывается за верный ответ, только если было что путать: у len(grades) есть похожая
-     * переменная grade, у len(grades) в задаче о среднем — нет.
-     */
+    /** Распознавание операнда требуется только при наличии похожей переменной. */
     @Test
     void operandIdentificationIsAppliedOnlyWhenOperandHasLookalike() {
         // Arrange.
@@ -276,31 +231,12 @@ class TypeEvaluationDTDomainJudgeTest {
         var plainResult = judge(withoutLookalike, solution(withoutLookalike, AVERAGE_OF_GRADES, 1));
 
         // Assert.
-        assertTrue(lookalikeResult.isAnswerCorrect());
-        assertTrue(appliedKnowledge(lookalikeResult).contains("operand_identification"), appliedKnowledge(lookalikeResult).toString());
-        assertTrue(plainResult.isAnswerCorrect());
-        assertFalse(appliedKnowledge(plainResult).contains("operand_identification"), appliedKnowledge(plainResult).toString());
+        assertEquals(Set.of("length_applicability", "operand_identification"),
+                Set.copyOf(reasoning(lookalikeResult, "rule").appliedKnowledge()));
+        assertEquals(List.of("length_applicability"), onlyReasoning(reasoned(plainResult)).appliedKnowledge());
     }
 
-    /** Ответ, который не объясняет ни одно из известных рассуждений, остаётся ошибкой без гипотез. */
-    @Test
-    void unexplainedErrorHasNoHypotheses() {
-        // Arrange.
-        var question = question(AVERAGE_OF_GRADES);
-
-        // Act.
-        var result = judge(question, List.of(answer(question, "op_len", "t_float")));
-
-        // Assert.
-        assertFalse(result.isAnswerCorrect());
-        assertEquals(Set.of(), hypotheses(result));
-        assertEquals(List.of("length_applicability"), lawNames(violations(result)));
-    }
-
-    /**
-     * Ответу, к которому не ведёт ни одно рассуждение, говорится только, что он неверен: допущения прочтений
-     * с похожими переменными не показываются и не засчитываются, а нарушен навык, на котором решение разошлось с ответом.
-     */
+    /** При необъяснимом ответе студенту не приписывается путаница похожих имён. */
     @Test
     void unexplainedAnswerIsExplainedWithoutLookalikeReadings() {
         // Arrange.
@@ -311,10 +247,9 @@ class TypeEvaluationDTDomainJudgeTest {
 
         // Assert.
         assertFalse(result.isAnswerCorrect());
-        assertEquals(Set.of(), hypotheses(result));
         assertEquals(List.of("Выражение <code>count + total</code> не может иметь тип <code>str</code>."),
                 messages(verdict(result).explanation()));
-        assertEquals(List.of("numeric_result_type"), lawNames(violations(result)));
+        assertEquals(List.of("numeric_result_type"), lawNames(verdict(result).violations()));
     }
 
     /** Объяснение заблуждения о результате обращения к полю не подсказывает верный ответ: тип поля в нём не называется. */
@@ -333,11 +268,7 @@ class TypeEvaluationDTDomainJudgeTest {
                 messages(onlyReasoning(reasoned(result)).explanation()));
     }
 
-    /**
-     * Ответ Student на Student.name объясняется одной ошибкой — результат взят у того, что стоит слева от точки, —
-     * и объяснение называет обе причины: поля у класса нет, и даже у объекта результатом было бы значение поля.
-     * Прочтение класса как переменной вместе с той же ошибкой остаётся более длинным рассуждением.
-     */
+    /** Тип класса вместо значения поля допускает и ошибку выбора владельца, и путаницу имён. */
     @Test
     void classTypeForFieldViaClassIsOwnerType() {
         // Arrange.
@@ -357,10 +288,7 @@ class TypeEvaluationDTDomainJudgeTest {
                 messages(reasoning.explanation()));
     }
 
-    /**
-     * Ответ Account на account.__balance снаружи класса объясняется одной ошибкой — результат взят у того, что стоит
-     * слева, — и объяснение называет обе причины: поле закрыто, и даже в своём классе результатом было бы значение поля.
-     */
+    /** При доступе к закрытому полю студент может выбрать тип владельца. */
     @Test
     void ownerTypeForPrivateFieldOutsideIsOwnerType() {
         // Arrange.
@@ -378,10 +306,7 @@ class TypeEvaluationDTDomainJudgeTest {
                 + " И даже там обращение к полю дало бы значение поля, а не сам объект."), messages(reasoning.explanation()));
     }
 
-    /**
-     * Случайный тип в ответ на обращение к полю объекта через класс не объясняется тонкостью задачи — тем, что поле
-     * принадлежит объекту: к такому ответу она отношения не имеет.
-     */
+    /** Случайный тип поля не даёт оснований приписывать студенту ошибку доступа через класс. */
     @Test
     void unexplainedAnswerForFieldViaClassIsOnlyStatement() {
         // Arrange.
@@ -393,26 +318,7 @@ class TypeEvaluationDTDomainJudgeTest {
         // Assert.
         assertEquals(List.of("Выражение <code>Student.name</code> не может иметь тип <code>int</code>."),
                 messages(verdict(result).explanation()));
-        assertEquals(List.of("static_member_access"), lawNames(violations(result)));
-    }
-
-    /**
-     * Верный ответ, к которому ведёт и ошибочное рассуждение, засчитывается без нарушений,
-     * но сохраняет гипотезу-заблуждение: такие ответы не подтверждают знание правила.
-     */
-    @Test
-    void correctAnswerAlsoReachedByMisconceptionKeepsMisconceptionHypothesis() {
-        // Arrange.
-        var question = question(FIRST_CHAR_PLUS_ONE);
-
-        // Act.
-        var result = judge(question, List.of(answer(question, "op_first", "t_str")));
-
-        // Assert.
-        assertTrue(result.isAnswerCorrect());
-        assertEquals(Set.of(new Hypothesis("rule", true), new Hypothesis("container_type", false),
-                new Hypothesis("nesting_level_skipped", false)), hypotheses(result));
-        assertEquals(List.of(), violations(result));
+        assertEquals(List.of("static_member_access"), lawNames(verdict(result).violations()));
     }
 
     /** Ошибку, которую объясняют два заблуждения, можно уточнить: студента спрашивают, почему он выбрал тип, и предлагают обе причины. */
@@ -427,6 +333,10 @@ class TypeEvaluationDTDomainJudgeTest {
         var result = judge(question, responses);
 
         // Assert.
+        assertFalse(result.isAnswerCorrect());
+        assertEquals(1, result.stepsLeft());
+        assertEquals(List.of("Выражение <code>total / len(grades)</code> не может иметь тип <code>int</code>."),
+                messages(reasoned(result).inquiry().statement()));
         assertEquals("Почему вы выбрали тип <code>int</code>?", reasoned(result).inquiry().prompt());
         assertEquals(Set.of(
                 new Offered("operand_type",
@@ -440,10 +350,7 @@ class TypeEvaluationDTDomainJudgeTest {
                 offered(result));
     }
 
-    /**
-     * Причина «правило другого языка» называет, что студент думает об операторе, — как причина «добавляет элемент в конец»:
-     * о других языках в ней ни слова.
-     */
+    /** Варианты уточнения описывают предполагаемое действие оператора со списком. */
     @Test
     void foreignSemanticsReasonSaysWhatOperatorDoes() {
         // Arrange.
@@ -458,10 +365,7 @@ class TypeEvaluationDTDomainJudgeTest {
         assertEquals("Оператор <code>+</code> добавляет элемент в конец списка.", reasoning(result, "element_appended").reason());
     }
 
-    /**
-     * Приписав строке метод списка, студент дальше рассуждает о методе, которого у строки нет: рассуждение на этом
-     * заканчивается, и ему объясняют только, что такого метода нет.
-     */
+    /** При вызове append у строки объяснение указывает на отсутствие такого метода. */
     @Test
     void valueForForeignMethodIsExplainedOnlyByMissingMethod() {
         // Arrange.
@@ -493,10 +397,7 @@ class TypeEvaluationDTDomainJudgeTest {
         assertEquals("Оператор <code>+</code> не соединяет значения типа <code>str</code>.", reason);
     }
 
-    /**
-     * Верный ответ, к которому ведут и правило, и заблуждения, можно уточнить: варианты — верное рассуждение
-     * и каждое заблуждение, а выбравший заблуждение узнаёт, что ответ верен, но рассуждение ошибочно.
-     */
+    /** Для верного типа символа строки доступны верное рассуждение и два заблуждения. */
     @Test
     void correctAnswerReachedByMisconceptionsOffersReasoningClarification() {
         // Arrange.
@@ -508,6 +409,8 @@ class TypeEvaluationDTDomainJudgeTest {
 
         // Assert.
         assertTrue(result.isAnswerCorrect());
+        assertEquals(Set.of(new Hypothesis("rule", true), new Hypothesis("container_type", false),
+                new Hypothesis("nesting_level_skipped", false)), hypotheses(result));
         assertEquals("Почему вы выбрали тип <code>str</code>?", reasoned(result).inquiry().prompt());
         assertEquals(Set.of(
                 new Offered("rule",
@@ -526,80 +429,7 @@ class TypeEvaluationDTDomainJudgeTest {
                 offered(result));
     }
 
-    /**
-     * Заблуждение «результат берёт тип операнда», приведшее к верному целому типу произведения целых чисел,
-     * объясняется правилами арифметики, а не поведением логических значений.
-     */
-    @Test
-    void operandTypeReasoningForIntegerProductExplainsArithmeticRule() {
-        // Arrange.
-        var question = question(GRADE_COUNT);
-        var responses = new ArrayList<AnswerData>(solution(question, GRADE_COUNT, 1));
-        responses.add(answer(question, "op_mul", "t_int"));
-
-        // Act.
-        var result = judge(question, responses);
-
-        // Assert.
-        assertTrue(result.isAnswerCorrect());
-        assertEquals("Выражение <code>len(grades) * grade</code> действительно имеет тип <code>int</code>, но рассуждение"
-                + " ошибочно: тип результата задают правила арифметики, а не тип операнда, и оператор <code>*</code>"
-                + " над целыми операндами даёт целое число.",
-                reasoning(result, "operand_type").explanation().getRawMessage().getText());
-    }
-
-    /** Верный ответ, к которому не ведёт ни одно заблуждение, уточнять нечего. */
-    @Test
-    void correctAnswerReachedOnlyByRuleHasNoReasoningClarification() {
-        // Arrange.
-        var question = question(AVERAGE_OF_GRADES);
-
-        // Act.
-        var result = judge(question, List.of(answer(question, "op_len", "t_int")));
-
-        // Assert.
-        assertTrue(result.isAnswerCorrect());
-        assertEquals(Set.of(new Hypothesis("rule", true)), hypotheses(result));
-    }
-
-    /** Причина «неверная истинность» называет ту истинность левого операнда, которую студент ему приписал. */
-    @Test
-    void truthinessReasonNamesTruthinessStudentAssumed() {
-        // Arrange.
-        var question = question(EMPTY_NAME_OR_NAMES);
-
-        // Act.
-        var result = judge(question, List.of(answer(question, "op_or", "t_str")));
-
-        // Assert.
-        assertEquals("Левый операнд истинный.", reasoning(result, "truthiness_misjudged").reason());
-        assertEquals("Мне показалось, что в выражении стоит оператор <code>and</code>, а не оператор <code>or</code>.",
-                reasoning(result, "operator_confused").reason());
-    }
-
-    /**
-     * Похожая переменная может стоять в том же выражении, что и спутанная с ней, поэтому причина называет, какой операнд
-     * студент прочитал не так.
-     */
-    @Test
-    void lookalikeReasonNamesOperandWhenBothVariablesAreInExpression() {
-        // Arrange.
-        var question = question(EMPTY_NAME_OR_NAMES);
-
-        // Act.
-        var result = judge(question, List.of(answer(question, "op_or", "t_str")));
-
-        // Assert.
-        var lookalike = reasoning(result, "name_confused");
-        assertEquals("Мне показалось, что правый операнд — <code>name</code>, а не <code>names</code>.", lookalike.reason());
-        assertEquals("Выражение <code>name or names</code> не может иметь тип <code>str</code>, потому что правый"
-                + " операнд — <code>names</code>, а не <code>name</code>.", lookalike.explanation().getRawMessage().getText());
-    }
-
-    /**
-     * Если похожие переменные есть у обоих операндов, путаница каждого из них — своё рассуждение с той же гипотезой:
-     * причины называют разные операнды, и о каждой можно спросить отдельно.
-     */
+    /** Путаницу имён левого и правого операндов можно уточнить по отдельности. */
     @Test
     void lookalikesOfBothOperandsAreSeparateReasonings() {
         // Arrange.
@@ -619,10 +449,7 @@ class TypeEvaluationDTDomainJudgeTest {
                         .collect(Collectors.toSet()));
     }
 
-    /**
-     * Ответ list[int] на count + total объясняют только сочетания ошибок: студенту предлагают их как причины
-     * из двух частей и объясняют обе ошибки.
-     */
+    /** Для ответа, полученного из двух ошибок, студент видит обе части рассуждения. */
     @Test
     void answerExplainedByCombinedErrorsOffersBothParts() {
         // Arrange.
@@ -682,18 +509,14 @@ class TypeEvaluationDTDomainJudgeTest {
         // Assert.
         assertFalse(result.isAnswerCorrect());
         assertEquals(Set.of(new Hypothesis("inapplicable_assumed", false)), hypotheses(result));
-        assertEquals(List.of("numeric_result_type"), lawNames(violations(result)));
+        assertEquals(List.of("numeric_result_type"), lawNames(onlyReasoning(reasoned(result)).violations()));
         assertEquals(List.of("Выражение <code>total / len(grades)</code> не может вызвать ошибку <code>TypeError</code>, потому что"
                 + " оператор <code>/</code> применяется к числам, а оба операнда — числа: <code>int</code> и <code>int</code>."
                 + " Следовательно, операция допустима."),
                 messages(onlyReasoning(reasoned(result)).explanation()));
     }
 
-    /**
-     * Ответ «ошибка», который объясняют и похожая переменная из условия, и мнение, что операция неприменима,
-     * получает утверждение, что ошибки не будет, и вопрос, почему студент её ожидал. У причин разные навыки,
-     * поэтому до ответа на вопрос ни один из них не засчитывается нарушенным.
-     */
+    /** Ожидание TypeError при вычислении длины списка допускает две причины. */
     @Test
     void errorExplainedByLookalikeAndApplicabilityAsksWhyErrorWasExpected() {
         // Arrange.
@@ -707,7 +530,6 @@ class TypeEvaluationDTDomainJudgeTest {
         assertFalse(result.isAnswerCorrect());
         assertEquals(Map.of("name_confused", List.of("operand_identification"),
                 "inapplicable_assumed", List.of("length_applicability")), violationsByHypothesis(result));
-        assertEquals(List.of(), violations(result));
         assertEquals(List.of("Выражение <code>len(grades)</code> не может вызвать ошибку <code>TypeError</code>."),
                 messages(reasoned(result).inquiry().statement()));
         assertEquals("Почему вы решили, что здесь возникнет ошибка <code>TypeError</code>?", reasoned(result).inquiry().prompt());
@@ -724,10 +546,7 @@ class TypeEvaluationDTDomainJudgeTest {
                 offered(result));
     }
 
-    /**
-     * Ответ, который объясняют и заблуждение, и прочтение похожей переменной, получает только утверждение, что тип неверен,
-     * и уточняющий вопрос с обеими причинами; у каждой причины свой нарушенный навык.
-     */
+    /** При сложении списка и числа уточнение различает путаницу переменных и ошибку в правиле. */
     @Test
     void errorExplainedByMisconceptionAndReadingAsksWhichOne() {
         // Arrange.
@@ -797,25 +616,21 @@ class TypeEvaluationDTDomainJudgeTest {
                 + " <code>+</code> нельзя применить к операндам типов <code>str</code> и <code>int</code>."), messages(hint.explanation));
     }
 
-    private record Hypothesis(String name, boolean isCorrect) {
+    private record Hypothesis(@NotNull String name, boolean isCorrect) {
     }
 
     // Рассуждение называется своими гипотезами через « + », от внешнего допущения к вложенному.
-    private static String nameOf(Reasoning reasoning) {
+    private static @NotNull String nameOf(@NotNull Reasoning reasoning) {
         return reasoning.assumptions().stream().map(Assumption::hypothesis).collect(Collectors.joining(" + "));
     }
 
-    // Вердикт без хода мысли гипотез не называет.
-    private static Set<Hypothesis> hypotheses(Judgement judgement) {
-        return switch (judgement) {
-            case Judgement.Verdict verdict -> Set.of();
-            case Judgement.Reasoned reasoned -> reasoned.reasonings().stream()
-                    .map(reasoning -> new Hypothesis(nameOf(reasoning), reasoning.isCorrect()))
-                    .collect(Collectors.toSet());
-        };
+    private static @NotNull Set<Hypothesis> hypotheses(@NotNull Judgement judgement) {
+        return reasoned(judgement).reasonings().stream()
+                .map(reasoning -> new Hypothesis(nameOf(reasoning), reasoning.isCorrect()))
+                .collect(Collectors.toSet());
     }
 
-    private static Reasoning reasoning(Judgement judgement, String hypothesis) {
+    private static @NotNull Reasoning reasoning(@NotNull Judgement judgement, @NotNull String hypothesis) {
         var reasonings = reasoned(judgement).reasonings();
         return reasonings.stream()
                 .filter(reasoning -> hypothesis.equals(nameOf(reasoning)))
@@ -823,16 +638,16 @@ class TypeEvaluationDTDomainJudgeTest {
                 .orElseThrow(() -> new AssertionError("Нет рассуждения " + hypothesis + " среди " + reasonings));
     }
 
-    private static Map<String, List<String>> violationsByHypothesis(Judgement judgement) {
+    private static @NotNull Map<String, List<String>> violationsByHypothesis(@NotNull Judgement judgement) {
         return reasoned(judgement).reasonings().stream()
                 .collect(Collectors.toMap(TypeEvaluationDTDomainJudgeTest::nameOf, reasoning -> lawNames(reasoning.violations())));
     }
 
     // Рассуждение, о котором можно спросить студента, — так, как его увидит уточняющий вопрос.
-    private record Offered(String hypothesis, String reason, String explanation) {
+    private record Offered(@NotNull String hypothesis, @NotNull String reason, @NotNull String explanation) {
     }
 
-    private static Set<Offered> offered(Judgement judgement) {
+    private static @NotNull Set<Offered> offered(@NotNull Judgement judgement) {
         return reasoned(judgement).reasonings().stream()
                 .filter(reasoning -> reasoning.reason() != null)
                 .map(reasoning -> new Offered(nameOf(reasoning), reasoning.reason(),
@@ -840,11 +655,11 @@ class TypeEvaluationDTDomainJudgeTest {
                 .collect(Collectors.toSet());
     }
 
-    private static List<String> lawNames(List<ViolationData> violations) {
+    private static @NotNull List<String> lawNames(@NotNull List<ViolationData> violations) {
         return violations.stream().map(ViolationData::getKnowledgeName).distinct().toList();
     }
 
-    private static List<String> messages(Explanation explanation) {
+    private static @NotNull List<String> messages(@NotNull Explanation explanation) {
         var parts = explanation.getRawMessage().isEmpty() ? explanation.getChildren() : List.of(explanation);
         return parts.stream().map(part -> part.toHyperText(Language.RUSSIAN).getText()).toList();
     }

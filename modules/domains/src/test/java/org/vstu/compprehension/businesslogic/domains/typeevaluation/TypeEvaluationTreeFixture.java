@@ -3,29 +3,23 @@ package org.vstu.compprehension.businesslogic.domains.typeevaluation;
 import tpg.model.DomainSolvingModel;
 import tpg.model.definition.DomainModel;
 import tpg.model.definition.loqi.DomainLoqiBuilder;
-import tpg.model.expressions.literals.StringLiteral;
-import tpg.model.nodes.AggregationMethod;
 import tpg.model.nodes.BranchResult;
-import tpg.model.nodes.BranchResultNode;
-import tpg.model.nodes.BranchResultRedirectingNode;
-import tpg.model.nodes.DecisionTree;
 import tpg.questions.formulations.TemplatingUtils;
 import tpg.reasoner.LearningSituation;
-import tpg.reasoner.nodes.AggregationDecisionTreeTraceElement;
 import tpg.reasoner.nodes.DecisionTreeReasoner;
 import tpg.reasoner.nodes.DecisionTreeTrace;
-import tpg.reasoner.nodes.DecisionTreeTraceElement;
 import tpg.reasoner.nodes.RedirectedBranchResultDecisionTreeTraceElement;
 import org.jetbrains.annotations.NotNull;
+import org.vstu.compprehension.businesslogic.Explanation;
+import org.vstu.compprehension.businesslogic.backend.DecisionTreeExplanationCollector;
 import org.vstu.compprehension.businesslogic.backend.DecisionTreeReasonerBackend;
 import org.vstu.compprehension.businesslogic.domains.TypeEvaluationDTDomain;
 import org.vstu.compprehension.businesslogic.domains.helpers.DomainSolvingModelLoader;
+import org.vstu.compprehension.enums.Language;
 
 import java.io.StringReader;
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -69,33 +63,18 @@ final class TypeEvaluationTreeFixture {
     private TypeEvaluationTreeFixture() {
     }
 
-    static @NotNull DecisionTree tree() {
-        return MODEL.getDecisionTree();
-    }
-
-    /** Основное дерево и деревья, которые оно вызывает. */
-    static @NotNull Collection<DecisionTree> trees() {
-        return MODEL.getDecisionTrees().values();
-    }
-
-    /** Дерево, которое вызывает вывод через subcall: первый аргумент вызова — имя дерева. */
-    static @NotNull DecisionTree calledTree(@NotNull BranchResultRedirectingNode call) {
-        var name = ((StringLiteral) call.getCall().getArguments().getFirst()).getValue();
-        return Objects.requireNonNull(MODEL.getDecisionTrees().get(name), name);
-    }
-
     /**
      * Операция op с операндами a и b. Прочтения операции (см. {@link #similarOperator}, {@link #foreignVariant}) кладёт
      * в ситуацию генератор — те, что студент может спутать; без них дерево операцию не перечитывает.
      */
-    static @NotNull Verdict judge(@NotNull String operation, @NotNull String leftType,
-                                  @NotNull String rightType, @NotNull String answerType, @NotNull String... readings) {
-        return judgeSituation(TYPES + """
+    static @NotNull String buildBinaryOperation(@NotNull String operation, @NotNull String leftType,
+                                                @NotNull String rightType, @NotNull String answerType, @NotNull String... readings) {
+        return TYPES + """
                 obj a : Variable { hasType(%s); }
                 obj b : Variable { hasType(%s); }
                 var E = obj op : %s { hasOperand<OperandPlacement:left>(a); hasOperand<OperandPlacement:right>(b); }
                 var T = %s
-                """.formatted(leftType, rightType, operation, answerType) + String.join("", readings));
+                """.formatted(leftType, rightType, operation, answerType) + String.join("", readings);
     }
 
     /** Прочтение операции op с операндами a и b как похожего оператора. */
@@ -138,9 +117,9 @@ final class TypeEvaluationTreeFixture {
             }
             skills.add(step.getNode().getMetadata().getString("skill"));
         }
-        // Ответ, который не объяснил ни один способ рассуждения, относится к навыку запасного вывода правила.
-        if (paths.isEmpty()) {
-            collectUnexplainedSkills(trace, skills);
+        if (paths.isEmpty() && trace.getBranchResult() == BranchResult.ERROR) {
+            var explanation = DecisionTreeExplanationCollector.collect(Explanation.Type.ERROR, trace, model, null, Language.RUSSIAN);
+            skills.addAll(explanation.getKnowledgeNames());
         }
         var reasonings = paths.stream()
                 .map(path -> path.stream()
@@ -149,25 +128,6 @@ final class TypeEvaluationTreeFixture {
                         .collect(Collectors.toSet()))
                 .collect(Collectors.toSet());
         return new Verdict(trace.getBranchResult(), hypotheses, reasonings, skills);
-    }
-
-    // Запасные выводы and без вывода с ошибочной частью не в счёт: это чужое допущение, к ответу не ведущее.
-    private static void collectUnexplainedSkills(@NotNull DecisionTreeTrace trace, @NotNull Set<String> skills) {
-        for (DecisionTreeTraceElement<?, ?> element : trace) {
-            if (element.getNode() instanceof BranchResultNode conclusion && conclusion.getValue() == BranchResult.NULL
-                    && conclusion.getMetadata().getString("skill") != null) {
-                skills.add(conclusion.getMetadata().getString("skill"));
-            }
-            if (element instanceof AggregationDecisionTreeTraceElement<?> aggregation
-                    && aggregation.getNode().getAggregationMethod() == AggregationMethod.AND
-                    && aggregation.getNodeResult() == BranchResult.NULL
-                    && aggregation.nestedTraces().stream().anyMatch(branch -> branch.getBranchResult() == BranchResult.ERROR)) {
-                continue;
-            }
-            for (DecisionTreeTrace nested : Objects.requireNonNullElse(element.nestedTraces(), List.<DecisionTreeTrace>of())) {
-                collectUnexplainedSkills(nested, skills);
-            }
-        }
     }
 
     // Домен называет объекты текстом вопроса; здесь вопроса нет, поэтому имя объекта в модели.
@@ -202,7 +162,7 @@ final class TypeEvaluationTreeFixture {
         }
         for (var language : LANGUAGES) {
             for (var key : List.of("error_prefix", "hint_prefix", "error_statement", "misreasoning_prefix")) {
-                var prefix = tree().getMainBranch().getMetadata().get(language, key);
+                var prefix = MODEL.getDecisionTree().getMainBranch().getMetadata().get(language, key);
                 TemplatingUtils.interpret(prefix.toString(), start, language, Map.of());
             }
         }

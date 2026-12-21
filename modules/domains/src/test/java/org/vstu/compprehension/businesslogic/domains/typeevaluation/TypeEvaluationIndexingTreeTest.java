@@ -6,7 +6,6 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationTreeFixture.Verdict;
 
 import java.util.Set;
 
@@ -36,7 +35,7 @@ class TypeEvaluationIndexingTreeTest {
             obj emptyTuple : py_tuple { endPosition(p0); }
             """;
 
-    /** Индекс даёт элемент последовательности или значение словаря; нецелый индекс последовательности и индекс у числа — ошибка. */
+    /** При обращении по индексу учитываются тип контейнера и допустимость индекса или ключа. */
     @ParameterizedTest
     @CsvSource({
             "t_list_int,      t_int, t_int",
@@ -53,9 +52,12 @@ class TypeEvaluationIndexingTreeTest {
             "t_int,           t_int, t_error",
             "t_dict_str_int,  t_list_int, t_error",
     })
-    void answerByIndexingRuleIsCorrect(String container, String index, String answer) {
+    void answerByIndexingRuleIsCorrect(@NotNull String container, @NotNull String index, @NotNull String answer) {
+        // Arrange.
+        var situation = buildIndexing(container, index, answer);
+
         // Act.
-        var verdict = judgeIndexing(container, index, answer);
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.CORRECT, verdict.result());
@@ -88,9 +90,12 @@ class TypeEvaluationIndexingTreeTest {
             "0, t_str",
             "1, t_int",
     })
-    void tupleItemHasTypeOfItsPosition(int position, String answer) {
+    void tupleItemHasTypeOfItsPosition(int position, @NotNull String answer) {
+        // Arrange.
+        var situation = buildTupleIndexing(position, answer);
+
         // Act.
-        var verdict = judgeTupleIndexing(position, answer);
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.CORRECT, verdict.result());
@@ -100,8 +105,11 @@ class TypeEvaluationIndexingTreeTest {
     /** Тип списка в ответе на обращение по индексу объясняется тем, что студент путает индекс со срезом. */
     @Test
     void containerTypeForListIndexingIsContainerType() {
+        // Arrange.
+        var situation = buildIndexing("t_list_int", "t_int", "t_list_int");
+
         // Act.
-        var verdict = judgeIndexing("t_list_int", "t_int", "t_list_int");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -112,8 +120,11 @@ class TypeEvaluationIndexingTreeTest {
     /** Ответ int на обращение к строке матрицы объясняется и пропущенным уровнем вложенности, и типом индекса. */
     @Test
     void innerElementTypeForNestedListHasTwoHypotheses() {
+        // Arrange.
+        var situation = buildIndexing("t_list_list_int", "t_int", "t_int");
+
         // Act.
-        var verdict = judgeIndexing("t_list_list_int", "t_int", "t_int");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -124,8 +135,11 @@ class TypeEvaluationIndexingTreeTest {
     /** Тип ключа в ответе на обращение к словарю объясняется тем, что студент ждёт ключ вместо значения. */
     @Test
     void keyTypeForDictionaryAccessIsKeyInsteadOfValue() {
+        // Arrange.
+        var situation = buildIndexing("t_dict_str_int", "t_str", "t_str");
+
         // Act.
-        var verdict = judgeIndexing("t_dict_str_int", "t_str", "t_str");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -133,11 +147,15 @@ class TypeEvaluationIndexingTreeTest {
         assertEquals(Set.of("mapping_value_access"), verdict.skills());
     }
 
-    /** Тип элемента в ответе на обращение к списку по строке объясняется тем, что студент не проверил тип индекса. */
-    @Test
-    void elementTypeForTextIndexIsIndexTypeIgnored() {
+    /** Выбор типа элемента при недопустимом индексе или ключе указывает на пропуск проверки их типа. */
+    @ParameterizedTest
+    @CsvSource({"t_list_int, t_str", "t_dict_str_int, t_list_int"})
+    void valueTypeForInvalidIndexMeansItsTypeWasIgnored(@NotNull String container, @NotNull String index) {
+        // Arrange.
+        var situation = buildIndexing(container, index, "t_int");
+
         // Act.
-        var verdict = judgeIndexing("t_list_int", "t_str", "t_int");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -145,22 +163,7 @@ class TypeEvaluationIndexingTreeTest {
         assertEquals(Set.of("indexing_applicability"), verdict.skills());
     }
 
-    /**
-     * Тип значения словаря в ответе на обращение по ключу изменяемого типа объясняется тем, что студент не проверил
-     * тип ключа: такое обращение — ошибка, а не значение.
-     */
-    @Test
-    void valueTypeForMutableDictionaryKeyIsIndexTypeIgnored() {
-        // Act.
-        var verdict = judgeIndexing("t_dict_str_int", "t_list_int", "t_int");
-
-        // Assert.
-        assertEquals(BranchResult.ERROR, verdict.result());
-        assertEquals(Set.of("index_type_ignored"), verdict.hypotheses());
-        assertEquals(Set.of("indexing_applicability"), verdict.skills());
-    }
-
-    /** Срез даёт последовательность того же типа; срез словаря и числа — ошибка. */
+    /** Срез сохраняет тип последовательности и неприменим к числу и словарю. */
     @ParameterizedTest
     @CsvSource({
             "t_list_int,     t_list_int",
@@ -168,9 +171,12 @@ class TypeEvaluationIndexingTreeTest {
             "t_dict_str_int, t_error",
             "t_int,          t_error",
     })
-    void answerBySlicingRuleIsCorrect(String container, String answer) {
+    void answerBySlicingRuleIsCorrect(@NotNull String container, @NotNull String answer) {
+        // Arrange.
+        var situation = buildSlicing(container, answer);
+
         // Act.
-        var verdict = judgeSlicing(container, answer);
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.CORRECT, verdict.result());
@@ -180,8 +186,11 @@ class TypeEvaluationIndexingTreeTest {
     /** Тип элемента в ответе на срез списка объясняется тем, что студент путает срез с индексом. */
     @Test
     void elementTypeForListSliceIsSliceAsIndex() {
+        // Arrange.
+        var situation = buildSlicing("t_list_int", "t_int");
+
         // Act.
-        var verdict = judgeSlicing("t_list_int", "t_int");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -191,9 +200,12 @@ class TypeEvaluationIndexingTreeTest {
 
     /** Без сведений о границах дерево оставляет срез кортежа без оценки. */
     @Test
-    void tupleSliceWithoutBoundsIsNotJudged() {
+    void tupleSliceWithUnknownBoundsIsNotJudged() {
+        // Arrange.
+        var situation = buildSlicing("t_tuple_str_int", "t_tuple_str_int");
+
         // Act.
-        var verdict = judgeSlicing("t_tuple_str_int", "t_tuple_str_int");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.NULL, verdict.result());
@@ -297,9 +309,13 @@ class TypeEvaluationIndexingTreeTest {
             "t_dict_str_int, t_str, mapping_value_access",
             "t_list_int,     t_int, indexed_element_type",
     })
-    void errorForApplicableIndexingIsInapplicableAssumed(String containerType, String indexType, String skill) {
+    void errorForApplicableIndexingIsInapplicableAssumed(@NotNull String containerType,
+                                                         @NotNull String indexType, @NotNull String skill) {
+        // Arrange.
+        var situation = buildIndexing(containerType, indexType, "t_error");
+
         // Act.
-        var verdict = judgeIndexing(containerType, indexType, "t_error");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -310,8 +326,11 @@ class TypeEvaluationIndexingTreeTest {
     /** Ответ «ошибка» на обращение к кортежу по индексу объясняется тем, что студент счёл его неприменимым. */
     @Test
     void errorForTupleIndexingIsInapplicableAssumed() {
+        // Arrange.
+        var situation = buildTupleIndexing(0, "t_error");
+
         // Act.
-        var verdict = judgeTupleIndexing(0, "t_error");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -322,8 +341,11 @@ class TypeEvaluationIndexingTreeTest {
     /** Ответ «ошибка» на срез последовательности объясняется тем, что студент счёл срез неприменимым. */
     @Test
     void errorForSequenceSlicingIsInapplicableAssumed() {
+        // Arrange.
+        var situation = buildSlicing("t_list_int", "t_error");
+
         // Act.
-        var verdict = judgeSlicing("t_list_int", "t_error");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -331,22 +353,22 @@ class TypeEvaluationIndexingTreeTest {
         assertEquals(Set.of("slice_result"), verdict.skills());
     }
 
-    private static @NotNull Verdict judgeIndexing(@NotNull String containerType, @NotNull String indexType,
-                                                  @NotNull String answerType) {
-        return judgeSituation(TYPES + """
+    private static @NotNull String buildIndexing(@NotNull String containerType, @NotNull String indexType,
+                                                 @NotNull String answerType) {
+        return TYPES + """
                 obj x : Variable { hasType(%s); }
                 obj i : Variable { hasType(%s); }
                 var E = obj op : py_index { hasOperand<OperandPlacement:left>(x); hasOperand<OperandPlacement:right>(i); }
                 var T = %s
-                """.formatted(containerType, indexType, answerType));
+                """.formatted(containerType, indexType, answerType);
     }
 
-    private static @NotNull Verdict judgeTupleIndexing(int position, @NotNull String answerType) {
-        return judgeSituation(tupleIndex(TYPES, "t_tuple_str_int", position, answerType));
+    private static @NotNull String buildTupleIndexing(int position, @NotNull String answerType) {
+        return tupleIndex(TYPES, "t_tuple_str_int", position, answerType);
     }
 
     private static @NotNull String tupleIndex(@NotNull String types, @NotNull String container, int position,
-                                               @NotNull String answerType) {
+                                              @NotNull String answerType) {
         return types + """
                 obj x : Variable { hasType(%s); }
                 obj i : Literal { hasType(t_int); intValue = %d; }
@@ -366,11 +388,11 @@ class TypeEvaluationIndexingTreeTest {
                 """.formatted(bounds, answer);
     }
 
-    private static @NotNull Verdict judgeSlicing(@NotNull String containerType, @NotNull String answerType) {
-        return judgeSituation(TYPES + """
+    private static @NotNull String buildSlicing(@NotNull String containerType, @NotNull String answerType) {
+        return TYPES + """
                 obj x : Variable { hasType(%s); }
                 var E = obj op : py_slice { hasOperand<OperandPlacement:left>(x); }
                 var T = %s
-                """.formatted(containerType, answerType));
+                """.formatted(containerType, answerType);
     }
 }

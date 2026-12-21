@@ -21,7 +21,7 @@ class QuestionInteractionMapper implements Mapper<InteractionEntity, QuestionInt
                 .id(source.getId())
                 .interactionType(source.getInteractionType())
                 .feedback(source.getFeedback() == null ? null
-                        : new FeedbackData(source.getFeedback().getId(), source.getFeedback().getGrade(),
+                        : new FeedbackData(source.getFeedback().getId(),
                                 source.getFeedback().getInteractionsLeft(), source.getFeedback().getStrategyDecision()))
                 .isCorrect(source.isCorrect())
                 .reasonings(source.getReasonings())

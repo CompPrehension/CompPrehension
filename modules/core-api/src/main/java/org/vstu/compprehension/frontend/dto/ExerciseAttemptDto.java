@@ -13,6 +13,6 @@ public class ExerciseAttemptDto {
     private Long exerciseId;
     private Long courseId;
     private AttemptStatus status;
-    private @Nullable Float finalGrade;
+    private @Nullable Float grade;
     private Long[] questionIds;
 }

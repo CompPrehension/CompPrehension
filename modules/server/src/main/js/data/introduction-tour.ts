@@ -78,7 +78,7 @@ const steps = [
           text: "tour_exprs_feedback_grade",
           attachTo: {
             element: '.comp-ph-feedback-grade',
-            on: 'top' as PopperPlacement,
+            on: 'bottom' as PopperPlacement,
           },
           buttons: [{text: 'skip'}, { text: 'next' }],
         },

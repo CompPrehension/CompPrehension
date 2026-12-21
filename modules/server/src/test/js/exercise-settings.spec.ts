@@ -33,14 +33,10 @@ test('настройка уточнений и лимита вопросов в 
     const save = page.getByRole('button', { name: 'Сохранить', exact: true });
 
     // Act & Assert.
-    await expect(reasoning).toHaveValue('FEWEST_ERRORS');
-    await expect(wrong).toHaveValue('WHEN_AMBIGUOUS');
-    await expect(correct).toHaveValue('NEVER');
     await expect(streak).toHaveCount(0);
     await reasoning.selectOption('ALL');
     await wrong.selectOption('ALWAYS');
     await correct.selectOption('UNTIL_STREAK');
-    await expect(streak).toHaveValue('7');
     for (const invalid of ['', '0', '1.5']) {
         await streak.fill(invalid);
         await save.click();

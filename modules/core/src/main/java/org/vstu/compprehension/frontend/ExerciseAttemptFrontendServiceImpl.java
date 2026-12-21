@@ -15,7 +15,6 @@ import org.vstu.compprehension.enums.RoleInExercise;
 import org.vstu.compprehension.frontend.dto.*;
 import org.vstu.compprehension.frontend.dto.feedback.ClarificationAnswerDto;
 import org.vstu.compprehension.frontend.dto.feedback.AnswerResultDto;
-import org.vstu.compprehension.frontend.dto.feedback.FeedbackDto;
 import org.vstu.compprehension.frontend.dto.question.QuestionDto;
 import org.vstu.compprehension.businesslogic.Explanation;
 import org.vstu.compprehension.businesslogic.domains.DomainFactory;
@@ -27,6 +26,7 @@ import org.vstu.compprehension.businesslogic.strategies.StrategyDecision;
 import org.vstu.compprehension.data.exerciseattempt.AttemptSummaryData;
 import org.vstu.compprehension.data.question.AnswerData;
 import org.vstu.compprehension.data.question.AnswerFeedbackData;
+import org.vstu.compprehension.data.question.EvaluatedAnswerData;
 import org.vstu.compprehension.data.question.CountedKnowledgeData;
 import org.vstu.compprehension.data.question.HypothesisClarificationData;
 import org.vstu.compprehension.data.question.InteractionReasoningData;
@@ -221,7 +221,7 @@ class ExerciseAttemptFrontendServiceImpl implements ExerciseAttemptFrontendServi
     }
 
     @Transactional(propagation = Propagation.REQUIRED)
-    public @NotNull FeedbackDto answerClarification(@NotNull ClarificationAnswerDto answer) {
+    public @NotNull AnswerResultDto.Evaluated answerClarification(@NotNull ClarificationAnswerDto answer) {
         var question = questionService.getQuestionForClarification(answer.questionId());
         var interactions = question.getInteractions();
         if (interactions.isEmpty() || interactions.getLast().getId() != answer.interactionId()) {
@@ -232,6 +232,7 @@ class ExerciseAttemptFrontendServiceImpl implements ExerciseAttemptFrontendServi
         if (clarification == null) {
             throw new IllegalStateException("This answer has no clarification");
         }
+        Float attemptGrade;
         if (!interaction.isAwaitingClarification()) {
             boolean sameChoice = answer.skip() ? !clarification.isAnswered()
                     : clarification.isAnswered() && Objects.equals(clarification.chosenReasoning(), answer.option());
@@ -239,6 +240,7 @@ class ExerciseAttemptFrontendServiceImpl implements ExerciseAttemptFrontendServi
                 throw new IllegalStateException("Another reason has already been selected");
             }
             // При потере ответа клиент повторяет запрос. Наблюдение для стратегии уже записано.
+            attemptGrade = exerciseAttemptService.findGradeByQuestionId(answer.questionId());
         } else {
             if (answer.option() != null && clarification.content().options().stream()
                     .noneMatch(option -> option.reasoning() == answer.option())) {
@@ -248,14 +250,16 @@ class ExerciseAttemptFrontendServiceImpl implements ExerciseAttemptFrontendServi
                 questionService.answerClarification(interaction.getId(), answer.option());
             }
             var context = exerciseAttemptService.findQuestionContext(answer.questionId()).orElse(null);
-            gradeInteraction(context, interaction.getId());
+            var result = gradeInteraction(context, interaction.getId());
+            attemptGrade = result == null ? null : result.grade();
             question = questionService.getQuestion(answer.questionId());
         }
-        return feedbackDtoMapper.map(presentation.restoreFeedback(question, userService.getCurrentUser().language()));
+        var feedback = presentation.restoreFeedback(question, userService.getCurrentUser().language());
+        return feedbackDtoMapper.map(new EvaluatedAnswerData(feedback, attemptGrade));
     }
 
     @Transactional(propagation = Propagation.REQUIRED)
-    public @NotNull FeedbackDto generateNextCorrectAnswer(@NotNull Long questionId) {
+    public @NotNull AnswerResultDto.Evaluated generateNextCorrectAnswer(@NotNull Long questionId) {
         // get next correct answer
         var question = questionService.getSolvedQuestion(questionId);
         var context = exerciseAttemptService.findQuestionContext(questionId).orElse(null);
@@ -333,16 +337,10 @@ class ExerciseAttemptFrontendServiceImpl implements ExerciseAttemptFrontendServi
     /**
      * Оценить записанное взаимодействие и закрыть попытку после прохождения всех этапов.
      */
-    private @NotNull StrategyDecision gradeInteraction(@Nullable QuestionAttemptContextData context, long interactionId) {
-        val decision = context == null
-                ? new StrategyDecision(1f, Decision.CONTINUE)
-                : attemptStageService.gradeAndDecide(context.attemptId(), interactionId);
-        questionService.gradeInteraction(interactionId, decision);
-        if (context != null) {
-            exerciseAttemptService.ensureAttemptStatus(context.attemptId(), decision.decision());
-        }
-
-        return decision;
+    private @Nullable StrategyDecision gradeInteraction(@Nullable QuestionAttemptContextData context, long interactionId) {
+        var result = context == null ? null : attemptStageService.gradeAndDecide(context.attemptId(), interactionId);
+        questionService.saveDecision(interactionId, result == null ? Decision.CONTINUE : result.decision());
+        return result;
     }
 
     private @NotNull List<InteractionReasoningData> toReasoningData(@NotNull Judgement.Reasoned judgement,
@@ -485,8 +483,8 @@ class ExerciseAttemptFrontendServiceImpl implements ExerciseAttemptFrontendServi
         return exerciseAttemptDtoMapper.map(ea);
     }
 
-    @Transactional(propagation = Propagation.REQUIRED)
     public @NotNull ExerciseAttemptDto createSolvedExerciseAttempt(@NotNull Long exerciseId, @NotNull Long userId, @Nullable Long courseId) {
+        // До генерации попытка должна быть зафиксирована: отдельная транзакция заявки в банк проверяет внешний ключ на неё.
         var ea = exerciseAttemptService.createNewAttempt(exerciseId, userId, courseId);
         return generateQuestions(ea);
     }

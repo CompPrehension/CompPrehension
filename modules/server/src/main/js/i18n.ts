@@ -112,7 +112,7 @@ const resources = {
             tour_exprs_error_hint: "This section shows information about an error you made while solving the task, along with a short hint for resolving it.",
             tour_exprs_error_hint_title: "Hint about the mistake",
           
-            tour_exprs_feedback_grade: "This section shows your score for solving the task, in the range from 0 to 1.",
+            tour_exprs_feedback_grade: "Your grade for this attempt ranges from 0 to 1.",
             tour_exprs_feedback_grade_title: "Score",
           
             tour_exprs_feedback_steps: "This section shows the steps remaining until the task is completed.",
@@ -350,7 +350,7 @@ const resources = {
             tour_exprs_error_hint: "На красном фоне даётся описание текущей ошибки и подсказка",
             tour_exprs_error_hint_title: "Ошибки",
 
-            tour_exprs_feedback_grade: "Ваша оценка за решение всех заданий, в диапазоне от 0 до 1",
+            tour_exprs_feedback_grade: "Оценка за текущую попытку — от 0 до 1.",
             tour_exprs_feedback_grade_title: "Оценка за серию вопросов",
 
             tour_exprs_feedback_steps: "Столько шагов остаётся до окончания решения задачи",

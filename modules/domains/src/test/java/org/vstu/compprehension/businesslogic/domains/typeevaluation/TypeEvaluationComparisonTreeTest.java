@@ -13,7 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationTreeFixture.INAPPLICABLE_ASSUMED;
 import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationTreeFixture.OPERAND_TYPE;
 import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationTreeFixture.RULE;
-import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationTreeFixture.judge;
+import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationTreeFixture.buildBinaryOperation;
+import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationTreeFixture.judgeSituation;
 
 class TypeEvaluationComparisonTreeTest {
 
@@ -21,7 +22,7 @@ class TypeEvaluationComparisonTreeTest {
     private static final String MEMBERSHIP_SKILL = "membership_test";
     private static final String INAPPLICABLE_GIVES_BOOLEAN = "inapplicable_comparison_gives_boolean";
 
-    /** Применимое сравнение даёт bool, неприменимое — ошибку: равенство — для любых типов, порядок — для чисел и последовательностей одного вида, вхождение — в коллекции и строки. */
+    /** Допустимое сравнение даёт логическое значение, а несовместимые типы приводят к ошибке. */
     @ParameterizedTest
     @CsvSource({
             "py_eq, t_int,          t_str,          t_bool",
@@ -44,9 +45,13 @@ class TypeEvaluationComparisonTreeTest {
             "py_in, t_int,          t_str,          t_error",
             "py_in, t_int,          t_int,          t_error",
     })
-    void answerByComparisonRuleIsCorrect(String operation, String left, String right, String answer) {
+    void answerByComparisonRuleIsCorrect(@NotNull String operation, @NotNull String left,
+                                         @NotNull String right, @NotNull String answer) {
+        // Arrange.
+        var situation = buildBinaryOperation(operation, left, right, answer);
+
         // Act.
-        var verdict = judge(operation, left, right, answer);
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.CORRECT, verdict.result());
@@ -56,8 +61,11 @@ class TypeEvaluationComparisonTreeTest {
     /** Тип операнда в ответе на сравнение чисел объясняется тем, что студент сохранил тип операнда. */
     @Test
     void operandTypeForOrderingIsOperandType() {
+        // Arrange.
+        var situation = buildBinaryOperation("py_lt", "t_int", "t_int", "t_int");
+
         // Act.
-        var verdict = judge("py_lt", "t_int", "t_int", "t_int");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -68,8 +76,11 @@ class TypeEvaluationComparisonTreeTest {
     /** Ответ bool на сравнение строки с числом объясняется тем, что студент считает такие значения сравнимыми. */
     @Test
     void booleanForIncomparableTypesIsInapplicableComparison() {
+        // Arrange.
+        var situation = buildBinaryOperation("py_lt", "t_str", "t_int", "t_bool");
+
         // Act.
-        var verdict = judge("py_lt", "t_str", "t_int", "t_bool");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -81,8 +92,11 @@ class TypeEvaluationComparisonTreeTest {
     @ParameterizedTest
     @CsvSource({"t_int, t_str", "t_list_int, t_dict_str_int"})
     void booleanForInvalidMembershipTestIsAMisconception(@NotNull String element, @NotNull String container) {
+        // Arrange.
+        var situation = buildBinaryOperation("py_in", element, container, "t_bool");
+
         // Act.
-        var verdict = judge("py_in", element, container, "t_bool");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -93,8 +107,11 @@ class TypeEvaluationComparisonTreeTest {
     /** Тип искомого значения в ответе на проверку вхождения объясняется тем, что студент ждёт найденный элемент. */
     @Test
     void operandTypeForMembershipIsOperandType() {
+        // Arrange.
+        var situation = buildBinaryOperation("py_in", "t_int", "t_list_int", "t_int");
+
         // Act.
-        var verdict = judge("py_in", "t_int", "t_list_int", "t_int");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -105,8 +122,11 @@ class TypeEvaluationComparisonTreeTest {
     /** Тип, не связанный ни с операндами, ни с bool, — ошибка без гипотез в навыке проверки на равенство. */
     @Test
     void unrelatedTypeForEqualityHasNoHypotheses() {
+        // Arrange.
+        var situation = buildBinaryOperation("py_eq", "t_int", "t_str", "t_list_int");
+
         // Act.
-        var verdict = judge("py_eq", "t_int", "t_str", "t_list_int");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -120,9 +140,13 @@ class TypeEvaluationComparisonTreeTest {
             "py_lt, t_int, t_float,    ordering_comparison",
             "py_in, t_int, t_list_int, membership_test",
     })
-    void errorForApplicableComparisonIsInapplicableAssumed(String operation, String leftType, String rightType, String skill) {
+    void errorForApplicableComparisonIsInapplicableAssumed(@NotNull String operation,
+                                                           @NotNull String leftType, @NotNull String rightType, @NotNull String skill) {
+        // Arrange.
+        var situation = buildBinaryOperation(operation, leftType, rightType, "t_error");
+
         // Act.
-        var verdict = judge(operation, leftType, rightType, "t_error");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());

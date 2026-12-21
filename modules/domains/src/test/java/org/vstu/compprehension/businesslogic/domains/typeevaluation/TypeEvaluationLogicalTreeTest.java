@@ -5,7 +5,6 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationTreeFixture.Verdict;
 
 import java.util.Set;
 
@@ -33,24 +32,27 @@ class TypeEvaluationLogicalTreeTest {
             "py_and, t_int,  true,  t_str,      t_str",
             "py_or,  t_bool, true,  t_int,      t_bool",
     })
-    void answerWithReturnedOperandTypeIsCorrect(String operation, String leftType, boolean leftTruthy,
-                                                String rightType, String answer) {
+    void answerWithReturnedOperandTypeIsCorrect(@NotNull String operation, @NotNull String leftType, boolean leftTruthy,
+                                                @NotNull String rightType, @NotNull String answer) {
+        // Arrange.
+        var situation = buildLogicalOperation(operation, leftType, leftTruthy, rightType, answer);
+
         // Act.
-        var verdict = judgeLogical(operation, leftType, leftTruthy, rightType, answer);
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.CORRECT, verdict.result());
         assertTrue(verdict.hypotheses().contains(RULE), verdict.hypotheses().toString());
     }
 
-    /**
-     * К верному типу у or с операндами разных типов ведут и две ошибки сразу: неверная истинность левого операнда
-     * и перепутанные and/or возвращают тот же операнд, что и правило.
-     */
+    /** Ошибки в истинности и выборе оператора могут вместе привести к верному типу результата or. */
     @Test
     void correctAnswerOfOrIsReachedByTwoCancellingErrors() {
+        // Arrange.
+        var situation = buildLogicalOperation("py_or", "t_str", true, "t_list_int", "t_str", similarOperator("py_and"));
+
         // Act.
-        var verdict = judgeLogical("py_or", "t_str", true, "t_list_int", "t_str", similarOperator("py_and"));
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.CORRECT, verdict.result());
@@ -60,31 +62,27 @@ class TypeEvaluationLogicalTreeTest {
     /** Если операнды одного типа, ответ объясняет и одна ошибка, поэтому две ошибки сразу в рассуждения не входят. */
     @Test
     void cancellingErrorsAreNotAddedWhenOneErrorExplainsAnswer() {
+        // Arrange.
+        var situation = buildLogicalOperation("py_and", "t_int", true, "t_int", "t_int", similarOperator("py_or"));
+
         // Act.
-        var verdict = judgeLogical("py_and", "t_int", true, "t_int", "t_int", similarOperator("py_or"));
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.CORRECT, verdict.result());
         assertEquals(Set.of(Set.of(RULE), Set.of(TRUTHINESS_MISJUDGED), Set.of(OPERATOR_CONFUSED)), verdict.reasonings());
     }
 
-    /** Тип правого операнда у or с истинным левым объясняется и неверной истинностью, и перепутанными and/or. */
-    @Test
-    void otherOperandTypeForTruthyOrHasTwoHypotheses() {
-        // Act.
-        var verdict = judgeLogical("py_or", "t_str", true, "t_list_int", "t_list_int", similarOperator("py_and"));
+    /** Выбор другого операнда объясняют неверной истинностью левого операнда или путаницей and и or. */
+    @ParameterizedTest
+    @CsvSource({"py_or, t_str, t_list_int, t_list_int, py_and", "py_and, t_int, t_str, t_int, py_or"})
+    void otherOperandTypeHasTwoExplanations(@NotNull String operation, @NotNull String left,
+                                            @NotNull String right, @NotNull String answer, @NotNull String similar) {
+        // Arrange.
+        var situation = buildLogicalOperation(operation, left, true, right, answer, similarOperator(similar));
 
-        // Assert.
-        assertEquals(BranchResult.ERROR, verdict.result());
-        assertEquals(Set.of(TRUTHINESS_MISJUDGED, OPERATOR_CONFUSED), verdict.hypotheses());
-        assertEquals(Set.of(RETURNED_OPERAND_SKILL, "operator_identification"), verdict.skills());
-    }
-
-    /** Тип левого операнда у and с истинным левым объясняется и неверной истинностью, и перепутанными and/or. */
-    @Test
-    void otherOperandTypeForTruthyAndHasTwoHypotheses() {
         // Act.
-        var verdict = judgeLogical("py_and", "t_int", true, "t_str", "t_int", similarOperator("py_or"));
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -95,8 +93,11 @@ class TypeEvaluationLogicalTreeTest {
     /** Ответ bool на or над небулевыми операндами объясняется верой в то, что and/or дают логическое значение. */
     @Test
     void booleanAnswerForOrIsLogicalGivesBoolean() {
+        // Arrange.
+        var situation = buildLogicalOperation("py_or", "t_str", false, "t_list_int", "t_bool");
+
         // Act.
-        var verdict = judgeLogical("py_or", "t_str", false, "t_list_int", "t_bool");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -106,8 +107,11 @@ class TypeEvaluationLogicalTreeTest {
     /** Тип, не совпадающий ни с одним операндом и не bool, — ошибка без гипотез в навыке возвращаемого операнда. */
     @Test
     void unrelatedTypeForOrHasNoHypotheses() {
+        // Arrange.
+        var situation = buildLogicalOperation("py_or", "t_str", false, "t_list_int", "t_int");
+
         // Act.
-        var verdict = judgeLogical("py_or", "t_str", false, "t_list_int", "t_int");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -118,8 +122,11 @@ class TypeEvaluationLogicalTreeTest {
     /** Отрицание даёт bool независимо от типа операнда. */
     @Test
     void negationGivesBoolean() {
+        // Arrange.
+        var situation = buildNegation("t_list_int", "t_bool");
+
         // Act.
-        var verdict = judgeNegation("t_list_int", "t_bool");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.CORRECT, verdict.result());
@@ -129,8 +136,11 @@ class TypeEvaluationLogicalTreeTest {
     /** Тип операнда в ответе на отрицание объясняется тем, что студент сохранил тип операнда. */
     @Test
     void operandTypeForNegationIsOperandType() {
+        // Arrange.
+        var situation = buildNegation("t_list_int", "t_list_int");
+
         // Act.
-        var verdict = judgeNegation("t_list_int", "t_list_int");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -146,9 +156,12 @@ class TypeEvaluationLogicalTreeTest {
             "py_and, true",
             "py_and, false",
     })
-    void errorForReturningLogicalOperationIsInapplicableAssumed(String operation, boolean leftTruthy) {
+    void errorForReturningLogicalOperationIsInapplicableAssumed(@NotNull String operation, boolean leftTruthy) {
+        // Arrange.
+        var situation = buildLogicalOperation(operation, "t_str", leftTruthy, "t_list_int", "t_error");
+
         // Act.
-        var verdict = judgeLogical(operation, "t_str", leftTruthy, "t_list_int", "t_error");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -159,8 +172,11 @@ class TypeEvaluationLogicalTreeTest {
     /** Ответ «ошибка» на отрицание объясняется тем, что студент счёл его неприменимым к операнду. */
     @Test
     void errorForNegationIsInapplicableAssumed() {
+        // Arrange.
+        var situation = buildNegation("t_list_int", "t_error");
+
         // Act.
-        var verdict = judgeNegation("t_list_int", "t_error");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -168,22 +184,22 @@ class TypeEvaluationLogicalTreeTest {
         assertEquals(Set.of("negation_result"), verdict.skills());
     }
 
-    private static @NotNull Verdict judgeLogical(@NotNull String operation, @NotNull String leftType, boolean leftTruthy,
-                                                 @NotNull String rightType, @NotNull String answerType,
-                                                 @NotNull String... readings) {
-        return judgeSituation(TYPES + """
+    private static @NotNull String buildLogicalOperation(@NotNull String operation, @NotNull String leftType, boolean leftTruthy,
+                                                         @NotNull String rightType, @NotNull String answerType,
+                                                         @NotNull String... readings) {
+        return TYPES + """
                 obj a : Variable { hasType(%s); isTruthy = %s; }
                 obj b : Variable { hasType(%s); }
                 var E = obj op : %s { hasOperand<OperandPlacement:left>(a); hasOperand<OperandPlacement:right>(b); }
                 var T = %s
-                """.formatted(leftType, leftTruthy, rightType, operation, answerType) + String.join("", readings));
+                """.formatted(leftType, leftTruthy, rightType, operation, answerType) + String.join("", readings);
     }
 
-    private static @NotNull Verdict judgeNegation(@NotNull String operandType, @NotNull String answerType) {
-        return judgeSituation(TYPES + """
+    private static @NotNull String buildNegation(@NotNull String operandType, @NotNull String answerType) {
+        return TYPES + """
                 obj a : Variable { hasType(%s); }
                 var E = obj op : py_not { hasOperand<OperandPlacement:left>(a); }
                 var T = %s
-                """.formatted(operandType, answerType));
+                """.formatted(operandType, answerType);
     }
 }

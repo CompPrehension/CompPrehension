@@ -41,7 +41,6 @@ class MapperContractTest {
             .ignore("AnswerDtoMapper", "answer")
             .ignore("CourseRoleAssignmentMapper", "role")
             .ignore("DomainDtoMapperImpl", "tags", "concepts", "laws", "skills")
-            .ignore("FeedbackDtoMapperImpl", "correctAnswers")
             .ignore("QuestionEntityMapperImpl", "id", "createdAt", "interactions")
             .ignore("QuestionMapperImpl", "id")
             .unordered("QuestionMapperImpl", "interactions")

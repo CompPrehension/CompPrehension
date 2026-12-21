@@ -11,10 +11,9 @@ public record AnswerFeedbackData(
         int stepsWithErrors,
         @Nullable String[] trace,
         @Nullable List<Message> messages,
-        @Nullable List<ResponseData> correctAnswers,
+        @Nullable List<ResponseData> correctResponses,
         boolean correct,
         int stepsLeft,
-        @Nullable Float grade,
         @Nullable Decision strategyDecision) implements QuestionViewData.Progress {
 
     public enum MessageType { ERROR, SUCCESS, WARNING }

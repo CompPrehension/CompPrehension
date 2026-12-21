@@ -5,6 +5,7 @@ import org.vstu.compprehension.data.exercise.reaction.AnswerReactionSettings;
 import org.vstu.compprehension.data.exercise.reaction.CorrectAnswerClarification;
 import org.vstu.compprehension.data.exercise.reaction.ReasoningSelection;
 import org.vstu.compprehension.data.exercise.reaction.WrongAnswerClarification;
+import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 import org.vstu.compprehension.data.exercise.ExerciseOptionsData;
@@ -350,7 +351,7 @@ class ExerciseFrontendServiceTest extends AbstractIntegrationTest {
         var stage = stageOf("NoSuchStrategy", 5);
 
         // Act & Assert.
-        assertThrows(RuntimeException.class, () -> service.saveExerciseCard(withStages(card, List.of(stage)), null));
+        assertThrows(NoSuchBeanDefinitionException.class, () -> service.saveExerciseCard(withStages(card, List.of(stage)), null));
     }
 
     /** Этап, на который не запланировано ни одного вопроса, не сохраняется. */

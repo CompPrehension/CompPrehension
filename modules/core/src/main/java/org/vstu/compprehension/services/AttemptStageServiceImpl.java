@@ -26,6 +26,7 @@ class AttemptStageServiceImpl implements AttemptStageService {
     private final AbstractStrategyFactory strategyFactory;
     private final ExerciseAttemptDataRepository attempts;
     private final InteractionDataRepository interactions;
+    private final @NotNull ExerciseAttemptDataService exerciseAttemptService;
 
     // Когда пройдены все этапы, вопросы, которые студент запрашивает сверх плана, задаются для последнего.
     public @NotNull AttemptStageData findCurrentStage(long attemptId) {
@@ -51,13 +52,11 @@ class AttemptStageServiceImpl implements AttemptStageService {
             evaluating.add(interactionId);
             grade = evaluateStages(attempts.getAttemptWithQuestions(attemptId, evaluating), Set.copyOf(unanswered), passed);
         }
-        // До учёта пропусков стратегия должна видеть только оценки, зафиксированные до этого ответа.
-        if (!passed.equals(current.passedStageGrades())) {
-            attempts.savePassedStageGrades(attemptId, passed);
-        }
         var result = new StrategyDecision(grade, passed.size() == stageCount ? Decision.FINISH : Decision.CONTINUE);
+        // До учёта пропусков стратегия должна видеть только оценки, зафиксированные до этого ответа.
+        exerciseAttemptService.saveProgress(attemptId, result, passed);
         for (long id : unanswered) {
-            interactions.grade(id, result);
+            interactions.saveDecision(id, result.decision());
         }
         return result;
     }

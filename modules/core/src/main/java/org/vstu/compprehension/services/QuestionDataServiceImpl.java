@@ -4,7 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import lombok.val;
 import org.jetbrains.annotations.NotNull;
-import org.vstu.compprehension.businesslogic.strategies.StrategyDecision;
+import org.vstu.compprehension.enums.Decision;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -202,9 +202,8 @@ class QuestionDataServiceImpl implements QuestionDataService {
         questionDataRepository.updateStateFacts(questionId, stateFacts);
     }
 
-    /** Выставить оценку за уже записанное взаимодействие. */
-    public void gradeInteraction(long interactionId, @NotNull StrategyDecision decision) {
-        interactionDataRepository.grade(interactionId, decision);
+    public void saveDecision(long interactionId, @NotNull Decision decision) {
+        interactionDataRepository.saveDecision(interactionId, decision);
     }
 
     public QuestionData getQuestion(Long questionId) {

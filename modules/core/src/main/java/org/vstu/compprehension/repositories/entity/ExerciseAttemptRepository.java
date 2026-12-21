@@ -1,5 +1,6 @@
 package org.vstu.compprehension.repositories.entity;
 
+import org.jetbrains.annotations.Nullable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -35,17 +36,21 @@ public interface ExerciseAttemptRepository extends JpaRepository<ExerciseAttempt
             """)
     Optional<ExerciseAttemptEntity> findByIdFetchingExerciseAndUser(@Param("attemptId") long attemptId);
 
+    @Query("select q.exerciseAttempt.grade from QuestionEntity q where q.id = :questionId")
+    @Nullable Float findGradeByQuestionId(@Param("questionId") long questionId);
+
     interface AttemptSummaryRow {
         Long getAttemptId();
         Long getUserId();
         Long getExerciseId();
         Long getCourseId();
         AttemptStatus getStatus();
+        @Nullable Float getGrade();
     }
 
     @Query("""
             select a.id as attemptId, u.id as userId, e.id as exerciseId,
-                   c.id as courseId, a.attemptStatus as status
+                   c.id as courseId, a.attemptStatus as status, a.grade as grade
             from ExerciseAttemptEntity a
             join a.user u
             join a.exercise e
@@ -57,7 +62,7 @@ public interface ExerciseAttemptRepository extends JpaRepository<ExerciseAttempt
     /** Попытка пользователя по упражнению в заданном статусе, без учёта курса. */
     @Query("""
             select a.id as attemptId, u.id as userId, e.id as exerciseId,
-                   c.id as courseId, a.attemptStatus as status
+                   c.id as courseId, a.attemptStatus as status, a.grade as grade
             from ExerciseAttemptEntity a
             join a.user u
             join a.exercise e
@@ -71,7 +76,7 @@ public interface ExerciseAttemptRepository extends JpaRepository<ExerciseAttempt
     /** То же, но в рамках конкретного курса. */
     @Query("""
             select a.id as attemptId, u.id as userId, e.id as exerciseId,
-                   c.id as courseId, a.attemptStatus as status
+                   c.id as courseId, a.attemptStatus as status, a.grade as grade
             from ExerciseAttemptEntity a
             join a.user u
             join a.exercise e
@@ -148,18 +153,6 @@ public interface ExerciseAttemptRepository extends JpaRepository<ExerciseAttempt
 
     @Query("select distinct a from ExerciseAttemptEntity a inner join fetch a.exercise left join fetch a.questions left join fetch a.user left join fetch a.course where a.exercise.id = ?1 and a.course.id = ?2")
     List<ExerciseAttemptEntity> getAllByExerciseAndCourse(Long exerciseId, Long courseId);
-
-    @Query("""
-        select cast(f.grade as double)
-        from InteractionEntity i
-        join i.feedback f
-        left join i.clarification c
-        where i.question.exerciseAttempt.id = :attemptId and i.question.stageIndex is not null
-          and (c.id is null or c.answeredAt is not null or f.strategyDecision is not null)
-        order by case when f.strategyDecision = org.vstu.compprehension.enums.Decision.FINISH then 0 else 1 end, i.id desc
-        limit 1
-        """)
-    Optional<Double> calculateFinalGrade(@Param("attemptId") Long attemptId);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("delete from ExerciseAttemptEntity a where a.exercise.id = :exerciseId")

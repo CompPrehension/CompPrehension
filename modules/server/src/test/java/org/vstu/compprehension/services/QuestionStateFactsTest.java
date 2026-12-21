@@ -123,7 +123,7 @@ class QuestionStateFactsTest extends AbstractIntegrationTest {
 
         // Assert.
         assertTrue(feedback.isCorrect());
-        assertEquals(grade, feedback.getGrade());
+        assertEquals(grade, attemptService.getExerciseAttempt(attempt.getAttemptId()).getGrade());
         assertEquals(FIRST_STATE, reloaded.getStateFacts());
     }
 
@@ -204,7 +204,7 @@ class QuestionStateFactsTest extends AbstractIntegrationTest {
                                               @Nullable List<BackendFactData> stateFacts) {
         var result = new Judgement.Verdict(violations.isEmpty(), new Explanation(Explanation.Type.ERROR, "Неверный ответ"),
                 violations, List.of(), 1, stateFacts);
-        return assertInstanceOf(FeedbackDto.class, submitAnswer(question, result));
+        return assertInstanceOf(AnswerResultDto.Evaluated.class, submitAnswer(question, result)).feedback();
     }
 
     private @NotNull AnswerResultDto submitAnswer(@NotNull QuestionData question, @NotNull Judgement result) {

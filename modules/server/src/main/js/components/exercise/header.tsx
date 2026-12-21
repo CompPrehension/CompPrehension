@@ -1,5 +1,6 @@
 import { observer } from 'mobx-react';
 import * as React from 'react';
+import { Badge } from 'react-bootstrap';
 import { Pagination } from './pagination';
 import { getExerciseStore } from "../../stores/exercise-store";
 import { useTranslation } from "react-i18next";
@@ -29,7 +30,12 @@ export const ExerciseHeader = observer(() => {
     return (
         <Header
             crumbs={questionTitle ? [{ label: questionTitle }] : []}
-            pagination={<Pagination />}
+            pagination={<>
+                {exercise.options.supplementaryQuestionsEnabled && currentAttempt.grade != null && (
+                    <Badge className="comp-ph-feedback-grade" bg="primary">{t('grade_feeback')}: {currentAttempt.grade}</Badge>
+                )}
+                <Pagination />
+            </>}
             languageHint={t('language_header')}
             language={user.language}
             userHint={t('signedin_as_header')}

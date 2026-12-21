@@ -14,7 +14,6 @@ import org.vstu.compprehension.frontend.dto.SupplementaryQuestionDto;
 import org.vstu.compprehension.frontend.dto.SupplementaryQuestionRequestDto;
 import org.vstu.compprehension.frontend.dto.feedback.AnswerResultDto;
 import org.vstu.compprehension.frontend.dto.feedback.ClarificationAnswerDto;
-import org.vstu.compprehension.frontend.dto.feedback.FeedbackDto;
 import org.vstu.compprehension.frontend.dto.question.QuestionDto;
 import org.vstu.compprehension.businesslogic.auth.AuthObjects.SystemCapability;
 
@@ -46,7 +45,7 @@ public class QuestionController {
     @RequestMapping(value = {"answerClarification"}, method = { RequestMethod.POST }, produces = "application/json",
             consumes = "application/json")
     @ResponseBody
-    public @NotNull FeedbackDto answerClarification(@RequestBody @NotNull ClarificationAnswerDto answer) {
+    public @NotNull AnswerResultDto.Evaluated answerClarification(@RequestBody @NotNull ClarificationAnswerDto answer) {
         var userId = userService.getCurrentUserId();
         authService.ensureCanWriteQuestion(userId, answer.questionId());
         return exerciseAttemptService.answerClarification(answer);
@@ -132,7 +131,7 @@ public class QuestionController {
      */
     @RequestMapping(value = {"generateNextCorrectAnswer"}, method = { RequestMethod.GET })
     @ResponseBody
-    public FeedbackDto generateNextCorrectAnswer(@RequestParam Long questionId) throws Exception {
+    public AnswerResultDto.Evaluated generateNextCorrectAnswer(@RequestParam Long questionId) throws Exception {
         var userId = userService.getCurrentUserId();
         authService.ensureCanWriteQuestion(userId, questionId);
         return exerciseAttemptService.generateNextCorrectAnswer(questionId);

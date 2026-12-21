@@ -15,7 +15,7 @@ import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeE
 import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationTreeFixture.RULE;
 import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationTreeFixture.TYPES;
 import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationTreeFixture.foreignVariant;
-import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationTreeFixture.judge;
+import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationTreeFixture.buildBinaryOperation;
 import static org.vstu.compprehension.businesslogic.domains.typeevaluation.TypeEvaluationTreeFixture.judgeSituation;
 
 class TypeEvaluationArithmeticTreeTest {
@@ -39,9 +39,13 @@ class TypeEvaluationArithmeticTreeTest {
             "py_mul,     t_list_int, t_float, t_error",
             "py_add,     t_str,      t_int, t_error",
     })
-    void answerByTypingRuleIsCorrect(String operation, String left, String right, String answer) {
+    void answerByTypingRuleIsCorrect(@NotNull String operation, @NotNull String left, @NotNull String right,
+                                     @NotNull String answer) {
+        // Arrange.
+        var situation = buildBinaryOperation(operation, left, right, answer);
+
         // Act.
-        var verdict = judge(operation, left, right, answer);
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.CORRECT, verdict.result());
@@ -134,14 +138,14 @@ class TypeEvaluationArithmeticTreeTest {
         assertEquals(expected, verdict.result());
     }
 
-    /**
-     * Ответ int на деление целых объясняется двумя гипотезами: взят тип операнда или «/» прочитан как деление, которое
-     * над целыми даёт целое, как в некоторых других языках. Навыки у них разные: деление и перенос правил языка.
-     */
+    /** Целый результат деления объясняют типом операнда или правилами другого языка. */
     @Test
     void integerAnswerForTrueDivisionHasTwoHypotheses() {
+        // Arrange.
+        var situation = buildBinaryOperation("py_truediv", "t_int", "t_int", "t_int", foreignVariant("py_integer_division"));
+
         // Act.
-        var verdict = judge("py_truediv", "t_int", "t_int", "t_int", foreignVariant("py_integer_division"));
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -152,8 +156,11 @@ class TypeEvaluationArithmeticTreeTest {
     /** Тип, к которому не ведёт ни одно рассуждение, — ошибка без гипотез, объясняемая правилом деления. */
     @Test
     void unexplainedAnswerHasNoHypotheses() {
+        // Arrange.
+        var situation = buildBinaryOperation("py_truediv", "t_int", "t_int", "t_str");
+
         // Act.
-        var verdict = judge("py_truediv", "t_int", "t_int", "t_str");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -164,8 +171,11 @@ class TypeEvaluationArithmeticTreeTest {
     /** Ответ int при вещественном операнде объясняется только взятым типом операнда. */
     @Test
     void integerAnswerWithFloatOperandTakesOperandType() {
+        // Arrange.
+        var situation = buildBinaryOperation("py_add", "t_int", "t_float", "t_int");
+
         // Act.
-        var verdict = judge("py_add", "t_int", "t_float", "t_int");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -176,8 +186,11 @@ class TypeEvaluationArithmeticTreeTest {
     /** Ответ int на // с вещественным операндом объясняется и типом операнда, и верой в то, что // даёт целое. */
     @Test
     void integerAnswerForFloorDivisionOfFloatHasTwoHypotheses() {
+        // Arrange.
+        var situation = buildBinaryOperation("py_floordiv", "t_float", "t_int", "t_int");
+
         // Act.
-        var verdict = judge("py_floordiv", "t_float", "t_int", "t_int");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -187,8 +200,11 @@ class TypeEvaluationArithmeticTreeTest {
     /** Ответ bool на сложение логических значений объясняется и типом операнда, и тем, что bool будто остаётся bool. */
     @Test
     void booleanAnswerForBooleanArithmeticHasTwoHypotheses() {
+        // Arrange.
+        var situation = buildBinaryOperation("py_add", "t_bool", "t_bool", "t_bool");
+
         // Act.
-        var verdict = judge("py_add", "t_bool", "t_bool", "t_bool");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -199,8 +215,11 @@ class TypeEvaluationArithmeticTreeTest {
     /** Верный ответ засчитывается, даже если к нему приводит и ошибочное рассуждение. */
     @Test
     void correctAnswerAlsoReachedByMisconceptionIsAccepted() {
+        // Arrange.
+        var situation = buildBinaryOperation("py_add", "t_int", "t_int", "t_int");
+
         // Act.
-        var verdict = judge("py_add", "t_int", "t_int", "t_int");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.CORRECT, verdict.result());
@@ -210,13 +229,16 @@ class TypeEvaluationArithmeticTreeTest {
     /** Ответ int на сложение строк из цифр объясняется сложением как в других языках, где «+» складывает их как числа. */
     @Test
     void integerAnswerForNumericStringsIsAdditionOfOtherLanguages() {
-        // Act.
-        var verdict = judgeSituation(TYPES + """
+        // Arrange.
+        var situation = TYPES + """
                 obj a : Literal { hasType(t_str); isNumericText = true; }
                 obj b : Literal { hasType(t_str); isNumericText = true; }
                 var E = obj op : py_add { hasOperand<OperandPlacement:left>(a); hasOperand<OperandPlacement:right>(b); }
                 var T = t_int
-                """ + foreignVariant("py_add_numeric_text"));
+                """ + foreignVariant("py_add_numeric_text");
+
+        // Act.
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -227,22 +249,25 @@ class TypeEvaluationArithmeticTreeTest {
     /** Ответ str на сложение строки с числом объясняется и типом операнда, и сложением, которое само превращает число в строку. */
     @Test
     void textAnswerForTextPlusNumberHasTwoHypotheses() {
+        // Arrange.
+        var situation = buildBinaryOperation("py_add", "t_str", "t_int", "t_str", foreignVariant("py_add_text_conversion"));
+
         // Act.
-        var verdict = judge("py_add", "t_str", "t_int", "t_str", foreignVariant("py_add_text_conversion"));
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
         assertEquals(Set.of(OPERAND_TYPE, "foreign_semantics"), verdict.hypotheses());
     }
 
-    /**
-     * Ответ list[int] на сложение списка чисел с числом объясняется типом операнда, добавлением элемента в конец списка
-     * и поэлементным сложением, как в некоторых других языках.
-     */
+    /** Ответ list[int] при сложении списка и целого числа допускает три объяснения. */
     @Test
     void listAnswerForListPlusElementHasThreeHypotheses() {
+        // Arrange.
+        var situation = buildBinaryOperation("py_add", "t_list_int", "t_int", "t_list_int", foreignVariant("py_add_elementwise"));
+
         // Act.
-        var verdict = judge("py_add", "t_list_int", "t_int", "t_list_int", foreignVariant("py_add_elementwise"));
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -250,27 +275,27 @@ class TypeEvaluationArithmeticTreeTest {
         assertEquals(Set.of(SEQUENCE_OPERATION_SKILL, LANGUAGE_TRANSFER_SKILL), verdict.skills());
     }
 
-    /**
-     * Список, сложенный с числом другого типа, не объясняют добавлением элемента: элемент такого списка — не это число.
-     * Поэлементное сложение и тип операнда его объясняют.
-     */
+    /** Вещественное слагаемое нельзя принять за новый элемент списка целых чисел. */
     @Test
     void listPlusForeignNumberIsNotElementAppended() {
+        // Arrange.
+        var situation = buildBinaryOperation("py_add", "t_list_int", "t_float", "t_list_int", foreignVariant("py_add_elementwise"));
+
         // Act.
-        var verdict = judge("py_add", "t_list_int", "t_float", "t_list_int", foreignVariant("py_add_elementwise"));
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(Set.of(OPERAND_TYPE, "foreign_semantics"), verdict.hypotheses());
     }
 
-    /**
-     * Прочтение операции по правилам другого языка не предлагается, если оно не меняет вердикт: над float «/» и в
-     * других языках даёт float, поэтому ответ int на float / int объясняет только взятый тип операнда.
-     */
+    /** Правило другого языка объясняет ответ только тогда, когда меняет результат операции. */
     @Test
     void foreignReadingThatKeepsVerdictIsNotOffered() {
+        // Arrange.
+        var situation = buildBinaryOperation("py_truediv", "t_float", "t_int", "t_int", foreignVariant("py_integer_division"));
+
         // Act.
-        var verdict = judge("py_truediv", "t_float", "t_int", "t_int", foreignVariant("py_integer_division"));
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -286,9 +311,13 @@ class TypeEvaluationArithmeticTreeTest {
             "py_add,     t_str, t_str,   sequence_operation_applicability",
             "py_mul,     t_list_int, t_int, sequence_operation_applicability",
     })
-    void errorForApplicableArithmeticIsInapplicableAssumed(String operation, String leftType, String rightType, String skill) {
+    void errorForApplicableArithmeticIsInapplicableAssumed(@NotNull String operation,
+                                                           @NotNull String leftType, @NotNull String rightType, @NotNull String skill) {
+        // Arrange.
+        var situation = buildBinaryOperation(operation, leftType, rightType, "t_error");
+
         // Act.
-        var verdict = judge(operation, leftType, rightType, "t_error");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());
@@ -299,8 +328,11 @@ class TypeEvaluationArithmeticTreeTest {
     /** Ответ AttributeError на str + int объясняется путаницей видов ошибок: операция неприменима, но ошибка другая. */
     @Test
     void errorOfOtherKindForInapplicableArithmeticIsErrorKindConfused() {
+        // Arrange.
+        var situation = buildBinaryOperation("py_add", "t_str", "t_int", "t_attribute_error");
+
         // Act.
-        var verdict = judge("py_add", "t_str", "t_int", "t_attribute_error");
+        var verdict = judgeSituation(situation);
 
         // Assert.
         assertEquals(BranchResult.ERROR, verdict.result());

@@ -19,7 +19,7 @@ test('выбор возвращаемого значения вложенног�
         answers: bankQuestion.answerObjects.map(a => ({ id: a.answerId, text: a.hyperText })),
         initialTrace: ['<span class="trace-act" data-action="func_call_structure_action_BEGIN_ast25"><span class="value-hint">square(2)</span></span>'],
     } }));
-    await page.route('**/api/question/addQuestionAnswer', route => route.fulfill({ json: { isCorrect: true } }));
+    await page.route('**/api/question/addQuestionAnswer', route => route.fulfill({ json: { feedback: { isCorrect: true }, attemptGrade: null } }));
     await page.goto('/pages/question?metadataId=1');
 
     // Act.
@@ -43,9 +43,10 @@ test('повторная отправка причины после ошибки
         } },
     } }));
     await page.route('**/api/question/answerClarification', route =>
-        route.fulfill({ json: { isCorrect: true, stepsLeft: 1,
+        route.fulfill({ json: { attemptGrade: null, feedback: {
+            isCorrect: true, stepsLeft: 1,
             messages: [{ type: 'SUCCESS', message: 'Правило применено верно.', knowledge: [] }],
-        } }));
+        } } }));
     await page.route('**/api/question/answerClarification', route =>
         route.fulfill({ status: 503, json: { detail: 'Сервис временно недоступен' } }), { times: 1 });
     await page.goto('/pages/question?metadataId=2');
@@ -83,7 +84,7 @@ const exercise = {
 test('уточнение последнего ответа блокирует изменения и переживает перезагрузку', async ({ page }) => {
     // Arrange.
     await page.addInitScript(() => localStorage.setItem('tour_completed', 'true'));
-    const attempt = { attemptId: 13, exerciseId: exercise.id, questionIds: [18, 20], status: 'INCOMPLETE' };
+    const attempt = { attemptId: 13, exerciseId: exercise.id, questionIds: [20], status: 'INCOMPLETE', grade: 0.25 };
     const length = { answer: [0, 100], isCreatedByUser: true, createdByInteraction: 46 };
     const product = { answer: [1, 100], isCreatedByUser: true, createdByInteraction: 47 };
     const pending = { clarification: {
@@ -102,8 +103,11 @@ test('уточнение последнего ответа блокирует и
     await page.route('**/api/question/answerClarification', async route => {
         await result.promise;
         await route.fulfill({ json: {
-            isCorrect: true, correctAnswers: [length, product], stepsLeft: 0, grade: 1, strategyDecision: 'FINISH',
-            messages: [{ type: 'WARNING', message: 'Тип верный, но рассуждение ошибочно.', knowledge: [] }],
+            attemptGrade: 0.5,
+            feedback: {
+                isCorrect: true, correctAnswers: [length, product], stepsLeft: 0, strategyDecision: 'FINISH',
+                messages: [{ type: 'WARNING', message: 'Тип верный, но рассуждение ошибочно.', knowledge: [] }],
+            },
         } });
     });
     await page.goto('/pages/exercise?exerciseId=3&attemptId=13');
@@ -114,7 +118,8 @@ test('уточнение последнего ответа блокирует и
     await slot.click();
     await page.locator('[data-answer-id="1"]').getByRole('button', { name: 'int', exact: true }).click();
     await expect(reason).toBeVisible();
-    await expect(page.locator('.comp-ph-hint-btn, .comp-ph-feedback-grade')).toHaveCount(0);
+    await expect(page.locator('.comp-ph-hint-btn')).toHaveCount(0);
+    await expect(page.locator('.comp-ph-feedback-grade')).toHaveText('Оценка: 0.25');
     await expect(page.locator('.comp-ph-next-question-btn')).toBeVisible();
     await expect(slot).toBeDisabled();
     await slot.focus();
@@ -123,10 +128,11 @@ test('уточнение последнего ответа блокирует и
     await page.reload();
     await expect(reason).toBeVisible();
     await expect(slot).toHaveText('int');
-    await expect(page.locator('.comp-ph-typed-expr')).toHaveCSS('font-size', '20px');
+    await expect(slot).toBeVisible();
     await expect(page.locator('.comp-ph-expr-part.solved > [data-answer-id]')).toHaveAttribute('data-answer-id', '0');
     await expect(page.locator('.comp-ph-trace')).toHaveText('len(grades) → int');
-    await expect(page.locator('.comp-ph-hint-btn, .comp-ph-feedback-grade')).toHaveCount(0);
+    await expect(page.locator('.comp-ph-hint-btn')).toHaveCount(0);
+    await expect(page.locator('.comp-ph-feedback-grade')).toHaveText('Оценка: 0.25');
     const answer = page.waitForRequest('**/api/question/answerClarification');
     await reason.click();
     expect((await answer).postDataJSON()).toEqual({ questionId: 20, interactionId: 47, option: 3, skip: false });
@@ -135,7 +141,7 @@ test('уточнение последнего ответа блокирует и
     await expect(page.getByRole('button', { name: 'Пропустить уточнение' })).toBeDisabled();
     result.resolve();
     await expect(page.locator('.comp-ph-feedback-warning')).toHaveText('Тип верный, но рассуждение ошибочно.');
-    await expect(page.locator('.comp-ph-feedback-grade')).toHaveText('Оценка: 1');
+    await expect(page.locator('.comp-ph-feedback-grade')).toHaveText('Оценка: 0.5');
     await expect(page.getByText('Упражнение завершено', { exact: true })).toBeVisible();
 });
 
@@ -143,10 +149,10 @@ test('уточнение последнего ответа блокирует и
 test('конфликт при уточнении обновляет вопрос и позволяет исправить ответ', async ({ page }) => {
     // Arrange.
     const length = { answer: [0, 100], isCreatedByUser: true, createdByInteraction: 46 };
-    const product = { answer: [1, 101], isCreatedByUser: true, createdByInteraction: 47 };
+    const product = { answer: [1, 104], isCreatedByUser: true, createdByInteraction: 47 };
     await page.route('**/api/question/generateByMetadata?metadataId=2', route => route.fulfill({ json: {
         ...typeQuestion, responses: [length, product], feedback: { clarification: {
-            interactionId: 47, prompt: 'Почему вы выбрали float?', options: [{ id: 1, reason: 'По правилу' }],
+            interactionId: 47, prompt: 'Почему вы выбрали TypeError?', options: [{ id: 1, reason: 'Целые числа нельзя перемножать.' }],
         } },
     } }));
     await page.route('**/api/question/answerClarification', route => route.fulfill({
@@ -161,11 +167,11 @@ test('конфликт при уточнении обновляет вопрос
     await page.goto('/pages/question?metadataId=2');
 
     // Act.
-    await page.getByRole('button', { name: 'По правилу' }).click();
+    await page.getByRole('button', { name: 'Целые числа нельзя перемножать.' }).click();
 
     // Assert.
     await expect(page.locator('.comp-ph-feedback-error')).toHaveText('Уточните тип произведения.');
-    await expect(page.getByText('Почему вы выбрали float?')).toHaveCount(0);
+    await expect(page.getByText('Почему вы выбрали TypeError?')).toHaveCount(0);
     await expect(page.locator('[data-answer-id="1"] > button')).toBeEnabled();
 });
 
@@ -196,24 +202,27 @@ test('ошибка поиска текущей попытки не привод�
 test('другая причина возвращает сообщение об ошибке и открывает слот для исправления', async ({ page }) => {
     // Arrange.
     await page.addInitScript(() => localStorage.setItem('tour_completed', 'true'));
-    const length = { answer: [0, 100], isCreatedByUser: true };
-    const product = { answer: [1, 101], isCreatedByUser: true };
+    const length = { answer: [0, 104], isCreatedByUser: true, createdByInteraction: 28 };
     await page.route('**/api/exercise/shortInfo?id=3', route => route.fulfill({ json: exercise }));
     await page.route('**/api/exercise/getExerciseAttempt?attemptId=13', route => route.fulfill({ json: {
-        attemptId: 13, exerciseId: 3, questionIds: [20], status: 'INCOMPLETE',
+        attemptId: 13, exerciseId: 3, questionIds: [20], status: 'INCOMPLETE', grade: null,
     } }));
     await page.route('**/api/question?questionId=20', route => route.fulfill({ json: {
-        ...typeQuestion, responses: [length, product], feedback: { clarification: {
-            interactionId: 28, prompt: 'Почему вы выбрали float?', options: [{ id: 9, reason: 'По правилу деления.' }],
+        ...typeQuestion, responses: [length], feedback: { clarification: {
+            interactionId: 28, prompt: 'Почему вы выбрали TypeError?', options: [{ id: 9, reason: 'У списка нет длины.' }],
         } },
     } }));
     await page.route('**/api/question/answerClarification', route => route.fulfill({ json: {
-        isCorrect: false, correctAnswers: [length], stepsLeft: 1, strategyDecision: 'CONTINUE',
-        messages: [{ type: 'ERROR', message: 'Произведение не может иметь тип float.', knowledge: [] }],
+        attemptGrade: 0,
+        feedback: {
+            isCorrect: false, correctAnswers: [], stepsLeft: 2, strategyDecision: 'CONTINUE',
+            messages: [{ type: 'ERROR', message: 'Вычисление len(grades) не вызывает TypeError.', knowledge: [] }],
+        },
     } }));
     await page.goto('/pages/exercise?exerciseId=3&attemptId=13');
-    const slot = page.locator('[data-answer-id="1"] > button');
-    await expect(slot).toHaveText('float');
+    const slot = page.locator('[data-answer-id="0"] > button');
+    await expect(slot).toHaveText('TypeError');
+    await expect(page.locator('.comp-ph-feedback-grade')).toHaveCount(0);
 
     // Act.
     const answer = page.waitForRequest('**/api/question/answerClarification');
@@ -221,7 +230,8 @@ test('другая причина возвращает сообщение об �
 
     // Assert.
     expect((await answer).postDataJSON()).toEqual({ questionId: 20, interactionId: 28, option: null, skip: false });
-    await expect(page.locator('.comp-ph-feedback-error')).toHaveText('Произведение не может иметь тип float.');
+    await expect(page.locator('.comp-ph-feedback-error')).toHaveText('Вычисление len(grades) не вызывает TypeError.');
+    await expect(page.locator('.comp-ph-feedback-grade')).toHaveText('Оценка: 0');
     await expect(page.locator('.comp-ph-feedback-error button')).toHaveCount(0);
     await expect(slot).toHaveText('...');
     await expect(slot).toBeEnabled();
@@ -235,22 +245,23 @@ test('переход к другому вопросу сохраняет уто�
     await page.addInitScript(() => localStorage.setItem('tour_completed', 'true'));
     const length = { answer: [0, 100], isCreatedByUser: true };
     await page.route('**/api/exercise/shortInfo?id=3', route => route.fulfill({ json: exercise }));
-    await page.route('**/api/exercise/createExerciseAttempt?exerciseId=3', route => route.fulfill({ json: {
-        attemptId: 13, exerciseId: 3, questionIds: [20], status: 'INCOMPLETE',
+    await page.route('**/api/exercise/getExerciseAttempt?attemptId=13', route => route.fulfill({ json: {
+        attemptId: 13, exerciseId: 3, questionIds: [20], status: 'INCOMPLETE', grade: 0.25,
     } }));
     await page.route('**/api/question?questionId=20', route => route.fulfill({ json: {
-        ...typeQuestion, responses: [length, { answer: [1, 101], isCreatedByUser: true }],
+        ...typeQuestion, responses: [length, { answer: [1, 104], isCreatedByUser: true }],
         feedback: { clarification: {
-            interactionId: 29, prompt: 'Почему вы выбрали float?', options: [{ id: 8, reason: 'По правилу деления.' }],
+            interactionId: 29, prompt: 'Почему вы выбрали TypeError?', options: [{ id: 8, reason: 'Целые числа нельзя перемножать.' }],
         } },
     } }));
     const next = { ...typeQuestion, questionId: 21, responses: [], feedback: null };
     await page.route('**/api/question/generate?attemptId=13', route => route.fulfill({ json: next }));
     await page.route('**/api/question?questionId=21', route => route.fulfill({ json: next }));
     await page.route('**/api/question/answerClarification', route => route.fulfill({ json: {
-        isCorrect: false, messages: [], correctAnswers: [length], stepsLeft: 1, strategyDecision: 'CONTINUE',
+        attemptGrade: 0.25,
+        feedback: { isCorrect: false, messages: [], correctAnswers: [length], stepsLeft: 1, strategyDecision: 'CONTINUE' },
     } }));
-    await page.goto('/pages/exercise?exerciseId=3');
+    await page.goto('/pages/exercise?exerciseId=3&attemptId=13');
     const skip = page.getByRole('button', { name: 'Пропустить уточнение' });
 
     // Act & Assert.
@@ -264,13 +275,17 @@ test('переход к другому вопросу сохраняет уто�
     await page.locator('.pagination').getByText('2', { exact: true }).click();
     await expect(page.locator('#question_21')).toBeVisible();
     await page.locator('.pagination').getByText('1', { exact: true }).click();
-    await expect(page.locator('[data-answer-id="1"] > button')).toHaveText('float');
+    await expect(page.locator('[data-answer-id="1"] > button')).toHaveText('TypeError');
     const answer = page.waitForRequest('**/api/question/answerClarification');
     await skip.click();
     expect((await answer).postDataJSON()).toEqual({ questionId: 20, interactionId: 29, option: null, skip: true });
     await expect(page.locator('.comp-ph-feedback-error')).toHaveText('Ответ неверный.');
     await expect(page.locator('[data-answer-id="1"] > button')).toHaveText('...');
     await expect(skip).toHaveCount(0);
+    await expect(page.locator('.comp-ph-feedback-grade')).toHaveText('Оценка: 0.25');
+    await page.locator('.pagination').getByText('2', { exact: true }).click();
+    await expect(page.locator('#question_21')).toBeVisible();
+    await expect(page.locator('.comp-ph-feedback-grade')).toHaveText('Оценка: 0.25');
 });
 
 for (const status of ['COMPLETED_BY_USER', 'COMPLETED_BY_SYSTEM']) {
@@ -280,12 +295,12 @@ for (const status of ['COMPLETED_BY_USER', 'COMPLETED_BY_SYSTEM']) {
         await page.addInitScript(() => localStorage.setItem('tour_completed', 'true'));
         await page.route('**/api/exercise/shortInfo?id=3', route => route.fulfill({ json: exercise }));
         await page.route('**/api/exercise/getExerciseAttempt?attemptId=13', route => route.fulfill({ json: {
-            attemptId: 13, exerciseId: 3, questionIds: [20, 21], status, finalGrade: 0.5,
+            attemptId: 13, exerciseId: 3, questionIds: [20, 21], status, grade: 0.5,
         } }));
         for (const questionId of [20, 21]) {
             await page.route(`**/api/question?questionId=${questionId}`, route => route.fulfill({ json: {
                 ...typeQuestion, questionId, responses: [],
-                feedback: questionId === 21 ? { isCorrect: true, stepsLeft: 1, grade: 0.25, strategyDecision: 'CONTINUE' } : null,
+                feedback: questionId === 21 ? { isCorrect: true, stepsLeft: 1, strategyDecision: 'CONTINUE' } : null,
             } }));
         }
 

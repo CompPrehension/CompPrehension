@@ -8,13 +8,12 @@ import org.vstu.compprehension.enums.Language;
 import org.vstu.compprehension.frontend.ExerciseAttemptFrontendService;
 import org.vstu.compprehension.frontend.dto.AnswerDto;
 import org.vstu.compprehension.frontend.dto.InteractionDto;
-import org.vstu.compprehension.frontend.dto.feedback.FeedbackDto;
+import org.vstu.compprehension.frontend.dto.feedback.AnswerResultDto.Evaluated;
 import org.vstu.compprehension.infrastructure.TestData;
 import org.vstu.compprehension.services.QuestionDataService;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.Arrays;
-import java.util.Set;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -39,23 +38,22 @@ class ClarificationControllerTest extends AbstractAuthorizationTest {
         var shown = objectMapper.readTree(mockMvc.perform(get("/api/question").param("questionId", String.valueOf(questionId)))
                 .andReturn().getResponse().getContentAsString());
         var clarification = shown.path("feedback").path("clarification");
-        var second = clarification.path("options").get(1);
+        var second = clarification.path("options").get(1).required("id").asInt();
 
         // Act.
         var result = mockMvc.perform(post("/api/question/answerClarification")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"questionId": %d, "interactionId": %d, "option": %d, "skip": false}
-                        """.formatted(questionId, clarification.path("interactionId").asLong(), second.path("id").asInt())));
+                        """.formatted(questionId, clarification.required("interactionId").asLong(), second)));
 
         // Assert.
-        assertEquals(Set.of("clarification"), Set.copyOf(shown.path("feedback").propertyNames()));
         result.andExpect(status().isOk())
-                .andExpect(jsonPath("$.isCorrect").value(false))
-                .andExpect(jsonPath("$.messages[0].message").isNotEmpty())
+                .andExpect(jsonPath("$.feedback.isCorrect").value(false))
+                .andExpect(jsonPath("$.feedback.messages[0].message").isNotEmpty())
                 .andExpect(jsonPath("$.clarification").doesNotHaveJsonPath());
         var answered = questionDataService.getQuestion(questionId).getInteractions().getLast();
-        assertEquals(second.path("id").asInt(), answered.getClarification().chosenReasoning());
+        assertEquals(second, answered.getClarification().chosenReasoning());
     }
 
     // len(grades) — int, затем total / len(grades) — int: ошибка, которую объясняют два заблуждения.
@@ -63,11 +61,11 @@ class ClarificationControllerTest extends AbstractAuthorizationTest {
         var question = service.generateQuestionByMetadata(TestData.TypeEvaluationBank.AVERAGE_OF_GRADES_METADATA_ID,
                 Language.ENGLISH);
         var lengthAsInt = new AnswerDto(TestData.TypeEvaluationBank.LEN_SLOT, TestData.TypeEvaluationBank.INT_TYPE, true, null);
-        var afterLength = assertInstanceOf(FeedbackDto.class, service.addQuestionAnswer(
+        var afterLength = assertInstanceOf(Evaluated.class, service.addQuestionAnswer(
                 new InteractionDto(question.getQuestionId(), new AnswerDto[] { lengthAsInt })));
         var divisionAsInt = new AnswerDto(TestData.TypeEvaluationBank.DIV_SLOT, TestData.TypeEvaluationBank.INT_TYPE, true, null);
         service.addQuestionAnswer(new InteractionDto(question.getQuestionId(),
-                Stream.concat(Arrays.stream(afterLength.getCorrectAnswers()), Stream.of(divisionAsInt)).toArray(AnswerDto[]::new)));
+                Stream.concat(Arrays.stream(afterLength.feedback().getCorrectAnswers()), Stream.of(divisionAsInt)).toArray(AnswerDto[]::new)));
         return question.getQuestionId();
     }
 }

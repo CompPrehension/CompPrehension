@@ -6,7 +6,6 @@ import org.vstu.compprehension.enums.Language;
 import org.vstu.compprehension.frontend.dto.*;
 import org.vstu.compprehension.frontend.dto.feedback.AnswerResultDto;
 import org.vstu.compprehension.frontend.dto.feedback.ClarificationAnswerDto;
-import org.vstu.compprehension.frontend.dto.feedback.FeedbackDto;
 import org.vstu.compprehension.frontend.dto.question.QuestionDto;
 
 public interface ExerciseAttemptFrontendService {
@@ -22,9 +21,9 @@ public interface ExerciseAttemptFrontendService {
 
     @NotNull QuestionDto getQuestion(@NotNull Long questionId);
 
-    @NotNull FeedbackDto generateNextCorrectAnswer(@NotNull Long questionId);
+    @NotNull AnswerResultDto.Evaluated generateNextCorrectAnswer(@NotNull Long questionId);
 
-    @NotNull FeedbackDto answerClarification(@NotNull ClarificationAnswerDto answer);
+    @NotNull AnswerResultDto.Evaluated answerClarification(@NotNull ClarificationAnswerDto answer);
 
     @Nullable ExerciseAttemptDto getExerciseAttempt(@NotNull Long attemptId);
 

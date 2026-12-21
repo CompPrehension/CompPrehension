@@ -32,6 +32,9 @@ public class ExerciseAttemptEntity {
     @Enumerated(EnumType.ORDINAL)
     private AttemptStatus attemptStatus;
 
+    @Column(name = "grade")
+    private @Nullable Float grade;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Date createdAt;

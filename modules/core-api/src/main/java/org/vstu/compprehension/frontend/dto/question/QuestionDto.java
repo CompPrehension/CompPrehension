@@ -3,7 +3,7 @@ package org.vstu.compprehension.frontend.dto.question;
 import org.vstu.compprehension.data.questionoptions.QuestionOptionsData;
 import lombok.Builder;
 import org.vstu.compprehension.frontend.dto.AnswerDto;
-import org.vstu.compprehension.frontend.dto.feedback.AnswerResultDto;
+import org.vstu.compprehension.frontend.dto.feedback.QuestionFeedbackDto;
 import org.vstu.compprehension.frontend.dto.QuestionAnswerDto;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -23,7 +23,7 @@ public class QuestionDto {
     @Builder.Default
     private QuestionAnswerDto[] answers = new QuestionAnswerDto[0];
     private AnswerDto[] responses;
-    private @Nullable AnswerResultDto feedback;
+    private @Nullable QuestionFeedbackDto feedback;
     @Nullable
     private String[] initialTrace;
 }

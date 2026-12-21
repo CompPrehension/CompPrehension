@@ -5,6 +5,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import org.vstu.compprehension.data.question.AnswerFeedbackData;
+import org.vstu.compprehension.data.question.EvaluatedAnswerData;
 import org.vstu.compprehension.data.question.QuestionViewData;
 import org.vstu.compprehension.data.question.ResponseData;
 import org.vstu.compprehension.frontend.dto.AnswerDto;
@@ -23,14 +24,18 @@ class FeedbackDtoMapperImpl implements FeedbackDtoMapper {
     private final Mapper<ResponseData, AnswerDto> answerDtoMapper;
 
     @Override
+    public @NotNull AnswerResultDto.Evaluated map(@NotNull EvaluatedAnswerData result) {
+        return new AnswerResultDto.Evaluated(map(result.feedback()), result.attemptGrade());
+    }
+
+    @Override
     public @NotNull FeedbackDto map(@NotNull AnswerFeedbackData feedback) {
         return FeedbackDto.builder()
                 .isCorrect(feedback.correct())
-                .grade(feedback.grade())
                 .correctSteps(feedback.correctSteps())
                 .stepsWithErrors(feedback.stepsWithErrors())
                 .stepsLeft(feedback.stepsLeft())
-                .correctAnswers(toAnswerDtos(feedback.correctAnswers()))
+                .correctAnswers(toAnswerDtos(feedback.correctResponses()))
                 .messages(toMessageDtos(feedback.messages()))
                 .strategyDecision(feedback.strategyDecision())
                 .trace(feedback.trace())

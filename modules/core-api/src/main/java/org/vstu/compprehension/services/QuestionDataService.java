@@ -1,7 +1,7 @@
 package org.vstu.compprehension.services;
 
 import org.jetbrains.annotations.NotNull;
-import org.vstu.compprehension.businesslogic.strategies.StrategyDecision;
+import org.vstu.compprehension.enums.Decision;
 import org.jetbrains.annotations.Nullable;
 import org.vstu.compprehension.data.question.*;
 import org.vstu.compprehension.enums.Language;
@@ -34,7 +34,7 @@ public interface QuestionDataService {
 
      void updateStateFacts(long questionId, @Nullable List<BackendFactData> stateFacts);
 
-     void gradeInteraction(long interactionId, @NotNull StrategyDecision decision);
+     void saveDecision(long interactionId, @NotNull Decision decision);
 
      /** Записать ответ студента на уточняющий вопрос взаимодействия: идентификатор выбранного рассуждения, без него — другая причина. */
      void answerClarification(long interactionId, @Nullable Integer chosenReasoning);

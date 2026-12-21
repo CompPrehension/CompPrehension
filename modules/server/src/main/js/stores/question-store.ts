@@ -2,7 +2,7 @@ import * as E from "fp-ts/lib/Either";
 import { makeAutoObservable, toJS } from "mobx";
 import { questionController } from "../controllers";
 import { Answer } from "../types/answer";
-import { AnswerResult, Clarification, ClarificationChoice, Feedback } from "../types/feedback";
+import { AnswerResult, Clarification, ClarificationChoice, EvaluatedAnswer, Feedback } from "../types/feedback";
 import { Question } from "../types/question";
 import { RequestError } from "../types/request-error";
 import { PromiseEither } from "../utils/ajax";
@@ -26,7 +26,10 @@ export class QuestionStore {
     questionState: 'INITIAL' | 'LOADING' | 'LOADED' | 'ANSWER_EVALUATING' | 'COMPLETED' = 'INITIAL';
     storeState: { tag: 'VALID' } | { tag: 'ERROR', error: RequestError, } = { tag: 'VALID' };
 
-    constructor(private readonly isAttemptClosed: () => boolean = () => false) {
+    constructor(
+        private readonly isAttemptClosed: () => boolean = () => false,
+        private readonly onEvaluated?: (result: EvaluatedAnswer) => void,
+    ) {
         makeAutoObservable(this);
     }
 
@@ -71,9 +74,10 @@ export class QuestionStore {
         }
 
         this.clarification = undefined;
-        this.feedback = result;
-        this.lastAnswer = result.correctAnswers ?? this.lastAnswer;
-        this.setQuestionState(result.stepsLeft === 0 ? 'COMPLETED' : 'LOADED');
+        this.feedback = result.feedback;
+        this.lastAnswer = result.feedback.correctAnswers ?? this.lastAnswer;
+        this.setQuestionState(result.feedback.stepsLeft === 0 ? 'COMPLETED' : 'LOADED');
+        this.onEvaluated?.(result);
     }
 
     private setQuestionState = (newState: QuestionStore['questionState']) => {

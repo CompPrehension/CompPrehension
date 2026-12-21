@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import com.google.gson.JsonParser;
 import org.jetbrains.annotations.NotNull;
 import org.vstu.compprehension.businesslogic.storage.SerializableQuestion;
-import org.vstu.compprehension.data.question.CountedKnowledgeData;
 import org.vstu.compprehension.data.question.AnswerData;
 import org.vstu.compprehension.data.question.AnswerObjectData;
 import org.vstu.compprehension.data.question.FeedbackData;
@@ -94,44 +93,21 @@ public final class DomainFixtures {
     }
 
     /** Вердикт, в котором ход мысли студента не установлен. */
-    public static Judgement.Verdict verdict(Judgement judgement) {
+    public static @NotNull Judgement.Verdict verdict(@NotNull Judgement judgement) {
         return assertInstanceOf(Judgement.Verdict.class, judgement);
     }
 
     /** Вердикт, в котором ответ объясняют рассуждения студента. */
-    public static Judgement.Reasoned reasoned(Judgement judgement) {
+    public static @NotNull Judgement.Reasoned reasoned(@NotNull Judgement judgement) {
         return assertInstanceOf(Judgement.Reasoned.class, judgement);
     }
 
     /** Единственное рассуждение, которым объясняется ответ. */
-    public static Reasoning onlyReasoning(Judgement.Reasoned judgement) {
+    public static @NotNull Reasoning onlyReasoning(@NotNull Judgement.Reasoned judgement) {
         if (judgement.reasonings().size() != 1) {
             throw new IllegalStateException("Ответ объясняют несколько рассуждений: " + judgement.reasonings());
         }
         return judgement.reasonings().getFirst();
-    }
-
-    /** Нарушения, которые засчитываются за ответ сразу, до уточнения рассуждения. */
-    public static List<ViolationData> violations(Judgement judgement) {
-        return countedKnowledge(judgement).getViolations();
-    }
-
-    /** Знания, которые засчитываются за ответ как применённые верно, до уточнения рассуждения. */
-    public static List<String> appliedKnowledge(Judgement judgement) {
-        return countedKnowledge(judgement).getAppliedKnowledge();
-    }
-
-    // Отбор вероятных рассуждений делает тренажёр, а не домен: здесь в счёт идут все рассуждения.
-    private static CountedKnowledgeData countedKnowledge(Judgement judgement) {
-        var reasonings = switch (judgement) {
-            case Judgement.Verdict verdict -> List.of(new InteractionReasoningData(0, List.of(), true,
-                    verdict.isAnswerCorrect(), null, verdict.violations(), verdict.appliedKnowledge()));
-            case Judgement.Reasoned reasoned -> reasoned.reasonings().stream()
-                    .map(reasoning -> new InteractionReasoningData(reasoning.id(), reasoning.assumptions(), true,
-                            reasoning.isCorrect(), reasoning.reason(), reasoning.violations(), reasoning.appliedKnowledge()))
-                    .toList();
-        };
-        return new CountedKnowledgeData(judgement.isAnswerCorrect(), reasonings, null, false);
     }
 
     public static QuestionData withCorrectSteps(QuestionData question, List<AnswerObjectData> given, int totalSteps) {

@@ -8,7 +8,6 @@ import { LoadingWrapper } from "../components/common/loader";
 import { Modal } from "../components/common/modal";
 import { Optional } from "../components/common/optional";
 import { CurrentQuestion } from "../components/exercise/current-question";
-import { GradeBadge } from "../components/exercise/feedback";
 import { GenerateNextAnswerBtn } from "../components/exercise/generate-next-answer-btn";
 import { GenerateNextQuestionBtn } from "../components/exercise/generate-next-question-btn";
 import { ExerciseHeader } from "../components/exercise/header";
@@ -178,9 +177,7 @@ export const Exercise = observer(() => {
                 <Optional isVisible={exerciseState === 'COMPLETED'}>
                   <div className='mt-3'>
                     <Alert variant={'success'}>
-                      <span>{t('exercise_completed')!}</span>{' '}
-                      {exerciseStore.exercise?.options.supplementaryQuestionsEnabled && exerciseStore.currentAttempt?.finalGrade != null &&
-                        <GradeBadge grade={exerciseStore.currentAttempt.finalGrade} />}
+                      {t('exercise_completed')}
                     </Alert>
                   </div>
                 </Optional>

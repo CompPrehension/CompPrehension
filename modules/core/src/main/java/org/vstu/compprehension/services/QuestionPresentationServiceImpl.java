@@ -8,10 +8,12 @@ import org.vstu.compprehension.businesslogic.HyperText;
 import org.vstu.compprehension.businesslogic.domains.DomainFactory;
 import org.vstu.compprehension.businesslogic.strategies.StrategyDecision;
 import org.vstu.compprehension.data.question.AnswerFeedbackData;
+import org.vstu.compprehension.data.question.EvaluatedAnswerData;
 import org.vstu.compprehension.data.question.QuestionData;
 import org.vstu.compprehension.data.question.QuestionInteractionData;
 import org.vstu.compprehension.data.question.QuestionViewData;
 import org.vstu.compprehension.data.question.ResponseData;
+import org.vstu.compprehension.enums.Decision;
 import org.vstu.compprehension.enums.Language;
 import org.vstu.compprehension.repositories.data.QuestionDataRepository;
 
@@ -68,19 +70,19 @@ class QuestionPresentationServiceImpl implements QuestionPresentationService {
         int correctSteps = question.correctInteractionsCount();
         return new AnswerFeedbackData(correctSteps, question.getInteractions().size() - correctSteps,
                 getSolutionTrace(question, language), messages, question.latestCorrectResponses(), last.isCorrect(),
-                feedback.getInteractionsLeft(), last.isAwaitingClarification() ? null : feedback.getGrade(),
-                feedback.getStrategyDecision());
+                feedback.getInteractionsLeft(), feedback.getStrategyDecision());
     }
 
     @Override
-    public @NotNull AnswerFeedbackData prepareFeedback(@NotNull QuestionData question, @NotNull Language language,
+    public @NotNull EvaluatedAnswerData prepareFeedback(@NotNull QuestionData question, @NotNull Language language,
                                                       @Nullable List<AnswerFeedbackData.Message> messages,
-                                                      @NotNull List<ResponseData> correctAnswers, boolean correct,
-                                                      int stepsLeft, @NotNull StrategyDecision decision) {
+                                                      @NotNull List<ResponseData> correctResponses, boolean correct,
+                                                      int stepsLeft, @Nullable StrategyDecision decision) {
         int correctSteps = question.correctInteractionsCount();
-        return new AnswerFeedbackData(correctSteps, question.getInteractions().size() - correctSteps,
-                getSolutionTrace(question, language), messages, correctAnswers, correct, stepsLeft,
-                decision.grade(), decision.decision());
+        var feedback = new AnswerFeedbackData(correctSteps, question.getInteractions().size() - correctSteps,
+                getSolutionTrace(question, language), messages, correctResponses, correct, stepsLeft,
+                decision == null ? Decision.CONTINUE : decision.decision());
+        return new EvaluatedAnswerData(feedback, decision == null ? null : decision.grade());
     }
 
     private @NotNull List<AnswerFeedbackData.Message> clarificationMessages(@NotNull QuestionData question,
