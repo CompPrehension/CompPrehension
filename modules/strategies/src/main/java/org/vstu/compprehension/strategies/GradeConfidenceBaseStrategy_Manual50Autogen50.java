@@ -50,7 +50,7 @@ public class GradeConfidenceBaseStrategy_Manual50Autogen50 extends GradeConfiden
     }
 
     @Override
-    public QuestionRequest generateQuestionRequest(@NotNull AttemptStageData stage) {
+    public @NotNull QuestionRequest generateQuestionRequest(@NotNull AttemptStageData stage) {
         QuestionRequest qr = super.generateQuestionRequest(stage);
         qr = qr.toBuilder()
                 .lawsSearchDirection(SearchDirections.TO_SIMPLE)

@@ -4,7 +4,7 @@ import { Interaction } from '../types/interaction';
 import type { AnswerResult, ClarificationAnswer, QuestionFeedback } from '../types/feedback';
 import type { SupplementaryQuestionRequest } from '../types/supplementary-question';
 import { readApiDelayMs } from './api-delay';
-import { mockBackends, mockCard, mockDomains, mockStrategies, saveMockCard } from './exercise-settings';
+import { mockBackends, mockCard, mockDomains, mockGradingStrategies, mockStrategies, saveMockCard } from './exercise-settings';
 import { answerClarification, gradeAnswers, mockAttempt, mockQuestions, nextCorrectAnswer, recordAnswers, resetAnswers } from './questions';
 import { expressionFollowUp, gradeExpressionFollowUp } from './supplementary-question';
 
@@ -69,6 +69,7 @@ export const handlers = [
     // ---- exercise settings page ----
 
     http.get('/api/refTables/domains', () => HttpResponse.json(mockDomains)),
+    http.get('/api/refTables/gradingStrategies', () => HttpResponse.json(mockGradingStrategies)),
     http.get('/api/refTables/strategies', () => HttpResponse.json(mockStrategies)),
     http.get('/api/refTables/backends', () => HttpResponse.json(mockBackends)),
     http.get('/api/refTables/domainLaws', () => HttpResponse.json(mockDomains[0].laws.map(l => l.name))),
@@ -104,6 +105,7 @@ export const handlers = [
             correctAnswerGenerationEnabled: true,
             newQuestionGenerationEnabled: true,
             supplementaryQuestionsEnabled: true,
+            gradingStrategyId: 'Accuracy',
             maxExpectedConcurrentStudents: 7,
         },
     })),

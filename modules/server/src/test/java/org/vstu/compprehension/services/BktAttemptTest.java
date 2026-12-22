@@ -3,10 +3,12 @@ package org.vstu.compprehension.services;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.Transactional;
@@ -68,12 +70,79 @@ class BktAttemptTest extends AbstractIntegrationTest {
         TestUserService.reset();
     }
 
+    /** Частичные решения сверх плана первого этапа не приносят баллы за второй. */
+    @ParameterizedTest
+    @ValueSource(strings = {"Accuracy", "BktStrategy"})
+    void partialAnswersCannotEarnCreditForAnotherStage(@NotNull String gradingStrategyId) {
+        // Arrange.
+        var bkt = mock(BktService.class);
+        var attempt = startAttempt(bkt, gradingStrategyId, List.of(bktStage(1), bktStage(1)));
+        setNumericSkillState(bkt, "mastered", 1);
+        var length = new AnswerDto(LEN_SLOT, INT_TYPE, true, null);
+        for (int i = 0; i < 6; i++) {
+            long question = addProduct(attempt, 0);
+            service.addQuestionAnswer(new InteractionDto(question, new AnswerDto[]{length}));
+        }
+
+        // Act.
+        var first = solveProduct(addProduct(attempt, 0));
+        long second = addProduct(attempt, 1);
+        service.generateNextCorrectAnswer(second);
+        var finished = service.generateNextCorrectAnswer(second);
+
+        // Assert.
+        assertEquals(0.5f, first.attemptGrade(), 0.0001f);
+        assertEquals(Decision.FINISH, finished.feedback().getStrategyDecision());
+        assertEquals(0.5f, finished.attemptGrade(), 0.0001f);
+    }
+
+    /** При оценке по правильности досрочный переход убирает оставшиеся вопросы из плана без бонуса BKT. */
+    @Test
+    void earlyCompletionWithAccuracyUsesOnlyAssignedQuestions() {
+        // Arrange.
+        var bkt = mock(BktService.class);
+        var attempt = startAttempt(bkt, "Accuracy", List.of(bktStage(3)));
+        setNumericSkillState(bkt, "mastered", 0.8);
+
+        // Act.
+        var result = solveProduct(addProduct(attempt, 0));
+
+        // Assert.
+        assertEquals(Decision.FINISH, result.feedback().getStrategyDecision());
+        assertEquals(0.5f, result.attemptGrade(), 0.0001f);
+    }
+
+    /** На статическом этапе BKT учитывает даже нулевой прогноз, а без прогноза сохраняет балл за верные шаги. */
+    @ParameterizedTest
+    @CsvSource({", 0.25", "0, 0", "0.5, 0.125"})
+    void staticQuestionsContributeToBktGrade(@Nullable Double prediction, float expectedGrade) {
+        // Arrange.
+        var bkt = mock(BktService.class);
+        var warmup = ExerciseStageData.builder().strategyId("StaticStrategy").numberOfQuestions(1)
+                .skills(List.of(new ExerciseSkillDto("numeric_result_type", RoleInExercise.TARGETED))).build();
+        var attempt = startAttempt(bkt, "BktStrategy", List.of(warmup, bktStage(1)));
+        if (prediction == null) {
+            when(bkt.getSkillStates("type_eval_dt", GLOBAL_STUDENT_ID, List.of("numeric_result_type")))
+                    .thenReturn(List.of());
+        } else {
+            setNumericSkillState(bkt, "unmastered", prediction);
+        }
+
+        // Act.
+        var result = solveProduct(addProduct(attempt, 0));
+
+        // Assert.
+        assertEquals(expectedGrade, result.attemptGrade(), 0.0001f);
+        assertEquals(Decision.CONTINUE, result.feedback().getStrategyDecision());
+        verify(bkt, times(2)).updateBktRoster(eq("type_eval_dt"), eq(GLOBAL_STUDENT_ID), eq(true), anyList());
+    }
+
     /** Уточнение после перехода к другому вопросу передаёт модели навык выбранной ошибки ровно один раз. */
     @Test
     void delayedReasonObservesOriginalAnswerOnce() {
         // Arrange.
         var bkt = mock(BktService.class);
-        var attempt = startAttempt(bkt, List.of(bktStage(2)));
+        var attempt = startAttempt(bkt, "BktStrategy", List.of(bktStage(2)));
         var answer = prepareMisreadLengthClarification(addProduct(attempt, 0));
         verify(bkt, never()).updateBktRoster(anyString(), anyLong(), anyBoolean(), anyList());
         long next = addProduct(attempt, 0);
@@ -96,7 +165,7 @@ class BktAttemptTest extends AbstractIntegrationTest {
     void skippedQuestionsDoNotReduceBonusOrReopenPassedStage() {
         // Arrange.
         var bkt = mock(BktService.class);
-        var attempt = startAttempt(bkt, List.of(bktStage(2), bktStage(1)));
+        var attempt = startAttempt(bkt, "BktStrategy", List.of(bktStage(2), bktStage(1)));
         setNumericSkillState(bkt, "mastered", 1);
         addProduct(attempt, 0);
         addProduct(attempt, 0);
@@ -111,7 +180,7 @@ class BktAttemptTest extends AbstractIntegrationTest {
         // Assert.
         assertEquals(1, next.getIndex());
         assertEquals(0.5f, first.attemptGrade(), 0.0001f);
-        assertEquals(0.5f, last.attemptGrade(), 0.0001f);
+        assertEquals(1f / 3, last.attemptGrade(), 0.0001f);
         assertEquals(Decision.FINISH, last.feedback().getStrategyDecision());
     }
 
@@ -120,7 +189,7 @@ class BktAttemptTest extends AbstractIntegrationTest {
     void masteryBetweenQuestionsDoesNotSkipAnUnfinishedStage() {
         // Arrange.
         var bkt = mock(BktService.class);
-        var attempt = startAttempt(bkt, List.of(bktStage(2), bktStage(1)));
+        var attempt = startAttempt(bkt, "BktStrategy", List.of(bktStage(2), bktStage(1)));
         setNumericSkillState(bkt, "unmastered", 0.5);
         solveProduct(addProduct(attempt, 0));
         setNumericSkillState(bkt, "mastered", 1);
@@ -140,7 +209,7 @@ class BktAttemptTest extends AbstractIntegrationTest {
     void earlyCompletionBonusOnlyCoversQuestionsWithoutAnswers() {
         // Arrange.
         var bkt = mock(BktService.class);
-        var attempt = startAttempt(bkt, List.of(bktStage(4)));
+        var attempt = startAttempt(bkt, "BktStrategy", List.of(bktStage(4)));
         setNumericSkillState(bkt, "unmastered", 0.5);
         solveProduct(addProduct(attempt, 0));
         long second = addProduct(attempt, 0);
@@ -159,12 +228,12 @@ class BktAttemptTest extends AbstractIntegrationTest {
         assertEquals((0.5f + 0.25f + 0.5f + 1f) / 4, finished.attemptGrade(), 0.0001f);
     }
 
-    /** Позднее объяснение ошибки обновляет модель, сохраняя балл пройденного этапа с тем же навыком. */
+    /** Позднее объяснение ошибки меняет оценку попытки, сохраняя переход на следующий этап. */
     @Test
-    void lateClarificationUpdatesSkillWithoutRegradingPassedStage() {
+    void lateClarificationChangesGradeWithoutReopeningPassedStage() {
         // Arrange.
         var bkt = mock(BktService.class);
-        var attempt = startAttempt(bkt, List.of(bktStage(2), bktStage(1)));
+        var attempt = startAttempt(bkt, "BktStrategy", List.of(bktStage(2), bktStage(1)));
         setNumericSkillState(bkt, "mastered", 1);
         var answer = prepareMisreadLengthClarification(addProduct(attempt, 0));
         var firstStage = solveProduct(addProduct(attempt, 0));
@@ -180,7 +249,7 @@ class BktAttemptTest extends AbstractIntegrationTest {
         // Assert.
         verify(bkt).updateBktRoster("type_eval_dt", GLOBAL_STUDENT_ID, false, List.of("operand_identification"));
         assertEquals(0.5f, firstStage.attemptGrade(), 0.0001f);
-        assertEquals(firstStage.attemptGrade(), afterClarification.attemptGrade());
+        assertEquals(0f, afterClarification.attemptGrade(), 0.0001f);
         assertEquals(1, stages.findCurrentStage(attempt).getIndex());
     }
 
@@ -189,7 +258,7 @@ class BktAttemptTest extends AbstractIntegrationTest {
     void finalStageIncludesUnansweredClarificationsBeforeSavingGrade() {
         // Arrange.
         var bkt = mock(BktService.class);
-        var attempt = startAttempt(bkt, List.of(bktStage(2)));
+        var attempt = startAttempt(bkt, "BktStrategy", List.of(bktStage(2)));
         setNumericSkillState(bkt, "mastered", 1);
         prepareMisreadLengthClarification(addProduct(attempt, 0));
 
@@ -200,7 +269,6 @@ class BktAttemptTest extends AbstractIntegrationTest {
         // Assert.
         assertEquals(Decision.FINISH, finished.feedback().getStrategyDecision());
         assertEquals(0.25f, finished.attemptGrade(), 0.0001f);
-        assertEquals(0.25f, stages.findCurrentStage(attempt).getAttempt().passedStageGrades().get(0), 0.0001f);
         assertEquals(finished.attemptGrade(), service.getExerciseAttempt(attempt).getGrade());
     }
 
@@ -210,7 +278,7 @@ class BktAttemptTest extends AbstractIntegrationTest {
     void unansweredErrorCanCancelEarlyCompletionOnlyBeforeQuestionLimit(int planned, @NotNull Decision expected) {
         // Arrange.
         var bkt = mock(BktService.class);
-        var attempt = startAttempt(bkt, List.of(bktStage(planned)));
+        var attempt = startAttempt(bkt, "BktStrategy", List.of(bktStage(planned)));
         long first = addProduct(attempt, 0);
         var length = new AnswerDto(LEN_SLOT, INT_TYPE, true, null);
         service.addQuestionAnswer(new InteractionDto(first, new AnswerDto[]{length}));
@@ -248,7 +316,7 @@ class BktAttemptTest extends AbstractIntegrationTest {
             assertEquals(AttemptStatus.INCOMPLETE, service.getExerciseAttempt(attempt).getStatus());
             assertEquals(0, finishedEvents(attempt));
             var next = stages.findCurrentStage(attempt);
-            assertTrue(next.getAttempt().passedStageGrades().isEmpty());
+            assertTrue(next.getAttempt().completedStages().isEmpty());
             setNumericSkillState(bkt, "mastered", 1);
             var third = solveProduct(addProduct(attempt, next.getIndex()));
             assertEquals(Decision.FINISH, third.feedback().getStrategyDecision());
@@ -263,7 +331,7 @@ class BktAttemptTest extends AbstractIntegrationTest {
     void hintsDoNotCountAsStudentAnswers() {
         // Arrange.
         var bkt = mock(BktService.class);
-        var attempt = startAttempt(bkt, List.of(bktStage(1)));
+        var attempt = startAttempt(bkt, "BktStrategy", List.of(bktStage(1)));
         setNumericSkillState(bkt, "unmastered", 0.5);
         long question = addProduct(attempt, 0);
 
@@ -301,10 +369,14 @@ class BktAttemptTest extends AbstractIntegrationTest {
         return new ClarificationAnswerDto(questionId, pending.interactionId(), misread);
     }
 
-    private long startAttempt(@NotNull BktService bkt, @NotNull List<ExerciseStageData> plan) {
+    private long startAttempt(@NotNull BktService bkt, @NotNull String gradingStrategyId,
+                              @NotNull List<ExerciseStageData> plan) {
         TestUserService.actAs(GLOBAL_STUDENT_ID);
-        doReturn(new BktStrategy(bkt, domains)).when(strategies).getStrategy("BktStrategy");
+        var strategy = new BktStrategy(bkt, domains);
+        doReturn(strategy).when(strategies).getLearningStrategy("BktStrategy");
+        doReturn(strategy).when(strategies).getGradingStrategy("BktStrategy");
         var exercise = entityManager.find(ExerciseEntity.class, TestData.Exercises.TYPE_EVALUATION_ID);
+        exercise.getOptions().setGradingStrategyId(gradingStrategyId);
         exercise.setStages(plan);
         entityManager.flush();
         return service.createExerciseAttempt(exercise.getId(), GLOBAL_STUDENT_ID, null).getAttemptId();

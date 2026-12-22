@@ -13,7 +13,6 @@ import org.vstu.compprehension.enums.RoleInExercise;
 import org.vstu.compprehension.service.BktService;
 import org.vstu.compprehension.frontend.dto.ExerciseSkillDto;
 import org.vstu.compprehension.data.exerciseattempt.AttemptQuestionInteractionData;
-import org.vstu.compprehension.data.exerciseattempt.AttemptQuestionData;
 import org.vstu.compprehension.businesslogic.QuestionRequest;
 import org.vstu.compprehension.businesslogic.Skill;
 import org.vstu.compprehension.businesslogic.SkillMasteryState;
@@ -21,16 +20,19 @@ import org.vstu.compprehension.bkt.grpc.SkillState;
 import org.vstu.compprehension.businesslogic.domains.Domain;
 import org.vstu.compprehension.businesslogic.domains.DomainBase;
 import org.vstu.compprehension.businesslogic.domains.DomainFactory;
-import org.vstu.compprehension.businesslogic.strategies.StrategyDecision;
+import org.vstu.compprehension.businesslogic.strategies.GradingStrategy;
 import org.vstu.compprehension.businesslogic.strategies.StrategyOptions;
-import org.vstu.compprehension.businesslogic.strategies.StrategyBase;
+import org.vstu.compprehension.businesslogic.strategies.LearningStrategyBase;
 
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.vstu.compprehension.businesslogic.strategies.AnswerAccuracy;
+import org.vstu.compprehension.data.exercise.ExerciseAttemptWithQuestionsData;
+import org.vstu.compprehension.data.exercise.ExerciseStageData;
 
 @Log4j2
-public class BktStrategy extends StrategyBase {
+public class BktStrategy extends LearningStrategyBase implements GradingStrategy {
 
     private final BktService bktService;
     private final DomainFactory domainFactory;
@@ -64,11 +66,9 @@ public class BktStrategy extends StrategyBase {
     @Override
     public String getDescription(Language language) {
         if (language == Language.RUSSIAN) {
-            return "Стратегия использует BKT для отслеживания знаний студента " +
-                    "и работает на основе состояния усвоения target skills";
+            return "Модель BKT обновляет прогноз верного ответа по целевым навыкам после каждого ответа студента.";
         }
-        return "The strategy uses BKT to track student knowledge " +
-                "and works based on the mastery state of the target skills";
+        return "BKT updates the predicted probability of a correct answer for target skills after each student response.";
     }
 
     @NotNull
@@ -78,11 +78,11 @@ public class BktStrategy extends StrategyBase {
     }
 
     @Override
-    public QuestionRequest generateQuestionRequest(@NotNull AttemptStageData stage) {
+    public @NotNull QuestionRequest generateQuestionRequest(@NotNull AttemptStageData stage) {
         val attempt = stage.getAttempt();
         val domain = domainFactory.getDomain(attempt.exercise().domainId());
 
-        val stageTargetSkills = getTargetSkills(stage);
+        val stageTargetSkills = getTargetSkills(stage.getStage());
 
         val userId = attempt.userId();
 
@@ -114,60 +114,64 @@ public class BktStrategy extends StrategyBase {
     }
 
     @Override
-    public @NotNull StrategyDecision evaluate(@NotNull AttemptStageData stage, boolean canFinishEarly) {
+    public @NotNull Decision decide(@NotNull AttemptStageData stage) {
         var attempt = stage.getAttempt();
-        // Общая модель навыков уже могла измениться из-за ответов на следующих этапах.
-        var savedGrade = attempt.passedStageGrades().get(stage.getIndex());
-        if (savedGrade != null) {
-            return new StrategyDecision(savedGrade, Decision.FINISH);
+        var targets = getTargetSkills(stage.getStage());
+        if (targets.isEmpty()) {
+            return Decision.CONTINUE;
         }
-        var domain = (DomainBase) domainFactory.getDomain(attempt.exercise().domainId());
-        var targets = getTargetSkills(stage);
-        var states = targets.isEmpty() ? List.<SkillState>of()
-                : bktService.getSkillStates(domain.getDomainId(), attempt.userId(), targets);
-        var bySkill = states.stream().collect(Collectors.toMap(SkillState::getSkill, state -> state));
-        boolean mastered = !targets.isEmpty() && targets.stream().allMatch(name -> {
-            var state = bySkill.get(name);
-            return state != null && SkillMasteryState.fromValue(state.getState()) == SkillMasteryState.MASTERED;
-        });
+        var mastered = bktService.getSkillStates(attempt.exercise().domainId(), attempt.userId(), targets).stream()
+                .filter(state -> SkillMasteryState.fromValue(state.getState()) == SkillMasteryState.MASTERED)
+                .map(SkillState::getSkill)
+                .collect(Collectors.toSet());
+        return mastered.containsAll(targets) ? Decision.FINISH : Decision.CONTINUE;
+    }
 
-        // Сколько вопросов планировалось на этапе
-        int planned = stage.getStage().getNumberOfQuestions();
-        float cumulative = 0;
-        int answered = 0;
-        // Подсчитываем оценку за уже выполненные вопросы
-        for (var question : stage.getQuestions()) {
-            if (question.interactions().isEmpty()) {
+    @Override
+    public float grade(@NotNull ExerciseAttemptWithQuestionsData attempt) {
+        var domain = (DomainBase) domainFactory.getDomain(attempt.exercise().domainId());
+        var stages = attempt.exercise().stages();
+        var targets = stages.stream().map(this::getTargetSkills).toList();
+        var skills = targets.stream().flatMap(Collection::stream).distinct().toList();
+        var states = skills.isEmpty() ? List.<SkillState>of()
+                : bktService.getSkillStates(domain.getDomainId(), attempt.userId(), skills);
+        var bySkill = states.stream().collect(Collectors.toMap(SkillState::getSkill, state -> state));
+        int[] answered = new int[stages.size()];
+        float[] points = new float[stages.size()];
+        for (var question : attempt.questions()) {
+            var index = question.stageIndex();
+            if (index == null || question.interactions().isEmpty()) {
                 continue;
             }
-            answered++;
+            answered[index]++;
             // Ожидаемая корректность по target-навыкам вопроса
             double expected = 1.0; // вопрос без target-умений
             if (question.metadata() != null && question.metadata().skillBits() != null) {
+                // Без прогноза сохраняем балл за верные шаги. Нулевой прогноз учитываем наравне с остальными.
                 expected = domain.skillsFromBitmask(question.metadata().skillBits()).stream()
                         .flatMap(skill -> skill.getClosestVisibleParents().stream()) // BKT учитывает только главные навыки
                         .map(Skill::getName)
-                        .filter(targets::contains)
-                        .mapToDouble(name -> bySkill.containsKey(name) ? bySkill.get(name).getCorrectPrediction() : 0)
+                        .filter(targets.get(index)::contains)
+                        .map(bySkill::get)
+                        .filter(Objects::nonNull)
+                        .mapToDouble(SkillState::getCorrectPrediction)
                         .min().orElse(1.0);
             }
-            // Доля корректных действий
-            long correct = question.interactions().stream()
-                    .filter(answer -> answer.type() == InteractionType.SEND_RESPONSE && answer.isCorrect())
-                    .count();
-            float accuracy = (float) correct / Math.max(4, question.interactions().size()); // Math.max оставил как в static стратегии
-            // Оценка за вопрос
-            cumulative += accuracy == 1f ? 1f : (float) expected * accuracy;
+            float accuracy = AnswerAccuracy.scoreQuestion(question);
+            points[index] += accuracy == 1f ? 1f : (float) expected * accuracy;
         }
 
-        // Если стратегия уже решила FINISH, назначаем полный балл за оставшиеся вопросы
-        // Этап заканчивается только на завершённом вопросе.
-        boolean finished = canFinishEarly && mastered;
-        if (finished) {
-            cumulative += Math.max(0, planned - answered); // Считаем, что все не выданные вопросы решены верно
+        float score = 0;
+        int planned = 0;
+        for (int i = 0; i < stages.size(); i++) {
+            int limit = stages.get(i).getNumberOfQuestions();
+            planned += limit;
+            if (attempt.completedStages().contains(i)) {
+                points[i] += Math.max(0, limit - answered[i]); // Считаем, что все не выданные вопросы решены верно
+            }
+            score += Math.min(points[i], limit);
         }
-        // Итоговая относительная оценка (0..1)
-        return new StrategyDecision(Math.min(1f, cumulative / planned), finished ? Decision.FINISH : Decision.CONTINUE);
+        return score / planned;
     }
 
     @Override
@@ -193,8 +197,8 @@ public class BktStrategy extends StrategyBase {
         );
     }
 
-    private @NotNull List<String> getTargetSkills(@NotNull AttemptStageData stage) {
-        return stage.getStage()
+    private @NotNull List<String> getTargetSkills(@NotNull ExerciseStageData stage) {
+        return stage
                 .getSkills()
                 .stream()
                 .filter(skill -> skill.getKind().equals(RoleInExercise.TARGETED))

@@ -72,14 +72,19 @@ public class DiConfig {
         return new GradeConfidenceBaseStrategy_Manual50Autogen50(domainFactory, randomProvider);
     }
     @Bean
+    @NotNull AccuracyGradingStrategy getAccuracyGradingStrategy() {
+        return new AccuracyGradingStrategy();
+    }
+
+    @Bean
     @Singleton
-    StaticStrategy getStaticStrategy(@Autowired DomainFactory domainFactory) {
-        return new StaticStrategy(domainFactory);
+    StaticLearningStrategy getStaticLearningStrategy(@Autowired DomainFactory domainFactory) {
+        return new StaticLearningStrategy(domainFactory);
     }
     @Bean
     @Singleton
-    Strategy getStrategy(@Autowired DomainFactory domainFactory, @Autowired RandomProvider randomProvider) {
-        return new Strategy(domainFactory, randomProvider);
+    SimpleLearningStrategy getSimpleLearningStrategy(@Autowired DomainFactory domainFactory, @Autowired RandomProvider randomProvider) {
+        return new SimpleLearningStrategy(domainFactory, randomProvider);
     }
 
     @Bean

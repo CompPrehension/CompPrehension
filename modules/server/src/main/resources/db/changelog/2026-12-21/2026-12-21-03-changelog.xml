@@ -8,7 +8,7 @@
         <sql>
             alter table exercise_attempt
                 add column exercise_snapshot_json json null,
-                add column passed_stage_grades json null;
+                add column completed_stages json null;
 
             -- С какими настройками начинались уже существующие попытки, неизвестно:
             -- им достаются текущие настройки упражнения. Теги в упражнении хранятся строкой
@@ -23,6 +23,7 @@
             set a.exercise_snapshot_json = json_object(
                 'domainId', e.domain_id,
                 'stages', e.stages_json,
+                'gradingStrategyId', 'Accuracy',
                 'tags', if(e.tags = '', json_array(),
                            cast(concat('[', replace(json_quote(e.tags), ',', '","'), ']') as json)),
                 'answerReaction', e.options_json->'$.answerReaction');
@@ -33,7 +34,7 @@
         <rollback>
             <sql>
                 alter table feedback drop column strategy_decision;
-                alter table exercise_attempt drop column exercise_snapshot_json, drop column passed_stage_grades;
+                alter table exercise_attempt drop column exercise_snapshot_json, drop column completed_stages;
             </sql>
         </rollback>
     </changeSet>

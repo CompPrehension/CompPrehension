@@ -54,6 +54,20 @@ export const mockStrategies: Strategy[] = [
     },
 ];
 
+export const mockGradingStrategies: Strategy[] = [
+    {
+        id: 'Accuracy',
+        displayName: 'По правильности ответов',
+        description: 'Учитываются верные шаги во всех вопросах упражнения. Для полного балла за вопрос нужно не менее четырёх верных шагов без ошибок и подсказок.',
+    },
+    mockStrategies[1],
+    {
+        id: 'BktStrategy',
+        displayName: 'Стратегия на основе BKT',
+        description: 'Модель BKT обновляет прогноз верного ответа по целевым навыкам после каждого ответа студента.',
+    },
+];
+
 export const mockBackends = ['JenaBackend', 'DecisionTreeReasonerBackend'];
 
 const initialCard: ExerciseCard = {
@@ -69,6 +83,7 @@ const initialCard: ExerciseCard = {
         supplementaryQuestionsEnabled: true,
         correctAnswerGenerationEnabled: true,
         debugButtonEnabled: true,
+        gradingStrategyId: 'Accuracy',
         maxExpectedConcurrentStudents: 7,
     },
     permissions: {

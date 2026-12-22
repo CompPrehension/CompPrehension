@@ -2,7 +2,7 @@ package org.vstu.compprehension.services;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.vstu.compprehension.businesslogic.strategies.StrategyDecision;
+import org.vstu.compprehension.data.exerciseattempt.AttemptEvaluation;
 import org.vstu.compprehension.data.question.AnswerFeedbackData;
 import org.vstu.compprehension.data.question.EvaluatedAnswerData;
 import org.vstu.compprehension.data.question.QuestionData;
@@ -23,5 +23,5 @@ public interface QuestionPresentationService {
     @NotNull EvaluatedAnswerData prepareFeedback(@NotNull QuestionData question, @NotNull Language language,
                                                @Nullable List<AnswerFeedbackData.Message> messages,
                                                @NotNull List<ResponseData> correctResponses, boolean correct,
-                                               int stepsLeft, @Nullable StrategyDecision decision);
+                                               int stepsLeft, @Nullable AttemptEvaluation decision);
 }

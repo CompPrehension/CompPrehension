@@ -6,7 +6,7 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.vstu.compprehension.businesslogic.strategies.StrategyDecision;
+import org.vstu.compprehension.data.exerciseattempt.AttemptEvaluation;
 import org.vstu.compprehension.enums.AttemptStatus;
 import org.vstu.compprehension.enums.Decision;
 import org.vstu.compprehension.enums.Language;
@@ -20,8 +20,8 @@ import org.vstu.compprehension.data.outbox.AttemptFinishedEvent;
 import org.vstu.compprehension.repositories.data.ExerciseAttemptDataRepository;
 
 import java.time.Instant;
-import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 class ExerciseAttemptDataServiceImpl implements ExerciseAttemptDataService {
@@ -112,10 +112,10 @@ class ExerciseAttemptDataServiceImpl implements ExerciseAttemptDataService {
     }
 
     @Transactional(propagation = Propagation.REQUIRED)
-    public void saveProgress(long attemptId, @NotNull StrategyDecision result,
-                             @NotNull Map<Integer, Float> passedStageGrades) {
+    public void saveProgress(long attemptId, @NotNull AttemptEvaluation result,
+                             @NotNull Set<Integer> completedStages) {
         boolean finished = result.decision() == Decision.FINISH;
-        boolean saved = exerciseAttemptDataRepository.saveProgress(attemptId, result.grade(), passedStageGrades, finished);
+        boolean saved = exerciseAttemptDataRepository.saveProgress(attemptId, result.grade(), completedStages, finished);
         if (saved && finished) {
             outboxDataService.publish(new AttemptFinishedEvent(attemptId, result.grade(), Instant.now()));
         }

@@ -108,7 +108,7 @@ const exercise = {
     options: {
         forceNewAttemptCreationEnabled: true, correctAnswerGenerationEnabled: true,
         newQuestionGenerationEnabled: true, supplementaryQuestionsEnabled: true,
-        debugButtonEnabled: false, maxExpectedConcurrentStudents: 10,
+        debugButtonEnabled: false, gradingStrategyId: 'Accuracy', maxExpectedConcurrentStudents: 10,
     },
 };
 
@@ -230,12 +230,14 @@ test('ошибка поиска текущей попытки не привод�
     expect(attemptsCreated).toBe(0);
 });
 
-/** Уточнение восстанавливает ошибочный выбор до ответа и объясняет его при другой причине. */
+/** После уточнения студент видит ошибку и нулевую оценку даже без вспомогательных вопросов. */
 test('другая причина возвращает сообщение об ошибке и открывает слот для исправления', async ({ page }) => {
     // Arrange.
     await page.addInitScript(() => localStorage.setItem('tour_completed', 'true'));
     const length = { answer: [0, 104], isCreatedByUser: true, createdByInteraction: 28 };
-    await page.route('**/api/exercise/shortInfo?id=3', route => route.fulfill({ json: exercise }));
+    await page.route('**/api/exercise/shortInfo?id=3', route => route.fulfill({ json: {
+        ...exercise, options: { ...exercise.options, supplementaryQuestionsEnabled: false },
+    } }));
     await page.route('**/api/exercise/getExerciseAttempt?attemptId=13', route => route.fulfill({ json: {
         attemptId: 13, exerciseId: 3, questionIds: [20], status: 'INCOMPLETE', grade: null,
     } }));
@@ -263,7 +265,7 @@ test('другая причина возвращает сообщение об �
     // Assert.
     expect((await answer).postDataJSON()).toEqual({ questionId: 20, interactionId: 28, option: null, skip: false });
     await expect(page.locator('.comp-ph-feedback-error')).toHaveText('Вычисление len(grades) не вызывает TypeError.');
-    await expect(page.locator('.comp-ph-feedback-grade')).toHaveText('Оценка: 0');
+    await expect(page.getByText('Оценка: 0', { exact: true })).toBeVisible();
     await expect(page.locator('.comp-ph-feedback-error button')).toHaveCount(0);
     await expect(slot).toHaveText('...');
     await expect(slot).toBeEnabled();

@@ -1387,28 +1387,37 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         assertEquals(AttemptStatus.COMPLETED_BY_USER, service.getExerciseAttempt(attempt.getAttemptId()).getStatus());
     }
 
-    /** Правка упражнения не меняет идущую попытку: она заканчивается по настройкам, с которыми началась. */
+    /** Правка упражнения не меняет план и методику оценивания начатой попытки. */
     @Test
     void exerciseEditDoesNotChangeAttemptInProgress() {
         // Arrange.
         setExpressionStages(2);
         TestUserService.actAs(TestData.Users.GLOBAL_STUDENT_ID);
-        var attempt = service.createExerciseAttempt(TestData.Exercises.EXPRESSION_DT_ID, TestData.Users.GLOBAL_STUDENT_ID, null);
-        var first = service.generateQuestion(attempt.getAttemptId());
-        solveByAnswers(first, TestData.ExpressionBank.byMetadataId(first.getQuestionMetadataId()));
+        var exercise = entityManager.find(ExerciseEntity.class, TestData.Exercises.EXPRESSION_DT_ID);
+        exercise.getOptions().setGradingStrategyId("Accuracy");
+        entityManager.flush();
+        var attemptId = service.createExerciseAttempt(exercise.getId(), TestData.Users.GLOBAL_STUDENT_ID, null).getAttemptId();
+        var first = service.generateQuestion(attemptId);
+        var firstBankQuestion = TestData.ExpressionBank.byMetadataId(first.getQuestionMetadataId());
+        solveByAnswers(first, firstBankQuestion);
+        exercise.getOptions().setGradingStrategyId("GradeConfidenceBaseStrategy");
         setExpressionStages(3);
-        var second = service.generateQuestion(attempt.getAttemptId());
+        resetPersistenceContext();
+        var second = service.generateQuestion(attemptId);
+        var secondBankQuestion = TestData.ExpressionBank.byMetadataId(second.getQuestionMetadataId());
 
         // Act.
-        var feedback = solveByAnswers(second, TestData.ExpressionBank.byMetadataId(second.getQuestionMetadataId()));
+        var feedback = solveByAnswers(second, secondBankQuestion);
 
         // Assert.
         assertEquals(Decision.FINISH, feedback.getStrategyDecision());
+        assertEquals((firstBankQuestion.steps() + secondBankQuestion.steps()) / 4f / 2,
+                service.getExerciseAttempt(attemptId).getGrade(), GRADE_DELTA);
     }
 
-    /** Оценка этапа входит в оценку попытки с весом, равным доле запланированных на этап вопросов. */
+    /** Правильные шаги оцениваются относительно плана всего упражнения. */
     @Test
-    void stageGradeCountsInAttemptGradeByShareOfPlannedQuestions() {
+    void correctAnswersCountTowardsEntireExercisePlan() {
         // Arrange.
         setExpressionStages(1, 3);
         TestUserService.actAs(TestData.Users.GLOBAL_STUDENT_ID);
@@ -1420,8 +1429,8 @@ class ExerciseAttemptFrontendServiceTest extends AbstractIntegrationTest {
         solveByAnswers(question, bankQuestion);
 
         // Assert.
-        var firstStageGrade = bankQuestion.steps() / 4f;
-        assertEquals(firstStageGrade / 4, service.getExerciseAttempt(attempt.getAttemptId()).getGrade(), GRADE_DELTA);
+        var questionScore = Math.min(1f, bankQuestion.steps() / 4f);
+        assertEquals(questionScore / 4, service.getExerciseAttempt(attempt.getAttemptId()).getGrade(), GRADE_DELTA);
     }
 
     // ---- дополнительные вопросы ----

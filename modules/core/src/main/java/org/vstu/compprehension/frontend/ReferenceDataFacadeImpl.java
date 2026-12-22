@@ -35,8 +35,17 @@ public class ReferenceDataFacadeImpl implements ReferenceTableFrontendService {
 
     @Override
     public List<StrategyDto> getStrategies(Language language) {
-        return strategyFactory.getStrategyIds().stream()
-                .map(strategyFactory::getStrategy)
+        return strategyFactory.getLearningStrategyIds().stream()
+                .map(strategyFactory::getLearningStrategy)
+                .filter(s -> s.getOptions().isVisibleToUser())
+                .map(s -> strategyDtoMapper.map(s, language))
+                .toList();
+    }
+
+    @Override
+    public @NotNull List<StrategyDto> getGradingStrategies(@NotNull Language language) {
+        return strategyFactory.getGradingStrategyIds().stream()
+                .map(strategyFactory::getGradingStrategy)
                 .filter(s -> s.getOptions().isVisibleToUser())
                 .map(s -> strategyDtoMapper.map(s, language))
                 .toList();

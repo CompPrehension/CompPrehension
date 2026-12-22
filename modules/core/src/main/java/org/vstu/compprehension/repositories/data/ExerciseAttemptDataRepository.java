@@ -38,6 +38,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Repository
@@ -90,7 +91,7 @@ public class ExerciseAttemptDataRepository {
 
         return new ExerciseAttemptWithQuestionsData(
                 attempt.getId(), attempt.getUser().getId(), exerciseData, questionsData,
-                attempt.getPassedStageGrades() == null ? Map.of() : Map.copyOf(attempt.getPassedStageGrades()));
+                attempt.getCompletedStages() == null ? Set.of() : Set.copyOf(attempt.getCompletedStages()));
     }
 
     @Transactional(readOnly = true)
@@ -190,7 +191,7 @@ public class ExerciseAttemptDataRepository {
     }
 
     @Transactional
-    public boolean saveProgress(long attemptId, float grade, @NotNull Map<Integer, Float> passedStageGrades,
+    public boolean saveProgress(long attemptId, float grade, @NotNull Set<Integer> completedStages,
                                 boolean finished) {
         var attempt = exerciseAttemptRepository.findById(attemptId)
                 .orElseThrow(() -> new NoSuchElementException("Exercise attempt " + attemptId + " not found"));
@@ -198,8 +199,8 @@ public class ExerciseAttemptDataRepository {
             return false;
         }
         attempt.setGrade(grade);
-        if (!passedStageGrades.equals(attempt.getPassedStageGrades())) {
-            attempt.setPassedStageGrades(Map.copyOf(passedStageGrades));
+        if (!completedStages.equals(attempt.getCompletedStages())) {
+            attempt.setCompletedStages(Set.copyOf(completedStages));
         }
         if (finished) {
             attempt.setAttemptStatus(AttemptStatus.COMPLETED_BY_USER);

@@ -33,9 +33,7 @@ import org.vstu.compprehension.frontend.dto.feedback.FeedbackDto;
 import org.vstu.compprehension.infrastructure.AbstractIntegrationTest;
 import org.vstu.compprehension.infrastructure.TestData;
 import org.vstu.compprehension.repositories.data.QuestionDataRepository;
-import org.vstu.compprehension.businesslogic.strategies.StrategyDecision;
-import org.vstu.compprehension.enums.Decision;
-import org.vstu.compprehension.strategies.StaticStrategy;
+import org.vstu.compprehension.strategies.AccuracyGradingStrategy;
 
 import java.util.List;
 
@@ -45,7 +43,6 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
@@ -62,7 +59,7 @@ class QuestionStateFactsTest extends AbstractIntegrationTest {
     @Autowired private QuestionDataRepository questionRepository;
     @Autowired private ExerciseAttemptFrontendService attemptService;
     @MockitoSpyBean private DomainFactory domainFactory;
-    @MockitoSpyBean private StaticStrategy strategy;
+    @MockitoSpyBean private AccuracyGradingStrategy strategy;
     @PersistenceContext private EntityManager entityManager;
 
     @AfterEach
@@ -114,8 +111,8 @@ class QuestionStateFactsTest extends AbstractIntegrationTest {
         questionService.getQuestion(question.getId());
         doAnswer(call -> {
             assertEquals(FIRST_STATE, questionService.getQuestion(question.getId()).getStateFacts());
-            return new StrategyDecision(grade, Decision.CONTINUE);
-        }).when(strategy).evaluate(any(), anyBoolean());
+            return grade;
+        }).when(strategy).grade(any());
 
         // Act.
         var feedback = submitAnswer(question, List.of(), FIRST_STATE);

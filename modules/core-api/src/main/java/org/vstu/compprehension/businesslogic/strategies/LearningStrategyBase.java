@@ -20,7 +20,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-public abstract class StrategyBase implements AbstractStrategy {
+public abstract class LearningStrategyBase implements LearningStrategy {
 
     @NotNull
     protected List<Concept> filterExerciseStageConcepts(

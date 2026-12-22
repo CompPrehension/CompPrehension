@@ -22,7 +22,7 @@ import org.vstu.compprehension.businesslogic.domains.Judgement;
 import org.vstu.compprehension.businesslogic.domains.Reasoning;
 import org.vstu.compprehension.businesslogic.reaction.AnswerReactionPolicy;
 import org.vstu.compprehension.businesslogic.reaction.AnswerReaction;
-import org.vstu.compprehension.businesslogic.strategies.StrategyDecision;
+import org.vstu.compprehension.data.exerciseattempt.AttemptEvaluation;
 import org.vstu.compprehension.data.exerciseattempt.AttemptSummaryData;
 import org.vstu.compprehension.data.question.AnswerData;
 import org.vstu.compprehension.data.question.AnswerFeedbackData;
@@ -337,7 +337,7 @@ class ExerciseAttemptFrontendServiceImpl implements ExerciseAttemptFrontendServi
     /**
      * Оценить записанное взаимодействие и закрыть попытку после прохождения всех этапов.
      */
-    private @Nullable StrategyDecision gradeInteraction(@Nullable QuestionAttemptContextData context, long interactionId) {
+    private @Nullable AttemptEvaluation gradeInteraction(@Nullable QuestionAttemptContextData context, long interactionId) {
         var result = context == null ? null : attemptStageService.gradeAndDecide(context.attemptId(), interactionId);
         questionService.saveDecision(interactionId, result == null ? Decision.CONTINUE : result.decision());
         return result;

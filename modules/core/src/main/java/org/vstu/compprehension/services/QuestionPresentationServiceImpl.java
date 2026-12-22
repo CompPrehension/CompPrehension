@@ -6,7 +6,7 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.vstu.compprehension.businesslogic.HyperText;
 import org.vstu.compprehension.businesslogic.domains.DomainFactory;
-import org.vstu.compprehension.businesslogic.strategies.StrategyDecision;
+import org.vstu.compprehension.data.exerciseattempt.AttemptEvaluation;
 import org.vstu.compprehension.data.question.AnswerFeedbackData;
 import org.vstu.compprehension.data.question.EvaluatedAnswerData;
 import org.vstu.compprehension.data.question.QuestionData;
@@ -76,7 +76,7 @@ class QuestionPresentationServiceImpl implements QuestionPresentationService {
     public @NotNull EvaluatedAnswerData prepareFeedback(@NotNull QuestionData question, @NotNull Language language,
                                                       @Nullable List<AnswerFeedbackData.Message> messages,
                                                       @NotNull List<ResponseData> correctResponses, boolean correct,
-                                                      int stepsLeft, @Nullable StrategyDecision decision) {
+                                                      int stepsLeft, @Nullable AttemptEvaluation decision) {
         int correctSteps = question.correctInteractionsCount();
         var feedback = new AnswerFeedbackData(correctSteps, question.getInteractions().size() - correctSteps,
                 getSolutionTrace(question, language), messages, correctResponses, correct, stepsLeft,

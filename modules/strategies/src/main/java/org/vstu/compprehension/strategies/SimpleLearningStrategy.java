@@ -1,7 +1,6 @@
 package org.vstu.compprehension.strategies;
 
 import lombok.extern.log4j.Log4j2;
-import lombok.val;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.data.util.Pair;
@@ -17,9 +16,8 @@ import org.vstu.compprehension.businesslogic.domains.ControlFlowStatementsDomain
 import org.vstu.compprehension.businesslogic.domains.Domain;
 import org.vstu.compprehension.businesslogic.domains.DomainFactory;
 import org.vstu.compprehension.businesslogic.domains.ProgrammingLanguageExpressionDomain;
-import org.vstu.compprehension.businesslogic.strategies.StrategyDecision;
 import org.vstu.compprehension.businesslogic.strategies.StrategyOptions;
-import org.vstu.compprehension.businesslogic.strategies.StrategyBase;
+import org.vstu.compprehension.businesslogic.strategies.LearningStrategyBase;
 import org.vstu.compprehension.enums.Decision;
 import org.vstu.compprehension.enums.DisplayingFeedbackType;
 import org.vstu.compprehension.enums.FeedbackType;
@@ -29,16 +27,14 @@ import org.vstu.compprehension.services.RandomProvider;
 import java.util.*;
 import java.util.random.RandomGenerator;
 
-import static java.lang.Math.abs;
-
 @Log4j2
-public class Strategy extends StrategyBase {
+public class SimpleLearningStrategy extends LearningStrategyBase {
 
     private final DomainFactory domainFactory;
     protected final RandomProvider randomProvider;
     protected final StrategyOptions options;
 
-    public Strategy(DomainFactory domainFactory, RandomProvider randomProvider) {
+    public SimpleLearningStrategy(DomainFactory domainFactory, RandomProvider randomProvider) {
         this.domainFactory = domainFactory;
         this.randomProvider = randomProvider;
         this.options = StrategyOptions.builder()
@@ -72,7 +68,7 @@ public class Strategy extends StrategyBase {
         return options;
     }
 
-    public QuestionRequest generateQuestionRequest(@NotNull AttemptStageData attemptStage) {
+    public @NotNull QuestionRequest generateQuestionRequest(@NotNull AttemptStageData attemptStage) {
         var exerciseAttempt = attemptStage.getAttempt();
 
         AttemptExerciseData exercise = exerciseAttempt.exercise();
@@ -469,28 +465,7 @@ public class Strategy extends StrategyBase {
     }
 
     @Override
-    public @NotNull StrategyDecision evaluate(@NotNull AttemptStageData stage, boolean canFinishEarly) {
-        return new StrategyDecision(grade(stage), canFinishEarly ? decide(stage) : Decision.CONTINUE);
-    }
-
-    private float grade(@NotNull AttemptStageData attemptStage) {
-        val res = getLawGrade(attemptStage);
-        if(res.keySet().isEmpty()){
-            return (float)0;
-        }
-
-        float summary = 0;
-
-        for(HashMap.Entry<String, Float> entry : res.entrySet()) {
-            String key = entry.getKey();
-            val value = entry.getValue();
-            summary += value;
-        }
-
-        return summary/(float) res.size();
-    }
-
-    private @NotNull Decision decide(@NotNull AttemptStageData attemptStage) {
+    public @NotNull Decision decide(@NotNull AttemptStageData attemptStage) {
         var exerciseAttempt = attemptStage.getAttempt();
         // Должно быть задано не менее 3 вопросов и все вопросы должны быть завершены
         if(attemptStage.getQuestions().size() <= 3 ||
@@ -615,67 +590,6 @@ public class Strategy extends StrategyBase {
         return nextNodes;
     }
 
-    protected HashMap<String, Float> getLawGrade(AttemptStageData attemptStage){
-        HashMap<String, Float> res = new HashMap<>();
-
-        HashMap<String, ArrayList<Boolean>> conceptAttempt = new HashMap<>();
-        ArrayList<AttemptQuestionData> questions = new ArrayList<>();
-        questions.addAll(attemptStage.getQuestions());
-
-        ArrayList<AttemptQuestionInteractionData> ies = new ArrayList<>();
-        for(AttemptQuestionData qe : questions){
-
-            val inter = qe.interactions();
-            if(inter != null) {
-                ies.addAll(inter);
-            }
-        }
-
-        Collections.sort(ies, new InteractionOrderComparator());
-        Collections.reverse(ies);
-
-        for (AttemptQuestionInteractionData ie : ies){
-            ArrayList<String> mistakes = new ArrayList<>();
-            if (ie.violatedKnowledge() != null) {
-                mistakes.addAll(ie.violatedKnowledge());
-            }
-
-            for(String me : mistakes){
-                if(conceptAttempt.containsKey(me)){
-                    conceptAttempt.get(me).add(false);
-                }else{
-                    ArrayList<Boolean> newLaw = new ArrayList<>();
-                    newLaw.add(false);
-                    conceptAttempt.put(me, newLaw);
-                }
-            }
-
-            ArrayList<String> correctLaws = new ArrayList<>();
-            if(ie.appliedKnowledge() != null) {
-                correctLaws.addAll(ie.appliedKnowledge());
-            }
-
-            for(String cle : correctLaws){
-                if(conceptAttempt.containsKey(cle)){
-                    conceptAttempt.get(cle).add(true);
-                }else{
-                    ArrayList<Boolean> newLaw = new ArrayList<>();
-                    newLaw.add(true);
-                    conceptAttempt.put(cle, newLaw);
-                }
-            }
-
-        }
-
-        for(HashMap.Entry<String, ArrayList<Boolean>> entry : conceptAttempt.entrySet()) {
-            String key = entry.getKey();
-            val value = entry.getValue();
-            res.put(key, calculateWeightedScore(value));
-        }
-
-        return res;
-    }
-
     protected ArrayList<Pair<Boolean, String>> findInteractionsDelta(AttemptQuestionInteractionData last, AttemptQuestionInteractionData current){
         ArrayList<Pair<Boolean, String>> result = new ArrayList<>();
 
@@ -697,32 +611,6 @@ public class Strategy extends StrategyBase {
         }
 
         return result;
-    }
-
-    private Float calculateWeightedScore(ArrayList<Boolean> value) {
-        if((long) value.size() == 0){
-            return (float)0;
-        }
-
-        float trueCount = 0;
-        float falseCount = 0;
-
-        float signCount = 5;
-        float curIteration = 0;
-
-        for(boolean i: value){
-            if(i){
-                trueCount += 1;
-            }else{
-                falseCount += 1;
-            }
-
-            if(abs(curIteration-signCount) < 0.0001){
-                break;
-            }
-        }
-
-        return trueCount/(trueCount + falseCount);
     }
 
     public HashMap<String, LawNode> getTree(Domain de) {

@@ -1,12 +1,13 @@
 package org.vstu.compprehension.businesslogic.strategies;
 
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
-import org.vstu.compprehension.businesslogic.domains.Domain;
 
 import java.util.Set;
 
 public interface AbstractStrategyFactory {
-    Set<String> getStrategyIds();
-    @NotNull AbstractStrategy getStrategy(@NotNull String strategyId);
+    @NotNull Set<String> getLearningStrategyIds();
+    @NotNull LearningStrategy getLearningStrategy(@NotNull String strategyId);
+
+    @NotNull Set<String> getGradingStrategyIds();
+    @NotNull GradingStrategy getGradingStrategy(@NotNull String strategyId);
 }

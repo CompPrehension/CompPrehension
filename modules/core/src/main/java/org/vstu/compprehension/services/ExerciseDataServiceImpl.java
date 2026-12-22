@@ -55,7 +55,7 @@ class ExerciseDataServiceImpl implements ExerciseDataService {
     @Transactional
     public long createExerciseAndGetId(@NotNull String name, @NotNull String domainId, @NotNull String strategyId, @Nullable Long courseId) {
         var backendId = domainFactory.getDomain(domainId).getBackendId();
-        strategyFactory.getStrategy(strategyId);
+        strategyFactory.getLearningStrategy(strategyId);
 
         long exerciseId = exercises.create(new NewExerciseData(
                 name,
@@ -119,6 +119,7 @@ class ExerciseDataServiceImpl implements ExerciseDataService {
             throw new IllegalArgumentException("Exercise " + card.getId() + " has no stages");
         }
 
+        strategyFactory.getGradingStrategy(card.getOptions().getGradingStrategyId());
         exercises.updateCard(new ExerciseCardUpdateData(
                 card.getId(),
                 card.getName(),
@@ -133,7 +134,7 @@ class ExerciseDataServiceImpl implements ExerciseDataService {
         if (stage.getNumberOfQuestions() < 1) {
             throw new IllegalArgumentException("A stage plans at least one question, got: " + stage.getNumberOfQuestions());
         }
-        strategyFactory.getStrategy(stage.getStrategyId());
+        strategyFactory.getLearningStrategy(stage.getStrategyId());
         return new ExerciseStageData(stage.getStrategyId(), stage.getNumberOfQuestions(), stage.getComplexity(), stage.getLaws(), stage.getConcepts(), stage.getSkills());
     }
 }

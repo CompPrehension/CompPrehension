@@ -2,6 +2,7 @@ package org.vstu.compprehension.config;
 
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
+import org.jetbrains.annotations.NotNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
@@ -47,14 +48,19 @@ public class CoreConfg {
         return new GradeConfidenceBaseStrategy_Manual50Autogen50(domainFactory, randomProvider);
     }
     @Bean
+    @NotNull AccuracyGradingStrategy getAccuracyGradingStrategy() {
+        return new AccuracyGradingStrategy();
+    }
+
+    @Bean
     @Singleton
-    StaticStrategy getStaticStrategy(@Autowired DomainFactory domainFactory) {
-        return new StaticStrategy(domainFactory);
+    StaticLearningStrategy getStaticLearningStrategy(@Autowired DomainFactory domainFactory) {
+        return new StaticLearningStrategy(domainFactory);
     }
     @Bean
     @Singleton
-    Strategy getStrategy(@Autowired DomainFactory domainFactory, @Autowired RandomProvider randomProvider) {
-        return new Strategy(domainFactory, randomProvider);
+    SimpleLearningStrategy getSimpleLearningStrategy(@Autowired DomainFactory domainFactory, @Autowired RandomProvider randomProvider) {
+        return new SimpleLearningStrategy(domainFactory, randomProvider);
     }
 
     @Bean

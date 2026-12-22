@@ -77,7 +77,7 @@ public class ExpressionDTDomainMetadataValidationTest extends AbstractIntegratio
         exercise.setDomainId(domain.getDomainId());
         exercise.setBackendId("DTReasoner");
         exercise.setTags("");
-        exercise.setOptions(new ExerciseOptionsData(null, true,
+        exercise.setOptions(new ExerciseOptionsData(ExerciseOptionsData.ACCURACY_GRADING, null, true,
                 true, true, true,
                 true, 7, null, null, AnswerReactionSettings.DEFAULT));
         exercise.setName("test");
@@ -87,7 +87,8 @@ public class ExpressionDTDomainMetadataValidationTest extends AbstractIntegratio
         attempt = new ExerciseAttemptEntity();
         attempt.setQuestions(List.of());
         attempt.setExercise(exercise);
-        attempt.setExerciseSnapshot(new AttemptExerciseData(exercise.getDomainId(), exercise.getStages(), List.of(), AnswerReactionSettings.DEFAULT));
+        attempt.setExerciseSnapshot(new AttemptExerciseData(exercise.getDomainId(), exercise.getStages(), List.of(),
+                exercise.getOptions().getGradingStrategyId(), AnswerReactionSettings.DEFAULT));
         attempt.setAttemptStatus(AttemptStatus.INCOMPLETE);
         attempt.setUser(userRepository.findAll().iterator().next());
         exerciseAttemptRepository.save(attempt);

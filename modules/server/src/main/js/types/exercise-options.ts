@@ -23,6 +23,7 @@ export function resolveAnswerReaction(settings?: io.TypeOf<typeof TAnswerReactio
 export type AnswerReaction = ReturnType<typeof resolveAnswerReaction>;
 
 export type ExerciseOptions = {
+    gradingStrategyId: string,
     surveyOptions?: {
         enabled: boolean,
         surveyId: string,
@@ -37,6 +38,7 @@ export type ExerciseOptions = {
 }
 export const TExerciseOptions: io.Type<ExerciseOptions> = io.intersection([
     io.type({
+        gradingStrategyId: io.string,
         forceNewAttemptCreationEnabled: io.boolean,
         debugButtonEnabled: io.boolean,
         newQuestionGenerationEnabled: io.boolean,

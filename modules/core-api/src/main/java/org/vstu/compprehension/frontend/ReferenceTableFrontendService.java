@@ -12,6 +12,8 @@ import java.util.Set;
 public interface ReferenceTableFrontendService {
     List<StrategyDto> getStrategies(Language language);
 
+    @NotNull List<StrategyDto> getGradingStrategies(@NotNull Language language);
+
     Set<String> getBackendIds();
 
     List<DomainDto> getDomains(Language language);

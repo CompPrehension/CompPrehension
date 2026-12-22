@@ -153,6 +153,7 @@ const ExerciseCardElement = observer((props: ExerciseCardElementProps) => {
         return (<div>{t('exercisesettings_noExerciseSelected')}</div>);
 
     const currentDomain = domains.find(z => z.id === card.domainId);
+    const grading = store.gradingStrategies.find(s => s.id === card.options.gradingStrategyId);
     const stageDomainLaws = currentDomain?.laws
         .filter(l => l.targetEnabled);
     const stageDomainConcepts = currentDomain?.concepts
@@ -201,6 +202,15 @@ const ExerciseCardElement = observer((props: ExerciseCardElementProps) => {
                         {domains?.map(d => <option key={d.id} value={d.id} title={d.description ?? d.displayName}>{d.displayName}</option>)}
                     </Form.Select>
                     <small id="domainDescription" className="form-text text-muted">{currentDomain?.description ?? ""}</small>
+                </div>
+                <div className="mb-3">
+                    <label className="fw-bold" htmlFor="gradingStrategyId">{t('exercisesettings_grading')}</label>
+                    <Form.Select id="gradingStrategyId" aria-describedby="gradingDescription"
+                                 value={card.options.gradingStrategyId}
+                                 onChange={event => store.setCardOption('gradingStrategyId', event.target.value)}>
+                        {store.gradingStrategies.map(s => <option key={s.id} value={s.id}>{s.displayName}</option>)}
+                    </Form.Select>
+                    <small id="gradingDescription" className="form-text text-muted">{grading?.description}</small>
                 </div>
                 <AnswerReactionSettings value={card.options.answerReaction}
                                         onChange={value => store.setCardOption('answerReaction', value)} />

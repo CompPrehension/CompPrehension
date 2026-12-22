@@ -76,7 +76,8 @@ instance.use(initReactI18next).init({
 			exercisesettings_noExerciseSelected: "No exercise selected",
 			exercisesettings_name: "Name",
 			exercisesettings_domain: "Domain",
-			exercisesettings_strategy: "Strategy",
+			exercisesettings_grading: "Attempt grading",
+			exercisesettings_strategy: "Question selection",
 			exercisesettings_answerReaction: "Reaction to answers",
 			exercisesettings_reasoningSelection: "Which reasoning to consider",
 			exercisesettings_fewestErrors: "Most likely, with the fewest errors",
@@ -284,7 +285,8 @@ instance.use(initReactI18next).init({
 			exercisesettings_noExerciseSelected: "Не выбрано упражнение",
 			exercisesettings_name: "Название",
 			exercisesettings_domain: "Домен",
-			exercisesettings_strategy: "Стратегия",
+			exercisesettings_grading: "Оценка попытки",
+			exercisesettings_strategy: "Подбор вопросов",
 			exercisesettings_answerReaction: "Реакция на ответы",
 			exercisesettings_reasoningSelection: "Какие рассуждения учитывать",
 			exercisesettings_fewestErrors: "С наименьшим числом ошибок",
@@ -922,6 +924,7 @@ function resolveAnswerReaction(settings) {
 	};
 }
 var TExerciseOptions = intersection([type({
+	gradingStrategyId: string,
 	forceNewAttemptCreationEnabled: boolean,
 	debugButtonEnabled: boolean,
 	newQuestionGenerationEnabled: boolean,
@@ -1164,6 +1167,9 @@ var ExerciseSettingsController = class {
 	}
 	getStrategies() {
 		return ajaxGet(`/api/refTables/strategies`, array(TStrategy));
+	}
+	getGradingStrategies() {
+		return ajaxGet(`/api/refTables/gradingStrategies`, array(TStrategy));
 	}
 	getBackends() {
 		return ajaxGet(`/api/refTables/backends`, array(string));
@@ -3421,7 +3427,7 @@ var ExerciseHeader = observer(() => {
 	const questionTitle = currentQuestionIdx !== -1 ? t("question_header", { questionNumber: currentQuestionIdx + 1 }) : "";
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Header, {
 		crumbs: questionTitle ? [{ label: questionTitle }] : [],
-		pagination: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [exercise.options.supplementaryQuestionsEnabled && currentAttempt.grade != null && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Badge, {
+		pagination: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [currentAttempt.grade != null && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Badge, {
 			className: "comp-ph-feedback-grade",
 			bg: "primary",
 			children: [
@@ -4183,6 +4189,7 @@ var ExerciseSettingsStore = class {
 	domains = null;
 	backends = null;
 	strategies = null;
+	gradingStrategies = [];
 	currentCard = null;
 	courseId = null;
 	storeState = { tag: "VALID" };
@@ -4233,17 +4240,19 @@ var ExerciseSettingsStore = class {
 		this.storeState = { tag: "VALID" };
 		this.exercisesLoadStatus = "LOADING";
 		this.courseId = courseId;
-		const [rawExercises, domains, backends, strategies] = await Promise.all([
+		const [rawExercises, domains, backends, strategies, gradingStrategies] = await Promise.all([
 			exerciseSettingsController.listExercises(courseId),
 			exerciseSettingsController.getDomains(),
 			exerciseSettingsController.getBackends(),
-			exerciseSettingsController.getStrategies()
+			exerciseSettingsController.getStrategies(),
+			exerciseSettingsController.getGradingStrategies()
 		]);
 		const failed = [
 			rawExercises,
 			domains,
 			backends,
-			strategies
+			strategies,
+			gradingStrategies
 		].find(isLeft);
 		if (failed) {
 			this.storeState = {
@@ -4257,6 +4266,7 @@ var ExerciseSettingsStore = class {
 		this.domains = domains.right;
 		this.backends = backends.right;
 		this.strategies = strategies.right;
+		this.gradingStrategies = gradingStrategies.right;
 		this.exercisesLoadStatus = "LOADED";
 	}
 	async loadExercise(exerciseId) {
@@ -5005,6 +5015,7 @@ var ExerciseCardElement = observer((props) => {
 	const [saveError, setSaveError] = (0, import_react.useState)(null);
 	if (card == null) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: t("exercisesettings_noExerciseSelected") });
 	const currentDomain = domains.find((z) => z.id === card.domainId);
+	const grading = store.gradingStrategies.find((s) => s.id === card.options.gradingStrategyId);
 	const stageDomainLaws = currentDomain?.laws.filter((l) => l.targetEnabled);
 	const stageDomainConcepts = currentDomain?.concepts.filter((l) => l.targetEnabled);
 	const stageDomainSkills = currentDomain?.skills;
@@ -5084,6 +5095,31 @@ var ExerciseCardElement = observer((props) => {
 								id: "domainDescription",
 								className: "form-text text-muted",
 								children: currentDomain?.description ?? ""
+							})
+						]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "mb-3",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+								className: "fw-bold",
+								htmlFor: "gradingStrategyId",
+								children: t("exercisesettings_grading")
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Form_default.Select, {
+								id: "gradingStrategyId",
+								"aria-describedby": "gradingDescription",
+								value: card.options.gradingStrategyId,
+								onChange: (event) => store.setCardOption("gradingStrategyId", event.target.value),
+								children: store.gradingStrategies.map((s) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+									value: s.id,
+									children: s.displayName
+								}, s.id))
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", {
+								id: "gradingDescription",
+								className: "form-text text-muted",
+								children: grading?.description
 							})
 						]
 					}),

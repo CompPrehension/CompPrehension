@@ -120,6 +120,7 @@ class UpgradeExerciseAttemptsTest extends AbstractIntegrationTest {
         var snapshot = json.readValue(db.queryForObject(
                 "select exercise_snapshot_json from exercise_attempt", String.class), AttemptExerciseData.class);
         assertEquals(List.of("Python", "\"quoted\"", "C:\\code"), snapshot.tags());
+        assertEquals("Accuracy", snapshot.gradingStrategyId());
         assertEquals(List.of("StaticStrategy", "StaticStrategy"),
                 snapshot.stages().stream().map(stage -> stage.getStrategyId()).toList());
         assertEquals(originalTags, db.queryForObject("select tags from exercise", String.class));

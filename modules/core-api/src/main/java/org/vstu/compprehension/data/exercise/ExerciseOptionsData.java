@@ -19,6 +19,10 @@ import org.vstu.compprehension.data.exercise.reaction.AnswerReactionSettings;
 @Jacksonized @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class ExerciseOptionsData implements Serializable {
+    public static final @NotNull String ACCURACY_GRADING = "Accuracy";
+
+    @Builder.Default
+    private @NotNull @lombok.NonNull String gradingStrategyId = ACCURACY_GRADING;
     private ExerciseSurveyOptionsData surveyOptions;
     private boolean newQuestionGenerationEnabled;
     private boolean supplementaryQuestionsEnabled;

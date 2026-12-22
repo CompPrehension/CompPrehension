@@ -31,7 +31,7 @@ export const ExerciseHeader = observer(() => {
         <Header
             crumbs={questionTitle ? [{ label: questionTitle }] : []}
             pagination={<>
-                {exercise.options.supplementaryQuestionsEnabled && currentAttempt.grade != null && (
+                {currentAttempt.grade != null && (
                     <Badge className="comp-ph-feedback-grade" bg="primary">{t('grade_feeback')}: {currentAttempt.grade}</Badge>
                 )}
                 <Pagination />

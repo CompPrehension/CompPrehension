@@ -10,8 +10,8 @@ import org.vstu.compprehension.businesslogic.domains.DomainFactory;
 import org.vstu.compprehension.businesslogic.domains.ProgrammingLanguageExpressionDTDomain;
 import org.vstu.compprehension.businesslogic.domains.ProgrammingLanguageExpressionDomain;
 import org.vstu.compprehension.businesslogic.domains.TypeEvaluationDTDomain;
-import org.vstu.compprehension.businesslogic.strategies.StrategyDecision;
 import org.vstu.compprehension.data.exercise.ExerciseAttemptWithQuestionsData;
+import org.vstu.compprehension.data.exercise.ExerciseOptionsData;
 import org.vstu.compprehension.data.exercise.ExerciseStageData;
 import org.vstu.compprehension.data.exercise.reaction.AnswerReactionSettings;
 import org.vstu.compprehension.data.exerciseattempt.AttemptExerciseData;
@@ -27,7 +27,7 @@ import org.vstu.compprehension.infrastructure.TestData;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.vstu.compprehension.enums.RoleInExercise.FORBIDDEN;
@@ -38,6 +38,30 @@ class GradeConfidenceBaseStrategyTest extends AbstractIntegrationTest {
 
     @Autowired private @NotNull GradeConfidenceBaseStrategy strategy;
     @Autowired private @NotNull DomainFactory domainFactory;
+
+    /** Практика одного навыка на разных этапах пополняет общую историю освоения. */
+    @Test
+    void skillPracticeAcrossStagesCountsTowardsOneTarget() {
+        // Arrange.
+        var skill = "numeric_result_type";
+        var targets = List.of(new ExerciseSkillDto(skill, TARGETED));
+        var stages = List.of(
+                ExerciseStageData.builder().strategyId("StaticStrategy").skills(targets).build(),
+                ExerciseStageData.builder().strategyId(strategy.getStrategyId()).skills(targets).build());
+        var exercise = new AttemptExerciseData(TypeEvaluationDTDomain.DOMAIN_ID, stages, List.of(),
+                strategy.getStrategyId(), AnswerReactionSettings.DEFAULT);
+        var questions = List.of(
+                new AttemptQuestionData(1, null, null, null, 0, List.of(correctAnswer(1, skill))),
+                new AttemptQuestionData(2, null, null, null, 1, List.of(correctAnswer(2, skill), correctAnswer(3, skill))));
+        var attempt = new ExerciseAttemptWithQuestionsData(1, TestData.Users.GLOBAL_STUDENT_ID, exercise, questions, Set.of(0));
+
+        // Act.
+        var grade = strategy.grade(attempt);
+
+        // Assert.
+        assertEquals(1f, grade);
+        assertEquals(Decision.CONTINUE, strategy.decide(new AttemptStageData(attempt, 1)));
+    }
 
     /** Верное определение типа произведения даёт баллы за арифметику, но не за деление. */
     @Test
@@ -51,8 +75,8 @@ class GradeConfidenceBaseStrategyTest extends AbstractIntegrationTest {
                 .skills(List.of(new ExerciseSkillDto("true_division_result", TARGETED))).build();
 
         // Act.
-        var productGrade = strategy.evaluate(attemptStage(TypeEvaluationDTDomain.DOMAIN_ID, arithmetic, List.of(question)), false).grade();
-        var divisionGrade = strategy.evaluate(attemptStage(TypeEvaluationDTDomain.DOMAIN_ID, division, List.of(question)), false).grade();
+        var productGrade = strategy.grade(attemptStage(TypeEvaluationDTDomain.DOMAIN_ID, arithmetic, List.of(question)).getAttempt());
+        var divisionGrade = strategy.grade(attemptStage(TypeEvaluationDTDomain.DOMAIN_ID, division, List.of(question)).getAttempt());
 
         // Assert.
         assertEquals(4f / 9, productGrade, 0.00001f);
@@ -77,13 +101,14 @@ class GradeConfidenceBaseStrategyTest extends AbstractIntegrationTest {
         var withAnswer = attemptStage(TypeEvaluationDTDomain.DOMAIN_ID, stage, questions);
 
         // Act.
-        var afterHints = strategy.evaluate(hintsOnly, true);
-        var afterAnswer = strategy.evaluate(withAnswer, true);
+        var afterHints = strategy.grade(hintsOnly.getAttempt());
+        var afterAnswer = strategy.grade(withAnswer.getAttempt());
 
         // Assert.
-        assertEquals(new StrategyDecision(0f, Decision.CONTINUE), afterHints);
-        assertEquals(4f / 9, afterAnswer.grade(), 0.00001f);
-        assertEquals(Decision.CONTINUE, afterAnswer.decision());
+        assertEquals(0f, afterHints);
+        assertEquals(Decision.CONTINUE, strategy.decide(hintsOnly));
+        assertEquals(4f / 9, afterAnswer, 0.00001f);
+        assertEquals(Decision.CONTINUE, strategy.decide(withAnswer));
     }
 
     /** Ошибки после возврата к первому вопросу входят в последние три применения навыка. */
@@ -102,11 +127,11 @@ class GradeConfidenceBaseStrategyTest extends AbstractIntegrationTest {
         var attempt = attemptStage(TypeEvaluationDTDomain.DOMAIN_ID, stage, List.of(first, second, third));
 
         // Act.
-        var result = strategy.evaluate(attempt, true);
+        var result = strategy.grade(attempt.getAttempt());
 
         // Assert.
-        assertEquals(4f / 9, result.grade(), 0.00001f);
-        assertEquals(Decision.CONTINUE, result.decision());
+        assertEquals(4f / 9, result, 0.00001f);
+        assertEquals(Decision.CONTINUE, strategy.decide(attempt));
     }
 
     /** Для досрочного завершения нужна практика по каждой цели этапа, разрешённые навыки необязательны. */
@@ -124,14 +149,14 @@ class GradeConfidenceBaseStrategyTest extends AbstractIntegrationTest {
         var bothTargets = ExerciseStageData.builder().strategyId(strategy.getStrategyId())
                 .skills(List.of(arithmetic, new ExerciseSkillDto("length_applicability", TARGETED))).build();
 
-        // Act.
-        var mastered = strategy.evaluate(attemptStage(TypeEvaluationDTDomain.DOMAIN_ID, singleTarget, questions), true);
-        var practicing = strategy.evaluate(attemptStage(TypeEvaluationDTDomain.DOMAIN_ID, bothTargets, questions), true);
+        var mastered = attemptStage(TypeEvaluationDTDomain.DOMAIN_ID, singleTarget, questions);
+        var practicing = attemptStage(TypeEvaluationDTDomain.DOMAIN_ID, bothTargets, questions);
 
-        // Assert.
-        assertEquals(new StrategyDecision(1f, Decision.FINISH), mastered);
-        assertEquals(13f / 18, practicing.grade(), 0.00001f);
-        assertEquals(Decision.CONTINUE, practicing.decision());
+        // Act & Assert.
+        assertEquals(1f, strategy.grade(mastered.getAttempt()));
+        assertEquals(Decision.FINISH, strategy.decide(mastered));
+        assertEquals(13f / 18, strategy.grade(practicing.getAttempt()), 0.00001f);
+        assertEquals(Decision.CONTINUE, strategy.decide(practicing));
     }
 
     /** После пропуска студент получает вопрос на неизученный навык с учётом ограничений банка. */
@@ -176,10 +201,11 @@ class GradeConfidenceBaseStrategyTest extends AbstractIntegrationTest {
         var attempt = attemptStage(domain.getDomainId(), stage, List.of(question));
 
         // Act.
-        var result = strategy.evaluate(attempt, true);
+        var result = strategy.grade(attempt.getAttempt());
 
         // Assert.
-        assertEquals(new StrategyDecision(1f, Decision.FINISH), result);
+        assertEquals(1f, result);
+        assertEquals(Decision.FINISH, strategy.decide(attempt));
     }
 
     /** Ошибка в одном сравнении приоритетов сохраняется, даже если другое сравнение в том же ответе верно. */
@@ -259,19 +285,20 @@ class GradeConfidenceBaseStrategyTest extends AbstractIntegrationTest {
         var attempt = attemptStage(TypeEvaluationDTDomain.DOMAIN_ID, stage, List.of());
 
         // Act.
-        var result = strategy.evaluate(attempt, true);
+        var result = strategy.grade(attempt.getAttempt());
         var request = strategy.generateQuestionRequest(attempt);
 
         // Assert.
-        assertEquals(new StrategyDecision(0f, Decision.CONTINUE), result);
+        assertEquals(0f, result);
+        assertEquals(Decision.CONTINUE, strategy.decide(attempt));
         assertEquals(0f, request.getComplexity());
         assertEquals(List.of(), request.getTargetSkills());
     }
 
     private static @NotNull AttemptStageData attemptStage(@NotNull String domainId, @NotNull ExerciseStageData stage,
                                                            @NotNull List<AttemptQuestionData> questions) {
-        var exercise = new AttemptExerciseData(domainId, List.of(stage), List.of(), AnswerReactionSettings.DEFAULT);
-        var attempt = new ExerciseAttemptWithQuestionsData(1, TestData.Users.GLOBAL_STUDENT_ID, exercise, questions, Map.of());
+        var exercise = new AttemptExerciseData(domainId, List.of(stage), List.of(), ExerciseOptionsData.ACCURACY_GRADING, AnswerReactionSettings.DEFAULT);
+        var attempt = new ExerciseAttemptWithQuestionsData(1, TestData.Users.GLOBAL_STUDENT_ID, exercise, questions, Set.of());
         return new AttemptStageData(attempt, 0);
     }
 

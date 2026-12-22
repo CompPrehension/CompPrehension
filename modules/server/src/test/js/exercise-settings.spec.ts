@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 
 import { expect, test, type Page } from '@playwright/test';
-import { mockBackends, mockCard, mockDomains, mockStrategies } from '../../main/js/mocks/exercise-settings';
+import { mockBackends, mockCard, mockDomains, mockGradingStrategies, mockStrategies } from '../../main/js/mocks/exercise-settings';
 import type { ExerciseCard } from '../../main/js/types/exercise-settings';
 
 async function openSettings(page: Page, card: ExerciseCard, domains = mockDomains) {
@@ -15,6 +15,7 @@ async function openSettings(page: Page, card: ExerciseCard, domains = mockDomain
     } }));
     await page.route('**/api/refTables/domains', route => route.fulfill({ json: domains }));
     await page.route('**/api/refTables/backends', route => route.fulfill({ json: mockBackends }));
+    await page.route('**/api/refTables/gradingStrategies', route => route.fulfill({ json: mockGradingStrategies }));
     await page.route('**/api/refTables/strategies', route => route.fulfill({ json: mockStrategies }));
     await page.route('**/api/question-bank/search', route => route.fulfill({ json: { count: 0, topRatedCount: 0, questions: [] } }));
     await page.route(`**/api/exercise?id=${card.id}`, route => route.fulfill({ json: card }));
@@ -46,11 +47,13 @@ test('настройка уточнений и лимита вопросов в 
     await correct.selectOption('ALWAYS');
     await expect(streak).toHaveCount(0);
     await correct.selectOption('UNTIL_STREAK');
-    await page.getByLabel('Стратегия', { exact: true }).selectOption('GradeConfidenceBaseStrategy');
+    await page.getByLabel('Оценка попытки').selectOption('BktStrategy');
+    await page.getByLabel('Подбор вопросов', { exact: true }).selectOption('GradeConfidenceBaseStrategy');
     await page.getByLabel('Максимум завершённых вопросов').fill('12');
     const saved = page.waitForRequest('**/api/exercise');
     await save.click();
     const exercise = (await saved).postDataJSON();
+    expect(exercise.options.gradingStrategyId).toBe('BktStrategy');
     expect(exercise.options.answerReaction).toEqual({
         reasoningSelection: 'ALL', wrongAnswerClarification: 'ALWAYS',
         correctAnswerClarification: { mode: 'UNTIL_STREAK', streakLength: 3 },

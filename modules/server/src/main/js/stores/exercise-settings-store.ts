@@ -109,6 +109,7 @@ export class ExerciseSettingsStore {
     domains: Domain[] | null = null;
     backends: string[] | null = null;
     strategies: Strategy[] | null = null;
+    gradingStrategies: Strategy[] = [];
     currentCard: ExerciseCardViewModel | null = null;
     courseId: number | null = null;
     storeState: { tag: 'VALID' } | { tag: 'ERROR', error: RequestError } = { tag: 'VALID' };
@@ -167,13 +168,14 @@ export class ExerciseSettingsStore {
         this.storeState = { tag: 'VALID' };
         this.exercisesLoadStatus = 'LOADING';
         this.courseId = courseId;
-        const [rawExercises, domains, backends, strategies] = await Promise.all([
+        const [rawExercises, domains, backends, strategies, gradingStrategies] = await Promise.all([
             exerciseSettingsController.listExercises(courseId),
             exerciseSettingsController.getDomains(),
             exerciseSettingsController.getBackends(),
             exerciseSettingsController.getStrategies(),
+            exerciseSettingsController.getGradingStrategies(),
         ])
-        const failed = [rawExercises, domains, backends, strategies].find(E.isLeft);
+        const failed = [rawExercises, domains, backends, strategies, gradingStrategies].find(E.isLeft);
         if (failed) {
             this.storeState = { tag: 'ERROR', error: failed.left };
             this.exercisesLoadStatus = 'NONE';
@@ -184,6 +186,7 @@ export class ExerciseSettingsStore {
         this.domains = (domains as E.Right<Domain[]>).right;
         this.backends = (backends as E.Right<string[]>).right;
         this.strategies = (strategies as E.Right<Strategy[]>).right;
+        this.gradingStrategies = (gradingStrategies as E.Right<Strategy[]>).right;
         this.exercisesLoadStatus = 'LOADED';
     }
 

@@ -25,7 +25,6 @@ import org.vstu.compprehension.businesslogic.QuestionRequest;
 import org.vstu.compprehension.businesslogic.domains.Domain;
 import org.vstu.compprehension.businesslogic.domains.DomainFactory;
 import org.vstu.compprehension.businesslogic.storage.QuestionBank;
-import org.vstu.compprehension.businesslogic.strategies.AbstractStrategy;
 import org.vstu.compprehension.businesslogic.strategies.AbstractStrategyFactory;
 import org.vstu.compprehension.data.question.NewInteractionData;
 import org.vstu.compprehension.data.question.QuestionRequestLogData;
@@ -90,7 +89,7 @@ class QuestionDataServiceImpl implements QuestionDataService {
             throw new IllegalStateException("Cannot generate a question in a completed attempt");
         }
         Domain domain = domainFactory.getDomain(context.domainId());
-        AbstractStrategy strategy = strategyFactory.getStrategy(stage.getStage().getStrategyId());
+        var strategy = strategyFactory.getLearningStrategy(stage.getStage().getStrategyId());
 
         QuestionRequest qr = strategy.generateQuestionRequest(stage);
         qr = domain.ensureQuestionRequestValid(qr);

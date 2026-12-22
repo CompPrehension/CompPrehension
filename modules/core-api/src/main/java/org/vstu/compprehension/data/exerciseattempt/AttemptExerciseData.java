@@ -12,6 +12,7 @@ public record AttemptExerciseData(
         @NotNull String domainId,
         @NotNull List<ExerciseStageData> stages,
         @NotNull List<String> tags,
+        @NotNull String gradingStrategyId,
         @NotNull AnswerReactionSettings answerReaction) implements Serializable {
     public AttemptExerciseData {
         // У попыток, начатых до появления настроек реакции, в снимке нет этого поля.

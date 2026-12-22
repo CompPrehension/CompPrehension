@@ -12,7 +12,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.vstu.compprehension.data.exerciseattempt.GradePassbackTargetData;
 import org.vstu.compprehension.data.outbox.AttemptFinishedEvent;
 import org.vstu.compprehension.entities.external_system.EducationResourceUserEntity;
-import org.vstu.compprehension.businesslogic.strategies.StrategyDecision;
+import org.vstu.compprehension.data.exerciseattempt.AttemptEvaluation;
 import org.vstu.compprehension.enums.Decision;
 import org.vstu.compprehension.enums.EducationResourceTrustStatus;
 import org.vstu.compprehension.infrastructure.AbstractIntegrationTest;
@@ -31,7 +31,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -106,7 +105,7 @@ class GradePassbackEventHandlerTest extends AbstractIntegrationTest {
         // Arrange.
         long attemptId = createAttempt(TestData.Users.MAIN_COURSE_STUDENT_ID);
         var beforeFinish = Instant.now();
-        exerciseAttemptService.saveProgress(attemptId, new StrategyDecision(0.75f, Decision.FINISH), Map.of(0, 0.75f));
+        exerciseAttemptService.saveProgress(attemptId, new AttemptEvaluation(0.75f, Decision.FINISH), Set.of(0));
 
         // Act.
         processor.processDueEvents(Instant.now());
@@ -123,7 +122,7 @@ class GradePassbackEventHandlerTest extends AbstractIntegrationTest {
         // Arrange.
         long attemptId = createAttempt(TestData.Users.MAIN_COURSE_STUDENT_ID);
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
-            exerciseAttemptService.saveProgress(attemptId, new StrategyDecision(0.75f, Decision.FINISH), Map.of(0, 0.75f));
+            exerciseAttemptService.saveProgress(attemptId, new AttemptEvaluation(0.75f, Decision.FINISH), Set.of(0));
             status.setRollbackOnly();
         });
 
