@@ -1,5 +1,5 @@
 lambda applyInterruptionMode(E: EffectDeclaration, S: TraceState) =
-    E.interruption_start != InterruptionType:none ? 
+    E.interruption_start != InterruptionType:none ?
             S.interruption_mode = E.interruption_start // начинается новое прерывание
         : (
             // если какое-то прерывание останавливается
@@ -22,7 +22,7 @@ lambda findUnusedValue(A: ConcreteAction) = findExtreme unused [
 lambda toWhenAbsent(T: TransitionSpec, C: ConcreteConstruct) = if (T=>to_when_absent()) (findExtreme present [
     $present=>isCloserToThan(T->to_when_absent, $ap) or $present == T->to_when_absent
 ] among ActionSpecChainPlaceholder ap {
-    ($ap=>afterOf(T->to_when_absent) or $ap == T->to_when_absent) and 
+    ($ap=>afterOf(T->to_when_absent) or $ap == T->to_when_absent) and
     forAny ConcreteAction aa {C=>hasActions($aa) and $aa=>derivedFrom($ap->contains)}
 })->contains else T->to_;
 
@@ -158,7 +158,7 @@ fragment findLastTracedAction(last: TraceAct) {
     // было начато прерывание, нужно последовательно выходить из всех конструктов, пока не найдем остановку прерывания
     // либо переход, заданный для этого прерывания
     while (
-        S.interruption_mode != InterruptionType:none 
+        S.interruption_mode != InterruptionType:none
         and last->hasAction->belongsTo->derivedFrom.name != "global_statements_structure"
     ) {
         body -> {
@@ -241,7 +241,7 @@ fragment findLastTracedAction(last: TraceAct) {
             not forAny TraceAct t2 {
                 $t2->inFrame == $c->inFrame and
                 $t2->hasAction->belongsTo == $c->hasAction->belongsTo and
-                $t2->hasAction->derivedFrom.role == "END" and 
+                $t2->hasAction->derivedFrom.role == "END" and
                 $t2=>afterOf($c)
             }
         } out true else {conclude : error [exception = true;];};
@@ -251,7 +251,7 @@ fragment findLastTracedAction(last: TraceAct) {
     // BEGIN-акты исключены: у BEGIN-акта preorder-конструкта hasTransition хранит
     // переход к ОТЛОЖЕННОМУ действию, а не переход, по которому вошли в этот акт.
     ask (last->hasAction->derivedFrom.role != "BEGIN" and
-        last=>hasTransition() and last->hasTransition=>hasEffects() and 
+        last=>hasTransition() and last->hasTransition=>hasEffects() and
         last->hasTransition->hasEffects.call_stack != CallStackAction:none
     ) out false else {
         // Ищем начало тела функции и создаем акт вызова функции.
@@ -506,7 +506,7 @@ tpg CtrlFlow_findCorrect(S: TraceState, P: TraceAct) {
     while (not L->hasAction->derivedFrom.is_opaque or L == P) {
         body -> {
             // если конец программы, то искать ничего не нужно
-            ask (L->hasAction->belongsTo->derivedFrom.name == "global_statements_structure" 
+            ask (L->hasAction->belongsTo->derivedFrom.name == "global_statements_structure"
                 and L->hasAction->derivedFrom.role == "END") out false else {
                 conclude: true with (P = L) [
                     skill = "everything_evaluated" ;
@@ -571,7 +571,7 @@ tpg CtrlFlow_findCorrect(S: TraceState, P: TraceAct) {
             };
 
             `fragment`:findLastTracedAction(L) out true, null; // присоединяем выходы true, null из фрагмента в этот поток
-        
+
             // Ищем переход из роли последнего действия. condition_value — фильтр (valueFits),
             // ранжирование только по прерыванию: переход под текущий режим важнее any/без ограничений.
             var T: TransitionSpec = find TransitionSpec t {

@@ -6,7 +6,8 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import jakarta.persistence.*;
-import lombok.*;
+import org.jetbrains.annotations.Nullable;
+import org.vstu.compprehension.enums.Decision;
 
 @Entity
 @Data
@@ -17,9 +18,10 @@ public class FeedbackEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "grade", nullable = false)
-    private float grade;
-
     @Column(name = "interactions_left", nullable = false)
     private int interactionsLeft;
+
+    @Column(name = "strategy_decision")
+    @Enumerated(EnumType.STRING)
+    private @Nullable Decision strategyDecision;
 }

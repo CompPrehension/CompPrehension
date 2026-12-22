@@ -11,6 +11,7 @@ import tpg.model.definition.*;
 import tpg.model.definition.rdf.DomainRDFFiller;
 import tpg.model.definition.rdf.DomainRDFWriter;
 import tpg.reasoner.LearningSituation;
+import tpg.reasoner.ReasoningException;
 import tpg.reasoner.nodes.DecisionTreeReasoner;
 import tpg.reasoner.nodes.DecisionTreeTrace;
 import lombok.extern.log4j.Log4j2;
@@ -332,28 +333,26 @@ public class ControlFlowDTDomain extends DecisionTreeReasoningDomain {
         }
 
         @Override
-        public @NotNull InterpretSentenceResult interpretJudgeOutput(@NotNull QuestionData judgedQuestion,
-                                                                    @NotNull DecisionTreeReasonerBackend.Output backendOutput,
-                                                                    @NotNull Language language) {
-            var result = DecisionTreeReasonerBackend.Interface.super.interpretJudgeOutput(judgedQuestion, backendOutput, language);
-            if (result.isAnswerCorrect) {
-                DomainModel situation = backendOutput.situation().getDomainModel();
-                result.explanation = DecisionTreeExplanationCollector.collect(
-                        Explanation.Type.HINT, backendOutput.results(), situation, getDomain().getTermDictionary().orElse(null), language);
-                completeTraceAfterLastStudentStep(judgedQuestion.getContent(), situation);
-                result.stateFacts = toStateFacts(situation);
-            }
-            return result;
+        public @NotNull List<BackendFactData> collectAcceptedState(@NotNull QuestionData judgedQuestion,
+                                                                  @NotNull DecisionTreeReasonerBackend.Output backendOutput) {
+            var situation = backendOutput.situation().getDomainModel();
+            completeTraceAfterLastStudentStep(judgedQuestion.getContent(), situation);
+            return toStateFacts(situation);
         }
 
         @Override
-        public InterpretSentenceResult interpretJudgeNotPerformed(QuestionData judgedQuestion, LearningSituation preparedSituation, Language language) {
-            return null;
+        public @NotNull Judgement interpretJudgeNotPerformed(@NotNull QuestionData judgedQuestion,
+                                                            @NotNull LearningSituation preparedSituation,
+                                                            @NotNull Language language) {
+            throw new ReasoningException("Missing check variables for CtrlFlow question " + judgedQuestion.getContent().getQuestionName());
         }
 
         @Override
-        public void updateJudgeInterpretationResult(InterpretSentenceResult interpretationResult, DecisionTreeReasonerBackend.Output backendOutput) {
-            interpretationResult.CountCorrectOptions = 1;
+        public int countStepsLeft(@NotNull QuestionData judgedQuestion, @NotNull DecisionTreeReasonerBackend.Output backendOutput,
+                                  boolean isAnswerCorrect, int submittedAnswerCount) {
+            // Корректная трасса задачи единственна: осталось столько шагов решения, сколько ещё не засчитано.
+            int accepted = isAnswerCorrect ? submittedAnswerCount : submittedAnswerCount - 1;
+            return Math.max(0, judgedQuestion.getContent().getMetadata().getSolutionSteps() - accepted);
         }
 
         @Override
@@ -435,11 +434,6 @@ public class ControlFlowDTDomain extends DecisionTreeReasoningDomain {
     @Override
     public Collection<PositiveLaw> getQuestionPositiveLaws(String questionDomainType, List<Tag> tags) {
         return List.of();
-    }
-
-    @Override
-    public InterpretSentenceResult interpretSentence(Collection<Fact> violations) {
-        return null; // не нужно для DT
     }
 
     @Override
@@ -532,17 +526,8 @@ public class ControlFlowDTDomain extends DecisionTreeReasoningDomain {
     }
 
     @Override
-    public boolean needSupplementaryQuestion(String violationLawName, InteractionType interactionType) {
+    public boolean needSupplementaryQuestion(String violatedKnowledgeName, @Nullable InteractionType interactionType) {
         return false;
-    }
-
-    @Override
-    public InterpretSentenceResult judgeQuestion(QuestionData question, List<? extends AnswerData> responses, List<Tag> tags, Language language) {
-        var result = super.judgeQuestion(question, responses, tags, language);
-        // Корректная трасса задачи единственна: осталось столько шагов решения, сколько ещё не засчитано.
-        int accepted = result.isAnswerCorrect ? responses.size() : responses.size() - 1;
-        result.IterationsLeft = Math.max(0, question.getContent().getMetadata().getSolutionSteps() - accepted);
-        return result;
     }
 
     @Override

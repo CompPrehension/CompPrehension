@@ -7,6 +7,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv, type Plugin, type PluginOption, type ProxyOptions } from 'vite';
 
+import { mockQuestionStyle } from './src/test/js/mock-question-style';
+
 const moduleRoot = fileURLToPath(new URL('.', import.meta.url));
 const staticRoot = path.join(moduleRoot, 'src/main/resources/static');
 
@@ -131,7 +133,7 @@ export default defineConfig(({ command, mode }) => {
 
   // and with no backend there is nothing to ask about the session either
   const plugins: PluginOption[] = mocking
-    ? [react()]
+    ? [react(), mockQuestionStyle]
     : [react(), springAuthGate(backendOrigin)];
   if (!mocking && !devHttps) {
     plugins.push(basicSsl());

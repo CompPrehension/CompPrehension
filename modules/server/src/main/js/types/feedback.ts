@@ -1,64 +1,48 @@
 import * as io from 'io-ts';
-import { Answer, TAnswer } from './answer';
-import { MergeIntersections } from './utils';
+import { TAnswer } from './answer';
 
-export type FeedbackViolationLaw = {
+export type FeedbackKnowledge = {
     name: string,
     canCreateSupplementaryQuestion: boolean,
 }
-const TFeedbackViolationLaw: io.Type<FeedbackViolationLaw> = io.type({
+const TFeedbackKnowledge: io.Type<FeedbackKnowledge> = io.type({
     name: io.string,
     canCreateSupplementaryQuestion: io.boolean,
 })
 
-export type FeedbackSuccessMessage = {
-    type: 'SUCCESS',
-    message: string,
-    violationLaws: FeedbackViolationLaw[] | null,
-}
-export type FeedbackErrorMessage = {
-    type: 'ERROR',
-    message: string,
-    violationLaws: FeedbackViolationLaw[] | null,
-}
+export const TFeedbackMessage = io.type({
+    type: io.keyof({ SUCCESS: null, WARNING: null, ERROR: null }),
+    message: io.string,
+    knowledge: io.union([io.array(TFeedbackKnowledge), io.null]),
+})
+export type FeedbackMessage = io.TypeOf<typeof TFeedbackMessage>
 
-export type FeedbackMessage = FeedbackSuccessMessage | FeedbackErrorMessage
-export const TFeedbackMessage: io.Type<FeedbackMessage> = io.union([
-    io.type({
-            type: io.literal('SUCCESS'),
-            message: io.string,
-            violationLaws: io.union([io.array(TFeedbackViolationLaw), io.null])
-        }),    
-    io.type({
-        type: io.literal('ERROR'),
-        message: io.string,
-        violationLaws: io.union([io.array(TFeedbackViolationLaw), io.null]),
-    }),
-])
+/** A question about the reasoning behind an answer that several misconceptions explain. */
+const TClarification = io.type({
+    interactionId: io.number,
+    prompt: io.string,
+    options: io.array(io.type({ id: io.number, reason: io.string })),
+})
+export type Clarification = io.TypeOf<typeof TClarification>
 
-export type Feedback = {
-    isCorrect: boolean,
-    grade?: number | null,   
-    correctAnswers?: Answer[] | null,
-    correctSteps?: number | null,
-    stepsLeft?: number | null,
-    stepsWithErrors?: number | null,
-    messages?: FeedbackMessage[] | null,
-    strategyDecision?: 'CONTINUE' | 'FINISH' | null,
-} 
-export const TFeedback: io.Type<Feedback> = io.intersection([
+/** No option means the student named another reason. */
+export type ClarificationChoice = { skip: false, option: number | null } | { skip: true, option: null }
+
+export type ClarificationAnswer = {
+    questionId: number,
+    interactionId: number,
+} & ClarificationChoice
+
+export const TFeedback = io.intersection([
     io.type({
         isCorrect: io.boolean,
     }),
     io.partial({
-        isCorrect: io.boolean,
-        grade: io.union([io.number, io.null]),
-        violations: io.union([io.array(io.number), io.null]),
         correctAnswers: io.union([io.array(TAnswer), io.null]),
         correctSteps: io.union([io.number, io.null]),
         stepsLeft: io.union([io.number, io.null]),
         stepsWithErrors: io.union([io.number, io.null]),
-        message: io.union([io.array(TFeedbackMessage), io.null]),
+        messages: io.union([io.array(TFeedbackMessage), io.null]),
         strategyDecision: io.union([
             io.keyof({
                 'CONTINUE': null,
@@ -66,16 +50,20 @@ export const TFeedback: io.Type<Feedback> = io.intersection([
             }),
             io.null,
         ]),
-    }),
-], 'Feedback');
-
-
-export type OrderQuestionFeedback = MergeIntersections<Feedback & {
-    trace?: string[] | null,
-}>
-export const TOrderQuestionFeedback: io.Type<Feedback> = io.intersection([
-    TFeedback,
-    io.partial({
         trace: io.union([io.array(io.string), io.null]),
     }),
-]);
+], 'Feedback');
+export type Feedback = io.TypeOf<typeof TFeedback>;
+
+const TAwaitingClarification = io.type({ clarification: TClarification });
+export const TQuestionFeedback = io.union([TAwaitingClarification, TFeedback]);
+export type QuestionFeedback = io.TypeOf<typeof TQuestionFeedback>;
+
+export const TEvaluatedAnswer = io.type({
+    feedback: TFeedback,
+    attemptGrade: io.union([io.number, io.null]),
+});
+export type EvaluatedAnswer = io.TypeOf<typeof TEvaluatedAnswer>;
+
+export const TAnswerResult = io.union([TAwaitingClarification, TEvaluatedAnswer], 'AnswerResult');
+export type AnswerResult = io.TypeOf<typeof TAnswerResult>;

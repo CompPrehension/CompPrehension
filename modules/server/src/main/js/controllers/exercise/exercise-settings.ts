@@ -40,6 +40,10 @@ export class ExerciseSettingsController {
         return ajaxGet(`${API_URL}/api/refTables/strategies`, io.array(TStrategy));
     }
 
+    getGradingStrategies() : PromiseEither<RequestError, Strategy[]> {
+        return ajaxGet(`${API_URL}/api/refTables/gradingStrategies`, io.array(TStrategy));
+    }
+
     getBackends() : PromiseEither<RequestError, string[]> {
         return ajaxGet(`${API_URL}/api/refTables/backends`, io.array(io.string));
     }

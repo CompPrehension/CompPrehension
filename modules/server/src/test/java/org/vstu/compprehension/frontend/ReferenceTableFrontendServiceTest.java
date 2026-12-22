@@ -22,13 +22,17 @@ class ReferenceTableFrontendServiceTest extends AbstractIntegrationTest {
 
     @Autowired private ReferenceTableFrontendService service;
 
-    /** Стратегии: только видимые пользователю. */
+    /** Преподаватель выбирает методику оценки и способ подбора вопросов независимо. */
     @Test
     void getStrategiesListsOnlyVisibleOnes() {
         // Act.
         var strategies = service.getStrategies(Language.ENGLISH);
+        var grading = service.getGradingStrategies(Language.ENGLISH).stream().map(StrategyDto::getId).toList();
 
         // Assert.
+        assertTrue(grading.contains("Accuracy"));
+        assertFalse(grading.contains(TestData.Exercises.STRATEGY_ID));
+        assertTrue(strategies.stream().noneMatch(s -> s.getId().equals("Accuracy")));
         assertTrue(strategies.stream().anyMatch(s -> s.getId().equals(TestData.Exercises.STRATEGY_ID)));
         assertTrue(strategies.stream().noneMatch(s -> s.getId().equals(HIDDEN_STRATEGY_ID)));
         assertTrue(strategies.stream().allMatch(s -> s.getOptions().isVisibleToUser()));

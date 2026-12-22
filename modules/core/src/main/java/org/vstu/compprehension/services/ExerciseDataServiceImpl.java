@@ -8,7 +8,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.vstu.compprehension.frontend.dto.ExerciseCardDto;
 import org.vstu.compprehension.frontend.dto.ExerciseDto;
+import org.vstu.compprehension.frontend.dto.ExerciseStageDto;
 import org.vstu.compprehension.businesslogic.domains.DomainFactory;
+import org.vstu.compprehension.businesslogic.strategies.AbstractStrategyFactory;
 import org.vstu.compprehension.data.exercise.ExerciseCardUpdateData;
 import org.vstu.compprehension.data.exercise.ExerciseData;
 import org.vstu.compprehension.data.exercise.ExerciseOptionsData;
@@ -17,7 +19,6 @@ import org.vstu.compprehension.data.exercise.ExerciseSummaryData;
 import org.vstu.compprehension.data.exercise.NewExerciseData;
 import org.vstu.compprehension.repositories.data.ExerciseDataRepository;
 
-import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -27,6 +28,7 @@ class ExerciseDataServiceImpl implements ExerciseDataService {
 
     private final ExerciseDataRepository exercises;
     private final DomainFactory domainFactory;
+    private final AbstractStrategyFactory strategyFactory;
     private final CourseDataService courseService;
 
     @Transactional(readOnly = true)
@@ -53,12 +55,12 @@ class ExerciseDataServiceImpl implements ExerciseDataService {
     @Transactional
     public long createExerciseAndGetId(@NotNull String name, @NotNull String domainId, @NotNull String strategyId, @Nullable Long courseId) {
         var backendId = domainFactory.getDomain(domainId).getBackendId();
+        strategyFactory.getLearningStrategy(strategyId);
 
         long exerciseId = exercises.create(new NewExerciseData(
                 name,
                 domainId,
                 backendId,
-                strategyId,
                 ExerciseOptionsData.builder()
                         .forceNewAttemptCreationEnabled(true)
                         .correctAnswerGenerationEnabled(true)
@@ -66,7 +68,7 @@ class ExerciseDataServiceImpl implements ExerciseDataService {
                         .supplementaryQuestionsEnabled(true)
                         .debugButtonEnabled(false)
                         .build(),
-                List.of(new ExerciseStageData(5, 0.5f, new ArrayList<>(), new ArrayList<>(), new ArrayList<>())),
+                List.of(ExerciseStageData.builder().strategyId(strategyId).build()),
                 List.of(),
                 courseId == null));
 
@@ -113,18 +115,26 @@ class ExerciseDataServiceImpl implements ExerciseDataService {
     @Transactional
     public void saveExerciseCard(@NotNull ExerciseCardDto card) {
         var backendId = domainFactory.getDomain(card.getDomainId()).getBackendId();
+        if (card.getStages().isEmpty()) {
+            throw new IllegalArgumentException("Exercise " + card.getId() + " has no stages");
+        }
 
+        strategyFactory.getGradingStrategy(card.getOptions().getGradingStrategyId());
         exercises.updateCard(new ExerciseCardUpdateData(
                 card.getId(),
                 card.getName(),
                 card.getDomainId(),
                 backendId,
-                card.getStrategyId(),
                 card.getOptions(),
-                card.getStages().stream()
-                        .map(s -> new ExerciseStageData(s.getNumberOfQuestions(), s.getComplexity(),
-                                s.getLaws(), s.getConcepts(), s.getSkills()))
-                        .toList(),
+                card.getStages().stream().map(this::toStageData).toList(),
                 card.getTags()));
+    }
+
+    private @NotNull ExerciseStageData toStageData(@NotNull ExerciseStageDto stage) {
+        if (stage.getNumberOfQuestions() < 1) {
+            throw new IllegalArgumentException("A stage plans at least one question, got: " + stage.getNumberOfQuestions());
+        }
+        strategyFactory.getLearningStrategy(stage.getStrategyId());
+        return new ExerciseStageData(stage.getStrategyId(), stage.getNumberOfQuestions(), stage.getComplexity(), stage.getLaws(), stage.getConcepts(), stage.getSkills());
     }
 }

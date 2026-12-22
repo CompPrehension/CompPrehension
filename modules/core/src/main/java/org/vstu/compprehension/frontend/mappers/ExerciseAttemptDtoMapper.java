@@ -18,6 +18,7 @@ class ExerciseAttemptDtoMapper implements Mapper<AttemptSummaryData, ExerciseAtt
                 .attemptId(source.attemptId())
                 .questionIds(source.questionIds().toArray(Long[]::new))
                 .status(source.status())
+                .grade(source.grade())
                 .build();
     }
 }

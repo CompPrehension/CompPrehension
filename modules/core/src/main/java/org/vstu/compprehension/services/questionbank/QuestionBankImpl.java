@@ -153,8 +153,8 @@ public class QuestionBankImpl implements QuestionBank {
         long targetSkillsBitmask = targetSkillsBitmaskInPlan;
         long deniedSkillsBitmask = bankSearchRequest.getDeniedSkillsBitmask();
         long unwantedSkillsBitmask = prevQuestionsMasks.stream()
-                .mapToLong(QuestionMaskData::lawBits).
-                reduce((t, t2) -> t | t2).orElse(0);
+                .mapToLong(QuestionMaskData::skillBits)
+                .reduce((t, t2) -> t | t2).orElse(0);
         // guard: don't allow overlapping of target & denied
         targetSkillsBitmask &= ~deniedSkillsBitmask;
 

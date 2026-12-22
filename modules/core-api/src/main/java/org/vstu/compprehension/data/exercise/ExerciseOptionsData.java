@@ -6,9 +6,12 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.With;
 import lombok.Builder;
 import lombok.experimental.SuperBuilder;
 import lombok.extern.jackson.Jacksonized;
+import org.jetbrains.annotations.NotNull;
+import org.vstu.compprehension.data.exercise.reaction.AnswerReactionSettings;
 
 @Data
 @AllArgsConstructor @NoArgsConstructor
@@ -16,6 +19,10 @@ import lombok.extern.jackson.Jacksonized;
 @Jacksonized @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class ExerciseOptionsData implements Serializable {
+    public static final @NotNull String ACCURACY_GRADING = "Accuracy";
+
+    @Builder.Default
+    private @NotNull @lombok.NonNull String gradingStrategyId = ACCURACY_GRADING;
     private ExerciseSurveyOptionsData surveyOptions;
     private boolean newQuestionGenerationEnabled;
     private boolean supplementaryQuestionsEnabled;
@@ -26,6 +33,9 @@ public class ExerciseOptionsData implements Serializable {
     private int maxExpectedConcurrentStudents = 10;
     private Integer generatorThreshold;
     private Integer generatorAdditionalQuestionsToGenerate;
+    @With
+    @Builder.Default
+    private @NotNull @lombok.NonNull AnswerReactionSettings answerReaction = AnswerReactionSettings.DEFAULT;
 
     @Data
     @AllArgsConstructor @NoArgsConstructor

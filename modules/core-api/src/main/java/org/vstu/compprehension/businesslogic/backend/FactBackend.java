@@ -1,17 +1,9 @@
 package org.vstu.compprehension.businesslogic.backend;
 
-import org.vstu.compprehension.data.question.AnswerData;
-import org.vstu.compprehension.data.question.BackendFactData;
-import org.vstu.compprehension.data.question.QuestionContentData;
-import org.vstu.compprehension.data.question.QuestionData;
-import org.vstu.compprehension.businesslogic.DomainToBackendAdapter;
+import org.jetbrains.annotations.NotNull;
 import org.vstu.compprehension.businesslogic.Law;
-import org.vstu.compprehension.businesslogic.Tag;
-import org.vstu.compprehension.businesslogic.domains.Domain;
-import org.vstu.compprehension.enums.FeedbackType;
-import org.vstu.compprehension.enums.Language;
+import org.vstu.compprehension.data.question.BackendFactData;
 
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -31,9 +23,10 @@ public abstract class FactBackend implements Backend<FactBackend.Input, Collecti
         Collection<Fact> correctAnswer,
         Collection<Fact> response,
         ReasoningOptions reasoningOptions
-    ){
-        Input(List<Law> laws, Collection<Fact> statement, ReasoningOptions reasoningOptions){
-            this(laws, statement, new ArrayList<>(), new ArrayList<>(), reasoningOptions);
+    ) {
+        public Input(@NotNull List<Law> laws, @NotNull Collection<Fact> statement,
+                     @NotNull ReasoningOptions reasoningOptions) {
+            this(laws, statement, List.of(), List.of(), reasoningOptions);
         }
     }
 
@@ -95,66 +88,5 @@ public abstract class FactBackend implements Backend<FactBackend.Input, Collecti
     }
     public Collection<Fact> convertFacts(Collection<Fact> facts) {
         return facts.stream().map(this::convertFact).collect(Collectors.toList());
-    }
-
-
-    public static class Interface<Back extends FactBackend> implements DomainToBackendAdapter<Input, Collection<Fact>, Back>
-    {
-        private final Domain domain;
-
-        public Interface(Domain domain) {
-            this.domain = domain;
-        }
-
-        @Override
-        public Input prepareBackendInfoForJudge(QuestionData question, List<? extends AnswerData> responses, List<Tag> tags) {
-            var content = question.getContent();
-            return new Input(
-                new ArrayList<>(domain.getQuestionNegativeLaws(content.getQuestionDomainType(), tags)),
-                domain.getQuestionStatementFactsWithSchema(content),
-                Fact.entitiesToFacts(content.getSolutionFacts()),
-                domain.responseToFacts(question, responses),
-                new ReasoningOptions(
-                    false,
-                    domain.getViolationVerbs(content.getQuestionDomainType(), content.getStatementFacts()),
-                    domain.getQuestionUniqueTemplateName(content)
-                )
-            );
-        }
-
-        @Override
-        public Domain.InterpretSentenceResult interpretJudgeOutput(
-            QuestionData judgedQuestion,
-            Collection<Fact> backendOutput,
-            Language language
-        ) {
-            Domain.InterpretSentenceResult result = domain.interpretSentence(backendOutput);
-            result.explanation = domain.makeExplanation(result.violations, FeedbackType.EXPLANATION, language);
-            return result;
-        }
-
-        @Override
-        public Input prepareBackendInfoForSolve(QuestionContentData question, List<Tag> tags) {
-            return new Input(
-                domain.getQuestionLaws(question.getQuestionDomainType(), tags),
-                domain.getQuestionStatementFactsWithSchema(question),
-                new ReasoningOptions(
-                    false,
-                    domain.getSolutionVerbs(question.getQuestionDomainType(), question.getStatementFacts()),
-                    domain.getQuestionUniqueTemplateName(question)
-                ));
-        }
-
-        @Override
-        public QuestionContentData updateQuestionAfterSolve(QuestionContentData question, Collection<Fact> solution) {
-            var storedSolution = question.getSolutionFacts();
-            if (!storedSolution.isEmpty()) {
-                // всё, что было помечено как решение ранее, остаётся
-                solution.addAll(Fact.entitiesToFacts(storedSolution));
-            }
-            return question.toBuilder()
-                .solutionFacts(Fact.factsToEntities(solution))
-                .build();
-        }
     }
 }

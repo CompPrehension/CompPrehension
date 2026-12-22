@@ -83,6 +83,7 @@ export const TExerciseCardSkill: io.Type<ExerciseCardSkill> = io.type({
 
 
 export type ExerciseStage = {
+    strategyId: string,
     numberOfQuestions: number,
     complexity: number,
     concepts: ExerciseCardConcept[],
@@ -90,6 +91,7 @@ export type ExerciseStage = {
     skills: ExerciseCardSkill[]
 }
 export const TExerciseStage : io.Type<ExerciseStage> = io.type({
+    strategyId: io.string,
     numberOfQuestions: io.number,
     complexity: io.number,
     concepts: io.array(TExerciseCardConcept),
@@ -117,7 +119,6 @@ export type ExerciseCard = {
     id: number,
     name: string,
     domainId: string,
-    strategyId: string,
     backendId: string,
     stages: NonEmptyArray<ExerciseStage>,
     tags: string[],
@@ -130,7 +131,6 @@ export const TExerciseCard: io.Type<ExerciseCard> = io.type({
     id: io.number,
     name: io.string,
     domainId: io.string,
-    strategyId: io.string,
     backendId: io.string,
     stages: nonEmptyArray(TExerciseStage),
     tags: io.array(io.string),
@@ -201,17 +201,11 @@ export type Strategy = {
     id: string,
     displayName: string,
     description: string | null,
-    options: {
-        multiStagesEnabled: boolean,
-    },
 }
 export const TStrategy: io.Type<Strategy> = io.type({
     id: io.string,
     displayName: io.string,
     description: io.union([io.string, io.null]),
-    options: io.type({
-        multiStagesEnabled: io.boolean,
-    }),
 })
 
 export type QuestionBankSearchResult = {

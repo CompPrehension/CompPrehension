@@ -21,81 +21,68 @@ import { TourProvider } from "../utils/TourProvider";
 export const Exercise = observer(() => {
     const exerciseStore = getExerciseStore();
     const { exerciseState, setExerciseState, storeState:excerciseStoreState, currentQuestion, survey } = exerciseStore;
-    const { storeState:currentQuestionStoreState } = currentQuestion;
     const { t } = useTranslation();
+
+    const loadQuestion = useCallback(async () => {
+        const attempt = exerciseStore.currentAttempt;
+        if (!attempt || exerciseStore.storeState.tag === 'ERROR') {
+            setExerciseState('LAUNCH_ERROR');
+            return;
+        }
+
+        setExerciseState(attempt.status === 'INCOMPLETE' ? 'EXERCISE' : 'COMPLETED');
+
+        const questionId = attempt.questionIds.at(-1);
+        if (questionId != null) {
+            await exerciseStore.currentQuestion.loadQuestion(questionId);
+        } else if (attempt.status === 'INCOMPLETE') {
+            await exerciseStore.generateQuestion();
+        }
+    }, [exerciseStore, setExerciseState]);
+
+    const createAttemptAndLoadQuestion = useCallback(async () => {
+        setExerciseState('INITIAL');
+        await exerciseStore.createExerciseAttempt();
+        await loadQuestion();
+    }, [exerciseStore, setExerciseState, loadQuestion]);
 
     // on first render
     useEffect(() => {
         (async () => {
-            if (exerciseState === 'LAUNCH_ERROR') {
+            if (exerciseState === 'LAUNCH_ERROR' || exerciseStore.currentQuestion.question)
                 return;
-            }
-
-            if (exerciseStore.currentQuestion.question) {
-                setExerciseState('EXERCISE');
-                return;
-            }
 
             await exerciseStore.loadExercise();
-            
-            if (exerciseStore.isDebug) {
-                setExerciseState('EXERCISE');
-                createDebugAttemptAndLoadQuestion();
+            if (!exerciseStore.exercise) {
+                setExerciseState('LAUNCH_ERROR');
                 return;
             }
 
             const attemptId = exerciseStore.currentAttemptId;
-            if (attemptId && Number.isInteger(attemptId)) {
-                setExerciseState('EXERCISE');
-                getAttemptAndLoadQuestion(+attemptId);
+            if (exerciseStore.isDebug) {
+                await exerciseStore.createDebugExerciseAttempt();
+            } else if (attemptId && Number.isInteger(attemptId)) {
+                await exerciseStore.loadExerciseAttempt(attemptId);
+            } else {
+                if (!exerciseStore.exercise.options.forceNewAttemptCreationEnabled) {
+                    const found = await exerciseStore.loadExistingExerciseAttempt();
+                    if (found === undefined) {
+                        setExerciseState('LAUNCH_ERROR');
+                        return;
+                    }
+                    if (found) {
+                        setExerciseState('MODAL');
+                        return;
+                    }
+                }
+                await createAttemptAndLoadQuestion();
                 return;
             }
-
-            if (exerciseStore.exercise?.options.forceNewAttemptCreationEnabled || 
-                !(await exerciseStore.loadExistingExerciseAttempt())) {
-                setExerciseState('EXERCISE');
-                createAttemptAndLoadQuestion();
-                return;
-            }
-                
-            setExerciseState('MODAL');
+            await loadQuestion();
         })()
         // startup sequence: runs once, on mount
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
-
-    const loadQuestion = useCallback(() => {
-        (async () => {
-            if (exerciseStore.currentAttempt?.questionIds.length) {
-                const len = exerciseStore.currentAttempt?.questionIds.length;
-                await exerciseStore.currentQuestion.loadQuestion(exerciseStore.currentAttempt?.questionIds[len - 1]);
-            } else {
-                await exerciseStore.generateQuestion();
-            }
-        })()
-    }, [exerciseStore]);
-
-    const createAttemptAndLoadQuestion = useCallback(() => {
-        (async () => {
-            exerciseStore.currentQuestion.setQuestionState('LOADING');
-            await exerciseStore.createExerciseAttempt();
-            loadQuestion();
-        })()
-    }, [exerciseStore, loadQuestion]);
-    const createDebugAttemptAndLoadQuestion = useCallback(() => {
-        (async () => {
-            exerciseStore.currentQuestion.setQuestionState('LOADING');
-            await exerciseStore.createDebugExerciseAttempt();
-            loadQuestion();
-        })()
-    }, [exerciseStore, loadQuestion]);
-    const getAttemptAndLoadQuestion = useCallback((attemptId: number) => {
-        (async () => {
-            exerciseStore.currentQuestion.setQuestionState('LOADING');
-            await exerciseStore.loadExerciseAttempt(attemptId);
-            loadQuestion();
-        })()
-    }, [exerciseStore, loadQuestion]);
 
     const onSurveyAnswered = useCallback((survey: Survey, questionId: number, answers: Record<number, string>) => {
         exerciseStore.setSurveyAnswers(questionId, answers);
@@ -123,7 +110,7 @@ export const Exercise = observer(() => {
               <ExerciseHeader />
               <div className='mt-5 position-relative comp-ph-exercise-body'>
                 <CurrentQuestion />
-                {survey != null &&
+                {survey != null && currentQuestion.question &&
                   (exerciseStore.currentQuestion.questionState ===
                     'COMPLETED' ||
                     exerciseState === 'COMPLETED') && (
@@ -190,7 +177,7 @@ export const Exercise = observer(() => {
                 <Optional isVisible={exerciseState === 'COMPLETED'}>
                   <div className='mt-3'>
                     <Alert variant={'success'}>
-                      {t('exercise_completed')!}
+                      {t('exercise_completed')}
                     </Alert>
                   </div>
                 </Optional>
@@ -215,30 +202,19 @@ export const Exercise = observer(() => {
                 type={'DIALOG'}
                 title={t('foundExisitingAttempt_title')}
                 primaryBtnTitle={t('foundExisitingAttempt_continueattempt')}
-                handlePrimaryBtnClicked={() => {
-                  setExerciseState('EXERCISE');
-                  loadQuestion();
-                }}
+                handlePrimaryBtnClicked={loadQuestion}
                 secondaryBtnTitle={t('foundExisitingAttempt_newattempt')}
-                handleSecondaryBtnClicked={() => {
-                  setExerciseState('EXERCISE');
-                  createAttemptAndLoadQuestion();
-                }}
+                handleSecondaryBtnClicked={createAttemptAndLoadQuestion}
               >
                 <p>{t('foundExisitingAttempt_descr')}?</p>
               </Modal>
             </Optional>
           </LoadingWrapper>
-          {[excerciseStoreState, currentQuestionStoreState]
-            .filter((x) => x.tag === 'ERROR')
-            .map(
-              (x) =>
-                x.tag === 'ERROR' && (
-                  <div className='mt-2'>
-                    <InlineError error={x.error} />
-                  </div>
-                )
-            )}
+          {excerciseStoreState.tag === 'ERROR' && (
+            <div className='mt-2'>
+              <InlineError error={excerciseStoreState.error} />
+            </div>
+          )}
         </div>
       </TourProvider>
     );

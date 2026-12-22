@@ -8,6 +8,7 @@ import { Answer } from "../../../types/answer";
 import { Feedback } from "../../../types/feedback";
 import { MatchingQuestion } from "../../../types/question";
 import { answerSlotId } from "./answer-slot";
+import { InlineMatchingQuestionComponent } from "./inline-matching-question";
 
 type GroupOption = { value: number, label: string };
 
@@ -36,7 +37,9 @@ export const MatchingQuestionComponent = observer((props: MatchingQuestionCompon
         case options.displayMode === "combobox" && options.requireContext:
             return <ComboboxMatchingQuestionWithCtxComponent {...props}/>;
         case options.displayMode === "dragNdrop":
-            return <DragAndDropMatchingQuestionComponent {...props}/>;              
+            return <DragAndDropMatchingQuestionComponent {...props}/>;
+        case options.displayMode === "inline":
+            return <InlineMatchingQuestionComponent {...props}/>;
     }
     return (<div>Not Implemented</div>);
 });
@@ -161,7 +164,7 @@ export const DragAndDropMatchingQuestionComponent = observer((props: MatchingQue
                         !options.requireContext
                             ? <p className="d-flex flex-column comp-ph-droppable-container comp-ph-question-text">
                                 {question.answers.map(a =>
-                                    <div className="d-flex flex-row mb-3">
+                                    <div key={a.id} className="d-flex flex-row mb-3">
                                         <div className="me-2 mt-1">
                                             <div id={`question_${question.questionId}_answer_${a.id}`}></div>
                                         </div>
@@ -173,7 +176,7 @@ export const DragAndDropMatchingQuestionComponent = observer((props: MatchingQue
                 </div>
                 <div className="col-md comp-ph-droppable-container d-flex justify-content-start align-items-start flex-column">
                     {groups.map(g => 
-                        (<div id={`dragAnswerWrapper_${g.id}`} className="comp-ph-dropzone mb-2" style={dropzoneStyle}>
+                        (<div key={g.id} id={`dragAnswerWrapper_${g.id}`} className="comp-ph-dropzone mb-2" style={dropzoneStyle}>
                             <div className="comp-ph-dropzone-placeholder" dangerouslySetInnerHTML={{ __html: options.dropzoneHtml }}></div>
                             <div id={`dragAnswer_${g.id}`} className="comp-ph-draggable" style={draggableStyle} dangerouslySetInnerHTML={{ __html: g.text }}/>
                          </div>))}
@@ -198,7 +201,7 @@ const ComboboxMatchingQuestionComponent = observer((props: MatchingQuestionCompo
             <p className="mb-5 comp-ph-question-text" dangerouslySetInnerHTML={{ __html: question.text }} />            
             <div>
                 {question.answers.map(asw => 
-                    <div className="row mb-3">
+                    <div key={asw.id} className="row mb-3">
                         <div className="col-md-6" dangerouslySetInnerHTML={{ __html: asw.text}}>
                         </div>
                         <div className="col-md-auto">

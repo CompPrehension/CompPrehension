@@ -1,6 +1,11 @@
 package org.vstu.compprehension.frontend;
 
 import org.junit.jupiter.api.Test;
+import org.vstu.compprehension.data.exercise.reaction.AnswerReactionSettings;
+import org.vstu.compprehension.data.exercise.reaction.CorrectAnswerClarification;
+import org.vstu.compprehension.data.exercise.reaction.ReasoningSelection;
+import org.vstu.compprehension.data.exercise.reaction.WrongAnswerClarification;
+import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 import org.vstu.compprehension.data.exercise.ExerciseOptionsData;
@@ -29,7 +34,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ExerciseFrontendServiceTest extends AbstractIntegrationTest {
 
     private static final String DT_BACKEND_ID = "DTReasoner";
-
     @Autowired private ExerciseFrontendService service;
     @Autowired private ExerciseAttemptFrontendService attemptService;
     @Autowired private AuthFrontendService authService;
@@ -46,11 +50,11 @@ class ExerciseFrontendServiceTest extends AbstractIntegrationTest {
         assertEquals(TestData.Exercises.GLOBAL_POOL_ID, card.getId());
         assertEquals("Global pool exercise", card.getName());
         assertEquals(TestData.Exercises.DOMAIN_ID, card.getDomainId());
-        assertEquals(TestData.Exercises.STRATEGY_ID, card.getStrategyId());
         assertEquals(TestData.Exercises.BACKEND_ID, card.getBackendId());
         assertTrue(card.isPublic());
         assertTrue(card.getTags().isEmpty());
-        assertTrue(card.getStages().isEmpty());
+        assertEquals(1, card.getStages().size());
+        assertEquals(TestData.Exercises.STRATEGY_ID, card.getStages().getFirst().getStrategyId());
         assertEquals(new ExerciseOptionsData(), card.getOptions());
     }
 
@@ -191,7 +195,8 @@ class ExerciseFrontendServiceTest extends AbstractIntegrationTest {
 
         // Assert.
         assertEquals(
-                Set.of(TestData.Exercises.GLOBAL_POOL_ID, TestData.Exercises.INHERITED_ID, TestData.Exercises.EXPRESSION_DT_ID),
+                Set.of(TestData.Exercises.GLOBAL_POOL_ID, TestData.Exercises.INHERITED_ID, TestData.Exercises.EXPRESSION_DT_ID,
+                        TestData.Exercises.TYPE_EVALUATION_ID),
                 ids(list.exercises()));
         assertTrue(list.exercises().stream().allMatch(ExerciseDto::isPublic));
         assertTrue(list.permissions().canCreateExercise());
@@ -248,11 +253,11 @@ class ExerciseFrontendServiceTest extends AbstractIntegrationTest {
         var card = service.getExerciseCard(id, null, TestData.Users.ADMIN_ID);
         assertEquals("Pool exercise", card.getName());
         assertEquals(TestData.Exercises.DOMAIN_ID, card.getDomainId());
-        assertEquals(TestData.Exercises.STRATEGY_ID, card.getStrategyId());
         assertEquals(DT_BACKEND_ID, card.getBackendId());
         assertTrue(card.isPublic());
         assertTrue(card.getTags().isEmpty());
         assertEquals(1, card.getStages().size());
+        assertEquals(TestData.Exercises.STRATEGY_ID, card.getStages().getFirst().getStrategyId());
         assertEquals(5, card.getStages().getFirst().getNumberOfQuestions());
         assertEquals(0.5f, card.getStages().getFirst().getComplexity());
         assertTrue(card.getOptions().isNewQuestionGenerationEnabled());
@@ -293,6 +298,7 @@ class ExerciseFrontendServiceTest extends AbstractIntegrationTest {
         // Arrange.
         var id = service.createExerciseAndGetId("Before", TestData.Exercises.DOMAIN_ID, TestData.Exercises.STRATEGY_ID, null);
         var stage = ExerciseStageDto.builder()
+                .strategyId(TestData.Exercises.STRATEGY_ID)
                 .numberOfQuestions(2)
                 .complexity(0.3f)
                 .laws(List.of())
@@ -306,6 +312,8 @@ class ExerciseFrontendServiceTest extends AbstractIntegrationTest {
                 .debugButtonEnabled(true)
                 .forceNewAttemptCreationEnabled(false)
                 .maxExpectedConcurrentStudents(3)
+                .answerReaction(new AnswerReactionSettings(ReasoningSelection.ALL, WrongAnswerClarification.ALWAYS,
+                        new CorrectAnswerClarification(CorrectAnswerClarification.Mode.UNTIL_STREAK, 5)))
                 .build();
 
         // Act.
@@ -313,7 +321,6 @@ class ExerciseFrontendServiceTest extends AbstractIntegrationTest {
                 .id(id)
                 .name("After")
                 .domainId(TestData.Exercises.DOMAIN_ID)
-                .strategyId(TestData.Exercises.STRATEGY_ID)
                 .backendId("ignored")
                 .tags(List.of("C++", "basics"))
                 .stages(List.of(stage))
@@ -326,12 +333,48 @@ class ExerciseFrontendServiceTest extends AbstractIntegrationTest {
         assertEquals(DT_BACKEND_ID, card.getBackendId());
         assertEquals(List.of("C++", "basics"), card.getTags());
         assertEquals(1, card.getStages().size());
+        assertEquals(TestData.Exercises.STRATEGY_ID, card.getStages().getFirst().getStrategyId());
         assertEquals(2, card.getStages().getFirst().getNumberOfQuestions());
         assertEquals(0.3f, card.getStages().getFirst().getComplexity());
         assertEquals("order_determined_by_precedence", card.getStages().getFirst().getSkills().getFirst().getName());
         assertEquals(RoleInExercise.TARGETED, card.getStages().getFirst().getSkills().getFirst().getKind());
         assertEquals(options, card.getOptions());
         assertTrue(card.isPublic());
+    }
+
+    /** Этап со стратегией, которой нет в системе, не сохраняется. */
+    @Test
+    void saveExerciseCardRejectsUnknownStageStrategy() {
+        // Arrange.
+        var id = service.createExerciseAndGetId("Stages", TestData.Exercises.DOMAIN_ID, TestData.Exercises.STRATEGY_ID, null);
+        var card = service.getExerciseCard(id, null, TestData.Users.ADMIN_ID);
+        var stage = stageOf("NoSuchStrategy", 5);
+
+        // Act & Assert.
+        assertThrows(NoSuchBeanDefinitionException.class, () -> service.saveExerciseCard(withStages(card, List.of(stage)), null));
+    }
+
+    /** Этап, на который не запланировано ни одного вопроса, не сохраняется. */
+    @Test
+    void saveExerciseCardRejectsStageWithoutQuestions() {
+        // Arrange.
+        var id = service.createExerciseAndGetId("Stages", TestData.Exercises.DOMAIN_ID, TestData.Exercises.STRATEGY_ID, null);
+        var card = service.getExerciseCard(id, null, TestData.Users.ADMIN_ID);
+        var stage = stageOf(TestData.Exercises.STRATEGY_ID, 0);
+
+        // Act & Assert.
+        assertThrows(IllegalArgumentException.class, () -> service.saveExerciseCard(withStages(card, List.of(stage)), null));
+    }
+
+    /** Упражнение без этапов не сохраняется: в попытке нечего было бы задать. */
+    @Test
+    void saveExerciseCardRejectsExerciseWithoutStages() {
+        // Arrange.
+        var id = service.createExerciseAndGetId("Stages", TestData.Exercises.DOMAIN_ID, TestData.Exercises.STRATEGY_ID, null);
+        var card = service.getExerciseCard(id, null, TestData.Users.ADMIN_ID);
+
+        // Act & Assert.
+        assertThrows(IllegalArgumentException.class, () -> service.saveExerciseCard(withStages(card, List.of()), null));
     }
 
     /** Унаследованное упражнение в курсе не сохранить. */
@@ -356,7 +399,6 @@ class ExerciseFrontendServiceTest extends AbstractIntegrationTest {
                 .id(card.getId())
                 .name("Renamed inherited")
                 .domainId(card.getDomainId())
-                .strategyId(card.getStrategyId())
                 .backendId(card.getBackendId())
                 .tags(card.getTags())
                 .stages(card.getStages())
@@ -385,7 +427,6 @@ class ExerciseFrontendServiceTest extends AbstractIntegrationTest {
         assertTrue(clone.isPublic());
         assertEquals(source.getName(), clone.getName());
         assertEquals(source.getDomainId(), clone.getDomainId());
-        assertEquals(source.getStrategyId(), clone.getStrategyId());
         assertEquals(source.getBackendId(), clone.getBackendId());
         assertEquals(source.getTags(), clone.getTags());
         assertEquals(source.getStages().size(), clone.getStages().size());
@@ -510,5 +551,28 @@ class ExerciseFrontendServiceTest extends AbstractIntegrationTest {
 
     private static ExerciseDto find(List<ExerciseDto> exercises, long id) {
         return exercises.stream().filter(e -> e.getId() == id).findFirst().orElseThrow();
+    }
+
+    private static ExerciseCardDto withStages(ExerciseCardDto card, List<ExerciseStageDto> stages) {
+        return ExerciseCardDto.builder()
+                .id(card.getId())
+                .name(card.getName())
+                .domainId(card.getDomainId())
+                .backendId(card.getBackendId())
+                .tags(card.getTags())
+                .stages(stages)
+                .options(card.getOptions())
+                .build();
+    }
+
+    private static ExerciseStageDto stageOf(String strategyId, int numberOfQuestions) {
+        return ExerciseStageDto.builder()
+                .strategyId(strategyId)
+                .numberOfQuestions(numberOfQuestions)
+                .complexity(0.5f)
+                .laws(List.of())
+                .concepts(List.of())
+                .skills(List.of())
+                .build();
     }
 }

@@ -1,5 +1,6 @@
 package org.vstu.compprehension.adapters;
 
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,6 +17,7 @@ import org.vstu.compprehension.authorization.TestLtiContextProvider;
 import org.vstu.compprehension.data.user.UserAccountData;
 import org.vstu.compprehension.data.user.UserData;
 import org.vstu.compprehension.enums.EducationResourceTrustStatus;
+import org.vstu.compprehension.enums.Language;
 import org.vstu.compprehension.frontend.AuthFrontendService;
 import org.vstu.compprehension.infrastructure.AbstractIntegrationTest;
 import org.vstu.compprehension.infrastructure.TestData;
@@ -29,6 +31,7 @@ import org.vstu.compprehension.services.RoleAssignmentService;
 
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -141,14 +144,33 @@ class UserSignInTest extends AbstractIntegrationTest {
         assertEquals("new@vstu.ru", secondSignIn.email());
     }
 
+    /** При запуске из LMS с неподдерживаемой локалью студент получает английский интерфейс. */
+    @Test
+    void ltiLaunchWithUnsupportedLocaleUsesEnglish() {
+        // Arrange.
+        TestLtiContextProvider.launchedFromCourse(TestData.Courses.MAIN_EXTERNAL_ID);
+        var token = ltiToken("11", "student@vstu.ru")
+                .claim("https://purl.imsglobal.org/spec/lti/claim/launch_presentation", Map.of("locale", "pl-PL"))
+                .build();
+
+        // Act.
+        var student = signInWith(token, "ROLE_Learner");
+
+        // Assert.
+        assertEquals(Language.ENGLISH, student.language());
+    }
+
     private UserData signInFromLti(String subject, String email) {
-        return signInWith(OidcIdToken.withTokenValue("lti-token")
+        return signInWith(ltiToken(subject, email).build(), "ROLE_Learner");
+    }
+
+    private static @NotNull OidcIdToken.Builder ltiToken(@NotNull String subject, @NotNull String email) {
+        return OidcIdToken.withTokenValue("lti-token")
                 .subject(subject)
                 .claim("email", email)
                 .claim("https://purl.imsglobal.org/spec/lti/claim/version", "1.3.0")
                 .issuedAt(Instant.now())
-                .expiresAt(Instant.now().plusSeconds(60))
-                .build(), "ROLE_Learner");
+                .expiresAt(Instant.now().plusSeconds(60));
     }
 
     /** Id пользователя уникален только в пределах провайдера: другой провайдер с тем же id — другая учётка. */

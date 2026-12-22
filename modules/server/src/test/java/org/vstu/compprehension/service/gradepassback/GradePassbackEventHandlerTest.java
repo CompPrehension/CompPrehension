@@ -12,6 +12,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.vstu.compprehension.data.exerciseattempt.GradePassbackTargetData;
 import org.vstu.compprehension.data.outbox.AttemptFinishedEvent;
 import org.vstu.compprehension.entities.external_system.EducationResourceUserEntity;
+import org.vstu.compprehension.data.exerciseattempt.AttemptEvaluation;
 import org.vstu.compprehension.enums.Decision;
 import org.vstu.compprehension.enums.EducationResourceTrustStatus;
 import org.vstu.compprehension.infrastructure.AbstractIntegrationTest;
@@ -65,6 +66,7 @@ class GradePassbackEventHandlerTest extends AbstractIntegrationTest {
     /** LMS, которая запоминает полученные оценки и отказывает для выбранных попыток. */
     static class RecordingLms implements GradePassbackStrategy {
         final List<Long> gradedAttemptIds = new ArrayList<>();
+        final List<Double> grades = new ArrayList<>();
         final List<Instant> gradedAt = new ArrayList<>();
         final List<String> gradedExternalUserIds = new ArrayList<>();
         final Set<Long> failingAttemptIds = new HashSet<>();
@@ -80,6 +82,7 @@ class GradePassbackEventHandlerTest extends AbstractIntegrationTest {
                 throw new IllegalStateException("400 Incorrect score received");
             }
             gradedAttemptIds.add(target.attemptId());
+            grades.add(grade);
             this.gradedAt.add(gradedAt);
             gradedExternalUserIds.add(target.externalUserId());
         }
@@ -90,6 +93,7 @@ class GradePassbackEventHandlerTest extends AbstractIntegrationTest {
         outboxEventRepository.deleteAllInBatch();
         exerciseAttemptRepository.deleteAllById(createdAttemptIds);
         lms.gradedAttemptIds.clear();
+        lms.grades.clear();
         lms.gradedAt.clear();
         lms.gradedExternalUserIds.clear();
         lms.failingAttemptIds.clear();
@@ -101,13 +105,14 @@ class GradePassbackEventHandlerTest extends AbstractIntegrationTest {
         // Arrange.
         long attemptId = createAttempt(TestData.Users.MAIN_COURSE_STUDENT_ID);
         var beforeFinish = Instant.now();
-        exerciseAttemptService.ensureAttemptStatus(attemptId, Decision.FINISH);
+        exerciseAttemptService.saveProgress(attemptId, new AttemptEvaluation(0.75f, Decision.FINISH), Set.of(0));
 
         // Act.
         processor.processDueEvents(Instant.now());
 
         // Assert.
         assertEquals(List.of(attemptId), lms.gradedAttemptIds);
+        assertEquals(List.of(0.75), lms.grades);
         assertFalse(lms.gradedAt.getFirst().isBefore(beforeFinish));
     }
 
@@ -117,7 +122,7 @@ class GradePassbackEventHandlerTest extends AbstractIntegrationTest {
         // Arrange.
         long attemptId = createAttempt(TestData.Users.MAIN_COURSE_STUDENT_ID);
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
-            exerciseAttemptService.ensureAttemptStatus(attemptId, Decision.FINISH);
+            exerciseAttemptService.saveProgress(attemptId, new AttemptEvaluation(0.75f, Decision.FINISH), Set.of(0));
             status.setRollbackOnly();
         });
 

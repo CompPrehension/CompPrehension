@@ -2,6 +2,7 @@ package org.vstu.compprehension.config;
 
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
+import org.jetbrains.annotations.NotNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
@@ -32,33 +33,34 @@ public class CoreConfg {
     @Bean
     @Singleton
     @ConditionalOnProperty(prefix = "bkt", name = "enabled", havingValue = "true")
-    BktStrategy getBktStrategy(@Autowired BktService bktService, @Autowired DomainFactory domainFactory,
-                               @Autowired ExerciseAttemptDataService exerciseAttemptService) {
-        return new BktStrategy(bktService, domainFactory, exerciseAttemptService);
+    BktStrategy getBktStrategy(@Autowired BktService bktService, @Autowired DomainFactory domainFactory) {
+        return new BktStrategy(bktService, domainFactory);
     }
 
     @Bean
     @Singleton @Primary
-    GradeConfidenceBaseStrategy getGradeConfidenceBaseStrategy(@Autowired DomainFactory domainFactory,
-                                                               @Autowired ExerciseAttemptDataService exerciseAttemptService) {
-        return new GradeConfidenceBaseStrategy(domainFactory, exerciseAttemptService);
+    GradeConfidenceBaseStrategy getGradeConfidenceBaseStrategy(@Autowired DomainFactory domainFactory) {
+        return new GradeConfidenceBaseStrategy(domainFactory);
     }
     @Bean
     @Singleton
-    GradeConfidenceBaseStrategy_Manual50Autogen50 getGradeConfidenceBaseStrategy_Manual50Autogen50(@Autowired DomainFactory domainFactory, @Autowired RandomProvider randomProvider,
-                                                                                                    @Autowired ExerciseAttemptDataService exerciseAttemptService) {
-        return new GradeConfidenceBaseStrategy_Manual50Autogen50(domainFactory, randomProvider, exerciseAttemptService);
+    GradeConfidenceBaseStrategy_Manual50Autogen50 getGradeConfidenceBaseStrategy_Manual50Autogen50(@Autowired DomainFactory domainFactory, @Autowired RandomProvider randomProvider) {
+        return new GradeConfidenceBaseStrategy_Manual50Autogen50(domainFactory, randomProvider);
+    }
+    @Bean
+    @NotNull AccuracyGradingStrategy getAccuracyGradingStrategy() {
+        return new AccuracyGradingStrategy();
+    }
+
+    @Bean
+    @Singleton
+    StaticLearningStrategy getStaticLearningStrategy(@Autowired DomainFactory domainFactory) {
+        return new StaticLearningStrategy(domainFactory);
     }
     @Bean
     @Singleton
-    StaticStrategy getStaticStrategy(@Autowired DomainFactory domainFactory,
-                                     @Autowired ExerciseAttemptDataService exerciseAttemptService) {
-        return new StaticStrategy(domainFactory, exerciseAttemptService);
-    }
-    @Bean
-    @Singleton
-    Strategy getStrategy(@Autowired DomainFactory domainFactory, @Autowired RandomProvider randomProvider, @Autowired ExerciseAttemptDataService exerciseAttemptService) {
-        return new Strategy(domainFactory, randomProvider, exerciseAttemptService);
+    SimpleLearningStrategy getSimpleLearningStrategy(@Autowired DomainFactory domainFactory, @Autowired RandomProvider randomProvider) {
+        return new SimpleLearningStrategy(domainFactory, randomProvider);
     }
 
     @Bean

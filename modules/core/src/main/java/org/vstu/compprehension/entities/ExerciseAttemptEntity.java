@@ -1,16 +1,21 @@
 package org.vstu.compprehension.entities;
 
+import io.hypersistence.utils.hibernate.type.json.JsonType;
 import jakarta.persistence.*;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.Type;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.vstu.compprehension.data.exerciseattempt.AttemptExerciseData;
 import org.vstu.compprehension.enums.AttemptStatus;
 import org.vstu.compprehension.entities.course.CourseEntity;
 
 import java.util.Date;
 import java.util.List;
+import java.util.Set;
+import org.jetbrains.annotations.Nullable;
 
 @Entity
 @Data
@@ -27,6 +32,9 @@ public class ExerciseAttemptEntity {
     @Enumerated(EnumType.ORDINAL)
     private AttemptStatus attemptStatus;
 
+    @Column(name = "grade")
+    private @Nullable Float grade;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Date createdAt;
@@ -39,6 +47,15 @@ public class ExerciseAttemptEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "exercise_id", nullable = false)
     private ExerciseEntity exercise;
+
+    /** Настройки упражнения на момент начала попытки: правка упражнения идущую попытку не меняет. */
+    @Type(JsonType.class)
+    @Column(name = "exercise_snapshot_json", columnDefinition = "json", nullable = false, updatable = false)
+    private AttemptExerciseData exerciseSnapshot;
+
+    @Type(JsonType.class)
+    @Column(name = "completed_stages", columnDefinition = "json")
+    private @Nullable Set<Integer> completedStages;
 
     @ToString.Exclude
     @ManyToOne(fetch = FetchType.LAZY)

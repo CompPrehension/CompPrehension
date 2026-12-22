@@ -1,5 +1,7 @@
 package org.vstu.compprehension.frontend;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import org.vstu.compprehension.businesslogic.domains.Domain;
 import org.vstu.compprehension.businesslogic.domains.DomainFactory;
@@ -33,8 +35,17 @@ public class ReferenceDataFacadeImpl implements ReferenceTableFrontendService {
 
     @Override
     public List<StrategyDto> getStrategies(Language language) {
-        return strategyFactory.getStrategyIds().stream()
-                .map(strategyFactory::getStrategy)
+        return strategyFactory.getLearningStrategyIds().stream()
+                .map(strategyFactory::getLearningStrategy)
+                .filter(s -> s.getOptions().isVisibleToUser())
+                .map(s -> strategyDtoMapper.map(s, language))
+                .toList();
+    }
+
+    @Override
+    public @NotNull List<StrategyDto> getGradingStrategies(@NotNull Language language) {
+        return strategyFactory.getGradingStrategyIds().stream()
+                .map(strategyFactory::getGradingStrategy)
                 .filter(s -> s.getOptions().isVisibleToUser())
                 .map(s -> strategyDtoMapper.map(s, language))
                 .toList();
@@ -47,6 +58,11 @@ public class ReferenceDataFacadeImpl implements ReferenceTableFrontendService {
                 .stream().map(domainFactory::getDomain)
                 .map(Domain::getBackendId)
                 .collect(Collectors.toSet());
+    }
+
+    @Override
+    public @Nullable String findQuestionStyle(@NotNull String domainId) {
+        return domainFactory.getDomainIds().contains(domainId) ? domainFactory.getDomain(domainId).getQuestionStyle() : null;
     }
 
     @Override

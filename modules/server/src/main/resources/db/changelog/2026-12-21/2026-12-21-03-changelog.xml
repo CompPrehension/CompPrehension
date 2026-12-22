@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                       http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.5.xsd">
+
+    <changeSet id="2026-12-21-03-attempt-snapshot-and-grades" author="CompPrehension">
+        <sql>
+            alter table exercise_attempt
+                add column exercise_snapshot_json json null,
+                add column completed_stages json null;
+
+            -- С какими настройками начинались уже существующие попытки, неизвестно:
+            -- им достаются текущие настройки упражнения. Теги в упражнении хранятся строкой
+            -- через запятую, в снимке — списком.
+            with exercises as (
+                select id, domain_id, stages_json, options_json,
+                       regexp_replace(regexp_replace(tags, '^[[:space:],]+|[[:space:],]+$', ''),
+                                      '([[:space:]]*,[[:space:]]*)+', ',') as tags
+                from exercise
+            )
+            update exercise_attempt a join exercises e on e.id = a.exercise_id
+            set a.exercise_snapshot_json = json_object(
+                'domainId', e.domain_id,
+                'stages', e.stages_json,
+                'gradingStrategyId', 'Accuracy',
+                'tags', if(e.tags = '', json_array(),
+                           cast(concat('[', replace(json_quote(e.tags), ',', '","'), ']') as json)),
+                'answerReaction', e.options_json->'$.answerReaction');
+
+            alter table exercise_attempt modify column exercise_snapshot_json json not null;
+            alter table feedback add column strategy_decision varchar(16) null;
+        </sql>
+        <rollback>
+            <sql>
+                alter table feedback drop column strategy_decision;
+                alter table exercise_attempt drop column exercise_snapshot_json, drop column completed_stages;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

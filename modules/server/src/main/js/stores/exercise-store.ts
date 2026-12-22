@@ -1,8 +1,9 @@
 import * as E from "fp-ts/lib/Either";
-import { action, autorun, makeAutoObservable, toJS } from "mobx";
+import { action, makeAutoObservable, toJS } from "mobx";
 import { exerciseController, surveyController } from "../controllers";
 import { Exercise } from "../types/exercise";
 import { ExerciseAttempt } from "../types/exercise-attempt";
+import { EvaluatedAnswer } from "../types/feedback";
 import { RequestError } from "../types/request-error";
 import { Survey, SurveyQuestion } from "../types/survey";
 import { getUrlParameterByName } from "../types/utils";
@@ -24,7 +25,7 @@ export class ExerciseStore {
     constructor() {
         // calc store initial state
         this.isDebug = getUrlParameterByName('debug') !== null;
-        this.currentQuestion = new QuestionStore();
+        this.currentQuestion = new QuestionStore(() => this.exerciseState === 'COMPLETED', this.applyEvaluation);
 
         const rawExerciseId = getUrlParameterByName('exerciseId');
         if (rawExerciseId === null) {
@@ -43,24 +44,19 @@ export class ExerciseStore {
             this.currentAttemptId = +rawAttemptId;
         }
 
-        // both of these are called from inside a derivation - setExerciseState from the
-        // autorun below, ensureQuestionSurveyExists straight from the exercise page render -
-        // and they write state. `makeAutoObservable` would infer `autoAction`, which keeps
-        // tracking in that situation and would make each call invalidate its own caller;
-        // a real action untracks, which is what they need.
-        makeAutoObservable(this, {
-            setExerciseState: action,
-            ensureQuestionSurveyExists: action,
-        });
-        this.registerOnStrategyDecisionChangedAction();
+        // Called from the exercise page render. A real action untracks the reads made while updating the survey.
+        makeAutoObservable(this, { ensureQuestionSurveyExists: action });
     }
 
-    private registerOnStrategyDecisionChangedAction = () => {
-        autorun(() => {
-            if (this.currentQuestion.feedback?.strategyDecision === 'FINISH' && this.exerciseState !== 'COMPLETED') {
-                this.setExerciseState('COMPLETED');
-            }
-        })
+    private applyEvaluation = ({ feedback, attemptGrade }: EvaluatedAnswer) => {
+        if (this.currentAttempt?.status !== 'INCOMPLETE' || attemptGrade == null)
+            return;
+
+        this.currentAttempt.grade = attemptGrade;
+        if (feedback.strategyDecision === 'FINISH') {
+            this.currentAttempt.status = 'COMPLETED_BY_USER';
+            this.setExerciseState('COMPLETED');
+        }
     }
 
     private forceSetValidState = () => {
@@ -192,8 +188,10 @@ export class ExerciseStore {
         }
 
         this.forceSetValidState();
-        await this.currentQuestion.generateQuestion(currentAttempt.attemptId);
-        currentAttempt.questionIds.push(this.currentQuestion.question?.questionId ?? -1);
+        const questionId = await this.currentQuestion.generateQuestion(currentAttempt.attemptId);
+        if (questionId != null) {
+            currentAttempt.questionIds.push(questionId);
+        }
     };
 
     loadSurvey = async () => {

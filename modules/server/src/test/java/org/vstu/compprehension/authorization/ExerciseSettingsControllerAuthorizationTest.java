@@ -656,11 +656,11 @@ class ExerciseSettingsControllerAuthorizationTest extends AbstractAuthorizationT
                 .id(exercise.getId())
                 .name(exercise.getName())
                 .domainId(exercise.getDomainId())
-                .strategyId(exercise.getStrategyId())
                 .backendId(exercise.getBackendId())
                 .tags(new ArrayList<>())
                 .options(exercise.getOptions())
-                .stages(List.of(new ExerciseStageDto(5, 0.5f, new ArrayList<>(), new ArrayList<>(), new ArrayList<>())))
+                .stages(List.of(new ExerciseStageDto(TestData.Exercises.STRATEGY_ID, 5, 0.5f,
+                        new ArrayList<>(), new ArrayList<>(), new ArrayList<>())))
                 .isPublic(exercise.isPublic())
                 .build();
     }

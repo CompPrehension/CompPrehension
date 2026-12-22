@@ -6,6 +6,7 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.vstu.compprehension.data.exerciseattempt.AttemptEvaluation;
 import org.vstu.compprehension.enums.AttemptStatus;
 import org.vstu.compprehension.enums.Decision;
 import org.vstu.compprehension.enums.Language;
@@ -20,6 +21,7 @@ import org.vstu.compprehension.repositories.data.ExerciseAttemptDataRepository;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 class ExerciseAttemptDataServiceImpl implements ExerciseAttemptDataService {
@@ -52,21 +54,10 @@ class ExerciseAttemptDataServiceImpl implements ExerciseAttemptDataService {
     }
 
     private @NotNull ExerciseStageData resolveQuestionStage(@NotNull ExerciseAttemptContextData attempt, long questionId) {
-        var stages = attempt.stages();
-        if (stages.isEmpty()) {
-            throw new IllegalStateException(
-                    "Exercise of attempt " + attempt.attemptId() + " has no stages, question " + questionId);
-        }
-
-        long questionNumber = exerciseAttemptDataRepository
-                .countQuestionsUpTo(attempt.attemptId(), questionId);
-        int questionsPassed = 0;
-        ExerciseStageData stage = stages.getFirst();
-        for (int i = 0; i < stages.size() && questionsPassed < questionNumber; i++) {
-            stage = stages.get(i);
-            questionsPassed += stage.getNumberOfQuestions();
-        }
-        return stage;
+        int stageIndex = exerciseAttemptDataRepository.findQuestionStageIndex(questionId)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Question " + questionId + " of attempt " + attempt.attemptId() + " is not asked for a stage"));
+        return attempt.stages().get(stageIndex);
     }
 
     @Transactional(readOnly = true)
@@ -74,6 +65,11 @@ class ExerciseAttemptDataServiceImpl implements ExerciseAttemptDataService {
         return exerciseAttemptDataRepository.findAttemptContextByQuestionId(questionId)
                 .map(ExerciseAttemptContextData::userLanguage)
                 .orElse(Language.RUSSIAN);
+    }
+
+    @Transactional(readOnly = true)
+    public @Nullable Float findGradeByQuestionId(long questionId) {
+        return exerciseAttemptDataRepository.findGradeByQuestionId(questionId);
     }
 
     @Transactional(readOnly = true)
@@ -116,14 +112,12 @@ class ExerciseAttemptDataServiceImpl implements ExerciseAttemptDataService {
     }
 
     @Transactional(propagation = Propagation.REQUIRED)
-    public void ensureAttemptStatus(long attemptId, Decision decision) {
-        if (decision != Decision.FINISH) {
-            return;
+    public void saveProgress(long attemptId, @NotNull AttemptEvaluation result,
+                             @NotNull Set<Integer> completedStages) {
+        boolean finished = result.decision() == Decision.FINISH;
+        boolean saved = exerciseAttemptDataRepository.saveProgress(attemptId, result.grade(), completedStages, finished);
+        if (saved && finished) {
+            outboxDataService.publish(new AttemptFinishedEvent(attemptId, result.grade(), Instant.now()));
         }
-        if (!exerciseAttemptDataRepository.finishIfIncomplete(attemptId)) {
-            return;
-        }
-        outboxDataService.publish(new AttemptFinishedEvent(
-                attemptId, exerciseAttemptDataRepository.getFinalGrade(attemptId), Instant.now()));
     }
 }

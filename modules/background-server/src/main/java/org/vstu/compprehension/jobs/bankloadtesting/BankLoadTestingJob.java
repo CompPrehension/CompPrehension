@@ -1,21 +1,18 @@
 package org.vstu.compprehension.jobs.bankloadtesting;
 
-import lombok.RequiredArgsConstructor;
-import org.vstu.compprehension.data.exercise.ExerciseStageData;
 import lombok.SneakyThrows;
 import lombok.extern.log4j.Log4j2;
 import org.apache.logging.log4j.ThreadContext;
 import org.hibernate.exception.LockTimeoutException;
-import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.NotNull;
 import org.jobrunr.jobs.annotations.Job;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
-import org.vstu.compprehension.frontend.ExerciseAttemptFrontendService;
-import org.vstu.compprehension.frontend.dto.ExerciseAttemptDto;
-import org.vstu.compprehension.frontend.dto.question.QuestionDto;
 import org.vstu.compprehension.repositories.data.ExerciseDataRepository;
 import org.vstu.compprehension.repositories.data.QuestionBankDataRepository;
 import org.vstu.compprehension.repositories.data.UserDataRepository;
+import org.vstu.compprehension.services.ExerciseAttemptDataService;
+import org.vstu.compprehension.services.QuestionDataService;
 import org.vstu.compprehension.services.RandomProvider;
 import org.vstu.compprehension.utils.transactions.TransactionScope;
 import org.vstu.compprehension.utils.transactions.TransactionScopeFactory;
@@ -29,7 +26,8 @@ import java.util.concurrent.TimeUnit;
 @Log4j2
 @Service
 public class BankLoadTestingJob {
-    private final ExerciseAttemptFrontendService frontendService;
+    private final @NotNull ExerciseAttemptDataService exerciseAttemptService;
+    private final @NotNull QuestionDataService questionService;
     private final ExerciseDataRepository exercises;
     private final UserDataRepository users;
     private final QuestionBankDataRepository bank;
@@ -38,8 +36,13 @@ public class BankLoadTestingJob {
     private final TransactionScope transactionScope;
     private final RandomProvider randomProvider;
 
-    public BankLoadTestingJob(ExerciseAttemptFrontendService frontendService, ExerciseDataRepository exercises, UserDataRepository users, QuestionBankDataRepository bank, BankLoadTestingJobConfig config, BankLoadTestingJobBatchConfig batchConfig, RandomProvider randomProvider, TransactionScopeFactory transactionScopeFactory) {
-        this.frontendService = frontendService;
+    public BankLoadTestingJob(@NotNull ExerciseAttemptDataService exerciseAttemptService,
+                              @NotNull QuestionDataService questionService,
+                              ExerciseDataRepository exercises, UserDataRepository users, QuestionBankDataRepository bank,
+                              BankLoadTestingJobConfig config, BankLoadTestingJobBatchConfig batchConfig,
+                              RandomProvider randomProvider, TransactionScopeFactory transactionScopeFactory) {
+        this.exerciseAttemptService = exerciseAttemptService;
+        this.questionService = questionService;
         this.exercises = exercises;
         this.users = users;
         this.bank = bank;
@@ -143,12 +146,6 @@ public class BankLoadTestingJob {
                     config.getGeneratorAdditionalQuestionsToGenerate()));
         }
 
-        var questionsNumber = transactionScope.execute(() -> exercises.getById(config.getExerciseId())
-                .stages().stream()
-                .map(ExerciseStageData::getNumberOfQuestions)
-                .mapToInt(Integer::intValue)
-                .sum());
-
         var userIds = users.findAllIds().stream()
                 .limit(config.getUsersCount())
                 .toList();
@@ -165,7 +162,7 @@ public class BankLoadTestingJob {
                     if (config.getRandomSeed() != null) {
                         randomProvider.reset((int) (config.getRandomSeed() + userId));
                     }
-                    runUserExerciseAttempt(config, userId, questionsNumber);
+                    runUserExerciseAttempt(config, userId);
                 } catch (Exception e) {
                     log.error("Error in user {} exercise attempt thread: {}", userId, e.getMessage(), e);
                 } finally {
@@ -188,9 +185,10 @@ public class BankLoadTestingJob {
         log.info("All {} user exercise attempts completed.", userIds.size());
     }
 
-    private void runUserExerciseAttempt(BankLoadTestingJobConfig config, long userId, int maxAttemptQuestions) throws Exception {
+    private void runUserExerciseAttempt(@NotNull BankLoadTestingJobConfig config, long userId) throws Exception {
         var exerciseId = config.getExerciseId();
-        Long attemptId = createExerciseAttempt(exerciseId, userId).getAttemptId();
+        long attemptId = executeWithRetry(() -> exerciseAttemptService.createNewAttempt(exerciseId, userId, null).attemptId(),
+                "createExerciseAttempt");
         
         var random = randomProvider.getRandom();
         Thread.sleep(1000L * random.nextInt(config.getExerciseStartDelayMin(), config.getExerciseStartDelayMax() + 1));
@@ -198,8 +196,11 @@ public class BankLoadTestingJob {
         log.info("User {} started exercise attempt", userId);
 
         Long lastGenerationRequestId = null;
-        for(int i = 0; i < maxAttemptQuestions; i++) {
-            generateQuestion(attemptId);
+        var stageIndexes = executeWithRetry(() -> questionService.getPlannedQuestionStageIndexes(attemptId),
+                "getPlannedQuestionStageIndexes");
+        for (int i = 0; i < stageIndexes.length; i++) {
+            int stageIndex = stageIndexes[i];
+            executeWithRetry(() -> questionService.generateQuestionForStage(attemptId, stageIndex), "generateQuestion");
 
             var questionSolveDuration = getQuestionDelaySeconds(random.nextDouble(), config.getQuestionDelayRandomFactorization())
                     + random.nextInt(config.getPostQuestionDelayMin(), config.getPostQuestionDelayMax() + 1);
@@ -221,23 +222,6 @@ public class BankLoadTestingJob {
         }
 
         log.info("User {} finished exercise attempt", userId);
-    }
-
-    private @Nullable QuestionDto generateQuestion(Long attemptId) {
-        return executeWithRetry(() -> {
-            try {
-                return frontendService.generateQuestion(attemptId);
-            } catch (NullPointerException ignored) {
-                return null;
-            }
-        }, "generateQuestion");
-    }
-    
-    @SneakyThrows
-    private ExerciseAttemptDto createExerciseAttempt(Long exerciseId, Long userId) {
-        return executeWithRetry(() -> {
-            return frontendService.createExerciseAttempt(exerciseId, userId, null);
-        }, "createExerciseAttempt");
     }
 
     private static final Double[] defaultFactorization = new Double[]{ 13.698911565177422, -465.5577244968546, 5807.635692396597, -26371.472191593017, 55482.38583228885, -54371.642536328945, 20124.57534014809 };

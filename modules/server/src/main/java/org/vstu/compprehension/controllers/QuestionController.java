@@ -2,6 +2,7 @@ package org.vstu.compprehension.controllers;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
+import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
 import org.vstu.compprehension.frontend.AuthFrontendService;
@@ -11,7 +12,8 @@ import org.vstu.compprehension.frontend.dto.InteractionDto;
 import org.vstu.compprehension.frontend.dto.SupplementaryFeedbackDto;
 import org.vstu.compprehension.frontend.dto.SupplementaryQuestionDto;
 import org.vstu.compprehension.frontend.dto.SupplementaryQuestionRequestDto;
-import org.vstu.compprehension.frontend.dto.feedback.FeedbackDto;
+import org.vstu.compprehension.frontend.dto.feedback.AnswerResultDto;
+import org.vstu.compprehension.frontend.dto.feedback.ClarificationAnswerDto;
 import org.vstu.compprehension.frontend.dto.question.QuestionDto;
 import org.vstu.compprehension.businesslogic.auth.AuthObjects.SystemCapability;
 
@@ -33,10 +35,20 @@ public class QuestionController {
     @RequestMapping(value = {"addQuestionAnswer"}, method = { RequestMethod.POST }, produces = "application/json",
             consumes = "application/json")
     @ResponseBody
-    public FeedbackDto addQuestionAnswer(@RequestBody InteractionDto interaction) throws Exception {
+    public @NotNull AnswerResultDto addQuestionAnswer(@RequestBody @NotNull InteractionDto interaction) throws Exception {
         var userId = userService.getCurrentUserId();
         authService.ensureCanWriteQuestion(userId, interaction.getQuestionId());
         return exerciseAttemptService.addQuestionAnswer(interaction);
+    }
+
+    /** Ответ студента на уточняющий вопрос о причине его ответа. */
+    @RequestMapping(value = {"answerClarification"}, method = { RequestMethod.POST }, produces = "application/json",
+            consumes = "application/json")
+    @ResponseBody
+    public @NotNull AnswerResultDto.Evaluated answerClarification(@RequestBody @NotNull ClarificationAnswerDto answer) {
+        var userId = userService.getCurrentUserId();
+        authService.ensureCanWriteQuestion(userId, answer.questionId());
+        return exerciseAttemptService.answerClarification(answer);
     }
 
     /**
@@ -94,7 +106,7 @@ public class QuestionController {
     public SupplementaryQuestionDto generateSupplementaryQuestion(@RequestBody SupplementaryQuestionRequestDto questionRequest) throws Exception {
         var userId = userService.getCurrentUserId();
         authService.ensureCanWriteQuestion(userId, questionRequest.getQuestionId());
-        return exerciseAttemptService.generateSupplementaryQuestion(questionRequest.getQuestionId(), questionRequest.getViolationLaws());
+        return exerciseAttemptService.generateSupplementaryQuestion(questionRequest.getQuestionId(), questionRequest.getViolatedKnowledge());
     }
 
     /**
@@ -119,7 +131,7 @@ public class QuestionController {
      */
     @RequestMapping(value = {"generateNextCorrectAnswer"}, method = { RequestMethod.GET })
     @ResponseBody
-    public FeedbackDto generateNextCorrectAnswer(@RequestParam Long questionId) throws Exception {
+    public AnswerResultDto.Evaluated generateNextCorrectAnswer(@RequestParam Long questionId) throws Exception {
         var userId = userService.getCurrentUserId();
         authService.ensureCanWriteQuestion(userId, questionId);
         return exerciseAttemptService.generateNextCorrectAnswer(questionId);

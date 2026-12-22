@@ -13,6 +13,7 @@ import org.vstu.compprehension.frontend.dto.StrategyDto;
 
 import java.util.List;
 import java.util.Set;
+import org.jetbrains.annotations.NotNull;
 
 @Controller
 @RequestMapping({"api/refTables" })
@@ -29,6 +30,12 @@ public class ReferenceTableController {
     @ResponseBody
     public List<StrategyDto> getStrategies() {
         return referenceDataService.getStrategies(currentLanguage());
+    }
+
+    @RequestMapping(value = {"/gradingStrategies"}, method = { RequestMethod.GET })
+    @ResponseBody
+    public @NotNull List<StrategyDto> getGradingStrategies() {
+        return referenceDataService.getGradingStrategies(currentLanguage());
     }
 
     @RequestMapping(value = {"/backends"}, method = { RequestMethod.GET })

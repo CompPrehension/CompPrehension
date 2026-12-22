@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                       http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.5.xsd">
+
+    <changeSet id="2026-12-21-04-attempt-grade" author="CompPrehension">
+        <sql>
+            alter table exercise_attempt add column grade float null;
+
+            -- Время выставления балла не сохранялось. Переносим тот балл, который показывался
+            -- при открытии попытки, исключая наводящие вопросы и ожидающие уточнения.
+            with graded as (
+                select q.exercise_attempt_id, f.grade,
+                       row_number() over (partition by q.exercise_attempt_id
+                           order by case when f.strategy_decision = 'FINISH' then 0 else 1 end, i.id desc) as position_in_attempt
+                from question q
+                join interaction i on i.question_id = q.id
+                join feedback f on f.id = i.feedback_id
+                left join interaction_clarification c on c.interaction_id = i.id
+                where q.stage_index is not null
+                  and (c.id is null or c.answered_at is not null or f.strategy_decision is not null)
+            )
+            update exercise_attempt a join graded g on g.exercise_attempt_id = a.id and g.position_in_attempt = 1
+            set a.grade = g.grade;
+
+            alter table feedback drop column grade;
+        </sql>
+        <rollback>
+            <sql>
+                -- Промежуточные баллы восстановить нельзя. При откате сохраняем оценку попытки.
+                alter table feedback add column grade float not null default 0;
+                update feedback f
+                join interaction i on i.feedback_id = f.id
+                join question q on q.id = i.question_id
+                join exercise_attempt a on a.id = q.exercise_attempt_id
+                set f.grade = a.grade
+                where q.stage_index is not null and a.grade is not null;
+                alter table feedback alter column grade drop default;
+                alter table exercise_attempt drop column grade;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

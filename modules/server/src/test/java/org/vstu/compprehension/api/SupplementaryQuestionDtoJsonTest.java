@@ -7,6 +7,7 @@ import org.vstu.compprehension.frontend.dto.SupplementaryQuestionDto;
 import org.vstu.compprehension.frontend.dto.feedback.FeedbackDto;
 import org.vstu.compprehension.frontend.dto.question.QuestionDto;
 import org.vstu.compprehension.infrastructure.AbstractIntegrationTest;
+import org.vstu.compprehension.infrastructure.TestData;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -20,7 +21,11 @@ class SupplementaryQuestionDtoJsonTest extends AbstractIntegrationTest {
     @Test
     void questionVariantIsTaggedAsQuestion() {
         // Arrange.
-        var dto = new SupplementaryQuestionDto.Question(QuestionDto.builder().questionId(7L).type("ORDER").build());
+        var dto = new SupplementaryQuestionDto.Question(QuestionDto.builder()
+                .questionId(7L)
+                .domainId(TestData.Exercises.DOMAIN_ID)
+                .type("ORDER")
+                .build());
 
         // Act.
         var json = objectMapper.readTree(objectMapper.writeValueAsString(dto));

@@ -175,7 +175,7 @@ class ConcreteConstruct : ASTEntity {
     rel hasActions(ConcreteAction) : {1 -> *};
 
     rel derivedFrom(ConstructSpec): {* -> 1};
-	
+
 	rel hasParent(ConcreteConstruct) : partial ; // прямой родитель (many-to-one -> лес конструктов)
 	rel hasAncestor(ConcreteConstruct) : transitive to hasParent ; // все конструкты-предки (транзитивное замыкание hasParent)
 } [
@@ -248,7 +248,7 @@ obj TraceConfig : TraceConfigSpec {
 } [
 	RU.localizedName = "глобальная конфигурация трассировки" ;
 	EN.localizedName = "global trace configuration" ;
-] 
+]
 
 obj NoValue : SemanticValue {
 	bool_value = OptionalBool:`null`;

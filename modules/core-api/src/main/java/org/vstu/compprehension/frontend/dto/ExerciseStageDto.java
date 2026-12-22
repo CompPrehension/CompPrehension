@@ -13,6 +13,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ExerciseStageDto {
+    private @NotNull String strategyId;
     private int numberOfQuestions;
     private float complexity;
     private @NotNull List<ExerciseLawDto> laws;

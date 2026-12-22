@@ -1,52 +1,48 @@
 package org.vstu.compprehension.strategies;
 
-import org.vstu.compprehension.data.exercise.ExerciseStageData;
 import lombok.extern.log4j.Log4j2;
 import lombok.val;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.vstu.compprehension.data.exerciseattempt.AttemptStageData;
 import org.vstu.compprehension.enums.Decision;
+import org.vstu.compprehension.enums.InteractionType;
 import org.vstu.compprehension.enums.Language;
 import org.vstu.compprehension.enums.RoleInExercise;
-import org.vstu.compprehension.services.ExerciseAttemptDataService;
 import org.vstu.compprehension.service.BktService;
 import org.vstu.compprehension.frontend.dto.ExerciseSkillDto;
 import org.vstu.compprehension.data.exerciseattempt.AttemptQuestionInteractionData;
-import org.vstu.compprehension.data.exerciseattempt.AttemptQuestionData;
-import org.vstu.compprehension.data.exercise.ExerciseAttemptWithQuestionsData;
-import org.vstu.compprehension.businesslogic.Concept;
 import org.vstu.compprehension.businesslogic.QuestionRequest;
 import org.vstu.compprehension.businesslogic.Skill;
 import org.vstu.compprehension.businesslogic.SkillMasteryState;
 import org.vstu.compprehension.bkt.grpc.SkillState;
-import org.vstu.compprehension.businesslogic.backend.DecisionTreeInterpretSentenceResult;
 import org.vstu.compprehension.businesslogic.domains.Domain;
 import org.vstu.compprehension.businesslogic.domains.DomainBase;
 import org.vstu.compprehension.businesslogic.domains.DomainFactory;
+import org.vstu.compprehension.businesslogic.strategies.GradingStrategy;
 import org.vstu.compprehension.businesslogic.strategies.StrategyOptions;
-import org.vstu.compprehension.businesslogic.strategies.StrategyBase;
-import org.vstu.compprehension.strategies.util.LeafEngagedSkillsExtractor;
+import org.vstu.compprehension.businesslogic.strategies.LearningStrategyBase;
 
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.vstu.compprehension.businesslogic.strategies.AnswerAccuracy;
+import org.vstu.compprehension.data.exercise.ExerciseAttemptWithQuestionsData;
+import org.vstu.compprehension.data.exercise.ExerciseStageData;
 
 @Log4j2
-public class BktStrategy extends StrategyBase {
+public class BktStrategy extends LearningStrategyBase implements GradingStrategy {
 
     private final BktService bktService;
     private final DomainFactory domainFactory;
     private final StrategyOptions options;
 
     @Autowired
-    public BktStrategy(BktService bktService, DomainFactory domainFactory,
-                       ExerciseAttemptDataService exerciseAttemptService) {
-        super(exerciseAttemptService);
+    public BktStrategy(BktService bktService, DomainFactory domainFactory) {
         this.bktService = bktService;
         this.domainFactory = domainFactory;
         this.options = StrategyOptions.builder()
-                .multiStagesEnabled(true)
                 .visibleToUser(true)
                 .build();
     }
@@ -70,11 +66,9 @@ public class BktStrategy extends StrategyBase {
     @Override
     public String getDescription(Language language) {
         if (language == Language.RUSSIAN) {
-            return "Стратегия использует BKT для отслеживания знаний студента " +
-                    "и работает на основе состояния усвоения target skills";
+            return "Модель BKT обновляет прогноз верного ответа по целевым навыкам после каждого ответа студента.";
         }
-        return "The strategy uses BKT to track student knowledge " +
-                "and works based on the mastery state of the target skills";
+        return "BKT updates the predicted probability of a correct answer for target skills after each student response.";
     }
 
     @NotNull
@@ -84,17 +78,11 @@ public class BktStrategy extends StrategyBase {
     }
 
     @Override
-    public QuestionRequest generateQuestionRequest(long exerciseAttemptId) {
-        var attempt = getAttempt(exerciseAttemptId);
-        val exercise = attempt.exercise();
-        val domain = domainFactory.getDomain(exercise.domainId());
+    public @NotNull QuestionRequest generateQuestionRequest(@NotNull AttemptStageData stage) {
+        val attempt = stage.getAttempt();
+        val domain = domainFactory.getDomain(attempt.exercise().domainId());
 
-        val stageTargetSkills = getStageForNextQuestion(attempt).getSkills()
-                .stream()
-                .filter(skill -> skill.getKind().equals(RoleInExercise.TARGETED))
-                .map(ExerciseSkillDto::getName)
-                .distinct()
-                .toList();
+        val stageTargetSkills = getTargetSkills(stage.getStage());
 
         val userId = attempt.userId();
 
@@ -104,8 +92,7 @@ public class BktStrategy extends StrategyBase {
                 .map(domain::getSkill)
                 .toList();
 
-        ExerciseStageData exerciseStage = getStageForNextQuestion(attempt);
-        QuestionRequest qr = initQuestionRequest(attempt, exerciseStage, domain);
+        QuestionRequest qr = initQuestionRequest(stage, domain);
 
         if (!questionTargetSkills.isEmpty()) {
 
@@ -113,7 +100,7 @@ public class BktStrategy extends StrategyBase {
             val denied = new HashSet<>(qr.getDeniedSkills());
             Set<Skill> allowed = new HashSet<>();
             allowed.addAll(qr.getAllowedSkills());
-            allowed.addAll(getExerciseStageSkillsWithImplied(exerciseStage.getSkills(), domain, RoleInExercise.TARGETED));
+            allowed.addAll(getExerciseStageSkillsWithImplied(stage.getStage().getSkills(), domain, RoleInExercise.TARGETED));
             questionTargetSkills.forEach(allowed::remove);
             denied.forEach(allowed::remove);
 
@@ -123,193 +110,101 @@ public class BktStrategy extends StrategyBase {
                     .build();
         }
 
-        return adjustQuestionRequest(qr, attempt);
+        return adjustQuestionRequest(qr, stage);
     }
 
     @Override
-    public float grade(long exerciseAttemptId, Domain.InterpretSentenceResult judgeResult) {
-        var attempt = getAttempt(exerciseAttemptId);
-        updateUserKnowledgeModel(attempt, judgeResult);
-
-        val exercise = attempt.exercise();
-        val domain = (DomainBase) domainFactory.getDomain(exercise.domainId());
-
-        val targetSkills = getTargetSkills(attempt);
-
-        val userId = attempt.userId();
-
-        // Сколько вопросов планировалось в упражнении
-        val nQuestionsExpected = attempt.exercise()
-                .stages()
-                .stream()
-                .mapToInt(ExerciseStageData::getNumberOfQuestions)
-                .reduce(Integer::sum)
-                .orElse(1);
-
-        // Собираем все навыки, встречавшиеся в уже отвеченных вопросах
-        val targetSkillsInAnswers = attempt.questions().stream()
-                .flatMap(q -> {
-                    if (q.metadata() == null) return Stream.empty();
-                    return domain.skillsFromBitmask(q.metadata().skillBits()).stream()
-                            .flatMap(s -> s.getClosestVisibleParents().stream()); // BKT учитывает только главные навыки
-                })
-                .map(Skill::getName)
-                .filter(targetSkills::contains)
+    public @NotNull Decision decide(@NotNull AttemptStageData stage) {
+        var attempt = stage.getAttempt();
+        var targets = getTargetSkills(stage.getStage());
+        if (targets.isEmpty()) {
+            return Decision.CONTINUE;
+        }
+        var mastered = bktService.getSkillStates(attempt.exercise().domainId(), attempt.userId(), targets).stream()
+                .filter(state -> SkillMasteryState.fromValue(state.getState()) == SkillMasteryState.MASTERED)
+                .map(SkillState::getSkill)
                 .collect(Collectors.toSet());
-
-        // Получаем состояние всех навыков в рамках attempt
-        val skillStates = bktService.getSkillStates(domain.getDomainId(), userId, new ArrayList<>(targetSkillsInAnswers));
-        val pCorr = skillStates.stream()
-                .collect(Collectors.toMap(SkillState::getSkill, SkillState::getCorrectPrediction));
-
-        float cumulative = 0f;
-
-        // Подсчитываем оценку за уже выполненные вопросы
-        for (AttemptQuestionData q : attempt.questions()) {
-
-            // Ожидаемая корректность по target-навыкам вопроса
-            List<String> qTargets;
-            if (q.metadata() == null) {
-                qTargets = Collections.emptyList();
-            } else {
-                qTargets = domain.skillsFromBitmask(q.metadata().skillBits()).stream()
-                        .flatMap(s -> s.getClosestVisibleParents().stream()) // BKT учитывает только главные навыки
-                        .map(Skill::getName)
-                        .filter(targetSkills::contains)
-                        .distinct()
-                        .toList();
-            }
-            val expected = qTargets.isEmpty()
-                    ? 1.0 // вопрос без target-умений
-                    : qTargets.stream()
-                    .mapToDouble(skill -> pCorr.getOrDefault(skill, 0.0))
-                    .min()
-                    .orElse(1.0);
-
-            // Доля корректных действий
-            val interactions = q.interactions();
-            val totalInteractions = interactions.size();
-            val correctInteractions = interactions.stream()
-                    .filter(i -> i != null &&
-                            (i.violationLawNames() == null || i.violationLawNames().isEmpty()))
-                    .count();
-            val accuracy = totalInteractions == 0
-                    ? 0f
-                    : (float) correctInteractions / Math.max(4, totalInteractions); // Math.max оставил как в static стратегии
-
-            // Оценка за вопрос
-            val questionScore = (accuracy == 1f)
-                    ? 1.0
-                    : expected * accuracy;
-
-            cumulative += (float) questionScore;
-        }
-
-        // Если стратегия уже решила FINISH, назначаем полный балл за оставшиеся вопросы
-        if (decide(exerciseAttemptId) == Decision.FINISH) {
-            val remaining = nQuestionsExpected - attempt.questions().size();
-            cumulative += remaining; // Считаем, что все не выданные вопросы решены верно
-        }
-
-        // Итоговая относительная оценка (0..1)
-        return cumulative / nQuestionsExpected;
+        return mastered.containsAll(targets) ? Decision.FINISH : Decision.CONTINUE;
     }
 
     @Override
-    public Decision decide(long exerciseAttemptId) {
-        var exerciseAttempt = getAttempt(exerciseAttemptId);
-        val exercise = exerciseAttempt.exercise();
-        val domain = domainFactory.getDomain(exercise.domainId());
-
-        val targetSkills = getTargetSkills(exerciseAttempt);
-
-        val skillStates = bktService.getSkillStates(
-                domain.getDomainId(),
-                exerciseAttempt.userId(),
-                targetSkills
-        );
-
-        List<AttemptQuestionData> questions = exerciseAttempt.questions();
-
-        // Последний вопрос должен быть завершен
-        AttemptQuestionData lastQuestion = questions.getLast();
-        if (!isQuestionCompleted(lastQuestion)) {
-            return Decision.CONTINUE;
-        }
-
-        // Быстрый выход: все целевые навыки уже освоены
-        if (skillStates != null && !skillStates.isEmpty()) {
-            boolean allMastered = skillStates
-                    .stream()
-                    .allMatch(skill ->
-                            SkillMasteryState.fromValue(skill.getState()).equals(SkillMasteryState.MASTERED)
-                    );
-            if (allMastered) {
-                return Decision.FINISH;
+    public float grade(@NotNull ExerciseAttemptWithQuestionsData attempt) {
+        var domain = (DomainBase) domainFactory.getDomain(attempt.exercise().domainId());
+        var stages = attempt.exercise().stages();
+        var targets = stages.stream().map(this::getTargetSkills).toList();
+        var skills = targets.stream().flatMap(Collection::stream).distinct().toList();
+        var states = skills.isEmpty() ? List.<SkillState>of()
+                : bktService.getSkillStates(domain.getDomainId(), attempt.userId(), skills);
+        var bySkill = states.stream().collect(Collectors.toMap(SkillState::getSkill, state -> state));
+        int[] answered = new int[stages.size()];
+        float[] points = new float[stages.size()];
+        for (var question : attempt.questions()) {
+            var index = question.stageIndex();
+            if (index == null || question.interactions().isEmpty()) {
+                continue;
             }
+            answered[index]++;
+            // Ожидаемая корректность по target-навыкам вопроса
+            double expected = 1.0; // вопрос без target-умений
+            if (question.metadata() != null && question.metadata().skillBits() != null) {
+                // Без прогноза сохраняем балл за верные шаги. Нулевой прогноз учитываем наравне с остальными.
+                expected = domain.skillsFromBitmask(question.metadata().skillBits()).stream()
+                        .flatMap(skill -> skill.getClosestVisibleParents().stream()) // BKT учитывает только главные навыки
+                        .map(Skill::getName)
+                        .filter(targets.get(index)::contains)
+                        .map(bySkill::get)
+                        .filter(Objects::nonNull)
+                        .mapToDouble(SkillState::getCorrectPrediction)
+                        .min().orElse(1.0);
+            }
+            float accuracy = AnswerAccuracy.scoreQuestion(question);
+            points[index] += accuracy == 1f ? 1f : (float) expected * accuracy;
         }
 
-        // Проверка на минимальное число завершённых вопросов (как в static strategy)
-        int minimumQuestionsToAsk = getNumberOfQuestionsToAsk(exerciseAttempt.exercise());
-
-        long completedQuestions = questions.stream()
-                .filter(this::isQuestionCompleted)
-                .count();
-
-        if (completedQuestions < minimumQuestionsToAsk) {
-            return Decision.CONTINUE;
+        float score = 0;
+        int planned = 0;
+        for (int i = 0; i < stages.size(); i++) {
+            int limit = stages.get(i).getNumberOfQuestions();
+            planned += limit;
+            if (attempt.completedStages().contains(i)) {
+                points[i] += Math.max(0, limit - answered[i]); // Считаем, что все не выданные вопросы решены верно
+            }
+            score += Math.min(points[i], limit);
         }
-
-        return Decision.FINISH;
+        return score / planned;
     }
 
-    private void updateUserKnowledgeModel(ExerciseAttemptWithQuestionsData exerciseAttempt, Domain.InterpretSentenceResult judgeResult) {
-        if (!(judgeResult instanceof DecisionTreeInterpretSentenceResult dtJudgeResult)
-                || dtJudgeResult.decisionTreeTrace == null) {
+    @Override
+    public void observeAnswer(@NotNull AttemptStageData stage, @NotNull AttemptQuestionInteractionData answered) {
+        if (answered.type() != InteractionType.SEND_RESPONSE) {
             return;
         }
-
-        val domain = domainFactory.getDomain(exerciseAttempt.exercise().domainId());
-        val observedSkills = LeafEngagedSkillsExtractor.extract(dtJudgeResult.decisionTreeTrace);
-
-        Set<String> leafEngagedSkills;
-        if (judgeResult.isAnswerCorrect) {
-            leafEngagedSkills = observedSkills.getCorrectlyApplied();
-        } else {
-            leafEngagedSkills = observedSkills.getViolated();
-        }
-        val engagedSkills = calculateEngagedSkills(domain, leafEngagedSkills, judgeResult.isAnswerCorrect)
+        var exerciseAttempt = stage.getAttempt();
+        var domain = domainFactory.getDomain(exerciseAttempt.exercise().domainId());
+        Set<String> observedSkills = new HashSet<>(answered.isCorrect() ? answered.appliedKnowledge() : answered.violatedKnowledge());
+        val engagedSkills = calculateEngagedSkills(domain, observedSkills, answered.isCorrect())
                 .stream()
                 .map(Skill::getName)
                 .toList();
+        if (engagedSkills.isEmpty()) {
+            return;
+        }
         bktService.updateBktRoster(
                 domain.getDomainId(),
                 exerciseAttempt.userId(),
-                judgeResult.isAnswerCorrect,
+                answered.isCorrect(),
                 engagedSkills
         );
     }
 
-    private List<String> getTargetSkills(ExerciseAttemptWithQuestionsData attempt) {
-        return attempt
-                .exercise()
-                .stages()
+    private @NotNull List<String> getTargetSkills(@NotNull ExerciseStageData stage) {
+        return stage
+                .getSkills()
                 .stream()
-                .flatMap(stage -> stage.getSkills().stream())
                 .filter(skill -> skill.getKind().equals(RoleInExercise.TARGETED))
                 .map(ExerciseSkillDto::getName)
                 .distinct()
                 .toList();
-    }
-
-    private boolean isQuestionCompleted(AttemptQuestionData q) {
-        // Вопрос считается завершенным, когда в последнем взаимодействии
-        // feedback.interactionsLeft == 0.
-        if (q.interactions().isEmpty()) {
-            return false;
-        }
-        AttemptQuestionInteractionData last = q.interactions().getLast();
-        return last.interactionsLeft() == 0;
     }
 
     /**
@@ -322,13 +217,15 @@ public class BktStrategy extends StrategyBase {
      * @param isCorrect Корректен ли ответ студента
      * @return Список задействованных навыков
      */
-    private List<Skill> calculateEngagedSkills(Domain domain, Set<String> observedSkills, boolean isCorrect) {
+    private @NotNull List<Skill> calculateEngagedSkills(@NotNull Domain domain, @NotNull Set<String> observedSkills, boolean isCorrect) {
         // TODO: логика работы этого метода привязана к дереву и связи между навыками
         //  должны строиться на уровне редактора деревьев, потом просто импортироваться
         //  вместе с деревом, запрашиваться у домена и использоваться.
         //  Но редактор пока этого не поддерживает (и не понятно, когда его доработают),
         //  поэтому пока захардкодил связи между навыками тут для домена выражений
-        if (!domain.getDomainId().equals("expression_dt")) return Collections.emptyList();
+        if (!domain.getDomainId().equals("expression_dt")) {
+            return observedSkills.stream().sorted().map(domain::getSkill).filter(Objects::nonNull).toList();
+        }
         return observedSkills
                 .stream()
                 .distinct()

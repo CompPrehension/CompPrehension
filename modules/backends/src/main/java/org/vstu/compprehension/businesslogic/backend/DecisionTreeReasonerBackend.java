@@ -7,6 +7,7 @@ import tpg.model.nodes.BranchResult;
 import tpg.model.nodes.DecisionTree;
 import tpg.reasoner.LearningSituation;
 import tpg.reasoner.ReasoningException;
+import tpg.reasoner.nodes.AggregationDecisionTreeTraceElement;
 import tpg.reasoner.nodes.DecisionTreeReasoner;
 import tpg.reasoner.nodes.DecisionTreeTrace;
 import tpg.reasoner.nodes.DecisionTreeTraceElement;
@@ -18,20 +19,17 @@ import org.springframework.stereotype.Component;
 import org.vstu.compprehension.businesslogic.DomainToBackendAdapter;
 import org.vstu.compprehension.businesslogic.Explanation;
 import org.vstu.compprehension.businesslogic.domains.DecisionTreeReasoningDomain;
+import org.vstu.compprehension.businesslogic.domains.Judgement;
+import org.vstu.compprehension.data.question.BackendFactData;
 import org.vstu.compprehension.data.question.QuestionContentData;
 import org.vstu.compprehension.data.question.QuestionData;
 import org.vstu.compprehension.data.question.QuestionMetadataData;
-import org.vstu.compprehension.data.question.ViolationData;
 import org.vstu.compprehension.enums.Language;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
-
-import static org.vstu.compprehension.businesslogic.domains.Domain.InterpretSentenceResult;
 
 /**
  * A reasoning backend that works with decision-tree based reasoning;<br>
@@ -79,14 +77,16 @@ public class DecisionTreeReasonerBackend
      * @param isReasoningDone false, if no reasoning actually happened (see {@link Interface#interpretJudgeNotPerformed}),
      *                       otherwise true
      * @param results if reasoning was actually performed, describes its results
+     * @param root tree whose parameters describe the original question
      */
     public record Output(
         LearningSituation situation,
         boolean isReasoningDone,
-        DecisionTreeTrace results
+        DecisionTreeTrace results,
+        @NotNull DecisionTree root
     ){}
 
-    private static @NotNull List<DecisionTreeTraceElement<?, ?>> collectNestedTraceElements(@NotNull DecisionTreeTrace trace) {
+    public static @NotNull List<DecisionTreeTraceElement<?, ?>> nestedTraceElements(@NotNull DecisionTreeTrace trace) {
         List<DecisionTreeTraceElement<?, ?>> elements = new ArrayList<>();
         appendNestedTraceElements(trace, elements);
         return elements;
@@ -106,6 +106,46 @@ public class DecisionTreeReasonerBackend
         }
     }
 
+    public static @NotNull List<List<DecisionTreeTraceElement<?, ?>>> collectHypothesisPaths(@NotNull DecisionTreeTrace trace) {
+        return DecisionTreeReasoningCollector.collectHypothesisPaths(trace);
+    }
+
+    public static boolean isAssumption(@NotNull DecisionTreeTraceElement<?, ?> step) {
+        return DecisionTreeReasoningCollector.isAssumption(step);
+    }
+
+    /** Вердикт по всей трассе, ход мысли в которой не установлен. */
+    private static @NotNull Judgement.Verdict makeVerdict(@NotNull QuestionData question, @NotNull Output output,
+                                                          @NotNull Interface adapter, boolean isAnswerCorrect,
+                                                          boolean hasHypotheses, int stepsLeft, @NotNull Language lang) {
+        var trace = output.results();
+        var domain = adapter.getDomain();
+        var type = isAnswerCorrect ? Explanation.Type.HINT : Explanation.Type.ERROR;
+        var explanation = DecisionTreeExplanationCollector.collect(type, trace, output.root(), output.situation(),
+                domain.getTermDictionary().orElse(null), lang);
+        var appliedKnowledge = LeafEngagedSkillsExtractor.extract(trace).getCorrectlyApplied().stream().sorted().toList();
+        if (isAnswerCorrect) {
+            return new Judgement.Verdict(true, explanation, List.of(), appliedKnowledge, stepsLeft,
+                    adapter.collectAcceptedState(question, output));
+        }
+        var violations = explanation.getKnowledgeNames().stream().map(DecisionTreeReasoningCollector::makeViolation).toList();
+        if (violations.isEmpty()) {
+            throw new ReasoningException("Rejected answer has no diagnosed violation for question "
+                    + question.getContent().getQuestionName());
+        }
+        if (hasHypotheses) {
+            // Запасные выводы объясняют правильное решение. Если ни одно рассуждение не привело к ответу,
+            // студент видит только сообщение об ошибке, а нарушенные навыки учитываются.
+            var statement = DecisionTreeReasoningCollector.makeErrorStatement(
+                    output.root(), output.situation(), domain, lang);
+            if (violations.size() == 1) {
+                statement.setCurrentKnowledgeName(violations.getFirst().getKnowledgeName());
+            }
+            explanation = statement;
+        }
+        return new Judgement.Verdict(false, explanation, violations, appliedKnowledge, stepsLeft);
+    }
+
     @Override
     public DecisionTreeReasonerBackend.Output judge(Input questionData) {
         DomainModel situationModel = questionData.situationDomainModel;
@@ -123,14 +163,16 @@ public class DecisionTreeReasonerBackend
             return new Output(
                 situation,
                 true,
-                DecisionTreeReasoner.solve(decisionTree, situation)
+                DecisionTreeReasoner.solve(decisionTree, situation),
+                decisionTree
             );
         }
 
         return new Output(
             situation,
             false,
-            null
+            null,
+            decisionTree
         );
     }
 
@@ -144,21 +186,15 @@ public class DecisionTreeReasonerBackend
         DecisionTreeReasoningDomain getDomain();
 
         @Override
-        default InterpretSentenceResult interpretJudgeOutput(
-            QuestionData judgedQuestion,
-            Output backendOutput,
-            Language language
-        ) {
+        default @NotNull Judgement interpretJudgeOutput(@NotNull QuestionData judgedQuestion, @NotNull Output backendOutput,
+                                                       int submittedAnswerCount, @NotNull Language language) {
             if (!backendOutput.isReasoningDone) {
                 return interpretJudgeNotPerformed(judgedQuestion, backendOutput.situation, language);
             }
-            List<DecisionTreeTraceElement<?, ?>> traceElements = collectNestedTraceElements(backendOutput.results);
-
-            DecisionTreeInterpretSentenceResult result = new DecisionTreeInterpretSentenceResult();
-            result.isAnswerCorrect = isCorrectAnswer(backendOutput.results);
-            result.decisionTreeTrace = backendOutput.results;
-            for (DecisionTreeTraceElement<?, ?> res : traceElements) {
-                var metadata = res.getNode().getMetadata();
+            var trace = backendOutput.results;
+            boolean hasHypotheses = false;
+            for (var element : nestedTraceElements(trace)) {
+                var metadata = element.getNode().getMetadata();
                 if (Boolean.TRUE.equals(metadata.get("exception"))) {
                     QuestionMetadataData questionMetadata = judgedQuestion.getContent().getMetadata();
                     Integer metadataId = questionMetadata != null ? questionMetadata.getId() : null;
@@ -170,44 +206,24 @@ public class DecisionTreeReasonerBackend
                     }
                     throw new ReasoningException(message);
                 }
-                String skills = metadata.getString("skill");
-                if (skills != null) {
-                    Collections.addAll(result.domainSkills, skills.split(";"));
-                }
-                String laws = metadata.getString("law");
-                if (laws != null) {
-                    Collections.addAll(result.domainNegativeLaws, laws.split(";"));
+                if (element instanceof AggregationDecisionTreeTraceElement<?> aggregation
+                        && DecisionTreeReasoningCollector.isHypothesisAggregation(aggregation)) {
+                    hasHypotheses = true;
                 }
             }
 
-            updateJudgeInterpretationResult(result, backendOutput);
-
-            result.explanation = DecisionTreeExplanationCollector.collect(
-                    Explanation.Type.ERROR,
-                    backendOutput.results,
-                    backendOutput.situation.getDomainModel(),
-                    getDomain().getTermDictionary().orElse(null),
-                    language
-            );
-            if (!result.isAnswerCorrect) {
-                List<ViolationData> mistakes = result.explanation.getDomainLawNames()
-                        .stream().map(errorName -> {
-                            ViolationData violation = new ViolationData();
-                            violation.setLawName(errorName);
-                            violation.setViolationFacts(new ArrayList<>());
-                            return violation;
-                        })
-                        .collect(Collectors.toList());
-                result.violations = mistakes;
-                if (mistakes.isEmpty()) {
-                    throw new ReasoningException("Rejected answer has no diagnosed violation for question "
-                            + judgedQuestion.getContent().getQuestionName());
+            boolean isAnswerCorrect = isCorrectAnswer(trace);
+            int stepsLeft = countStepsLeft(judgedQuestion, backendOutput, isAnswerCorrect, submittedAnswerCount);
+            if (hasHypotheses) {
+                var collector = new DecisionTreeReasoningCollector(backendOutput, getDomain(), language);
+                var reasonings = collector.collect();
+                if (!reasonings.isEmpty()) {
+                    var inquiry = collector.makeInquiry();
+                    return new Judgement.Reasoned(reasonings, inquiry, stepsLeft,
+                            isAnswerCorrect ? collectAcceptedState(judgedQuestion, backendOutput) : null);
                 }
-            } else {
-                result.violations = List.of();
             }
-            result.correctlyAppliedLaws = new ArrayList<>();
-            return result;
+            return makeVerdict(judgedQuestion, backendOutput, this, isAnswerCorrect, hasHypotheses, stepsLeft, language);
         }
 
         /**
@@ -216,22 +232,21 @@ public class DecisionTreeReasonerBackend
          * @param judgedQuestion a question which prompted the unfinished judge
          * @param preparedSituation a learning situation that was prepared for this question by {@link #prepareBackendInfoForJudge} 
          */
-        InterpretSentenceResult interpretJudgeNotPerformed(
+        Judgement interpretJudgeNotPerformed(
             QuestionData judgedQuestion,
             LearningSituation preparedSituation,
             Language language
         );
 
-        /**
-         * Update a {@link #judge} interpretation result with domain-specific logic
-         * Mainly used on {@link InterpretSentenceResult#IterationsLeft}
-         * @param interpretationResult the updated result
-         * @param backendOutput the output from the backend's {@link #judge} method
-         */
-        void updateJudgeInterpretationResult(
-            InterpretSentenceResult interpretationResult,
-            Output backendOutput
-        );
+        /** Сколько шагов решения осталось после ответа. */
+        int countStepsLeft(@NotNull QuestionData judgedQuestion, @NotNull Output backendOutput,
+                           boolean isAnswerCorrect, int submittedAnswerCount);
+
+        /** Снимок решения после верного шага. Домен может достроить трассу после сбора объяснений. */
+        default @Nullable List<BackendFactData> collectAcceptedState(@NotNull QuestionData judgedQuestion,
+                                                                    @NotNull Output backendOutput) {
+            return null;
+        }
 
         @Override
         default QuestionContentData updateQuestionAfterSolve(

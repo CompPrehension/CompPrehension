@@ -1,0 +1,13 @@
+// Логическая операция E вернёт операнд X — так считает студент; Left — её левый операнд, T — ответ студента.
+tpg OperandReturned(E: Operation, Left: Expr, X: Expr, T: Outcome) {
+    var B : LogicalOperation = (E as class:LogicalOperation);
+    ask (T == X->hasType) out false else {
+        conclude: correct [
+            skill = "logical_returned_operand";
+            hypothesis = "rule";
+            RU.explanation = "левый операнд ${Left.isTruthy ? 'истинный' : 'ложный'}, ${X == Left ? 'а ' : ''}${B.class()} на таком операнде ${X == Left ? 'останавливается и возвращает его' : 'не останавливается и возвращает правый операнд'}.";
+            EN.explanation = "the left operand is ${Left.isTruthy ? 'truthy' : 'falsy'}, ${X == Left ? 'and the' : 'so the'} ${B.class()} ${X == Left ? 'stops at such an operand and returns it' : 'does not stop at it and returns the right operand'}.";
+        ];
+    };
+    conclude: null
+}

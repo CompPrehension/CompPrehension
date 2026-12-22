@@ -1,0 +1,15 @@
+lambda hasOneItemType(T: TupleType, i: int) = forAny Type item [T=>itemType<i>($item)] {
+    forAll Type other [T=>itemType<i>($other)] { $other == $item }
+};
+
+// Конец сам является позицией. Проверка предшественника у каждой позиции до конца обнаруживает пропуск,
+// который иначе остался бы незамеченным при сравнении двух кортежей через forAll.
+tpg TupleShape(T: TupleType) {
+    ask (T=>endPosition() and forAll TuplePosition p [$p.index <= T->endPosition.index] {
+        ($p.index == 0 or forAny TuplePosition q { $q.index == $p.index - 1 })
+        and ($p.index == T->endPosition.index or hasOneItemType(T, $p.index))
+    }) {
+        true -> { conclude: correct };
+        false -> { conclude: null };
+    }
+}

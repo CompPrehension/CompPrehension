@@ -2,9 +2,11 @@ package org.vstu.compprehension.tools.reclassify;
 
 import tpg.model.nodes.DecisionTreeElement;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.vstu.compprehension.businesslogic.Concept;
 import org.vstu.compprehension.businesslogic.Law;
 import org.vstu.compprehension.businesslogic.Skill;
+import org.vstu.compprehension.businesslogic.backend.DecisionTreeReasonerBackend;
 import org.vstu.compprehension.businesslogic.domains.ProgrammingLanguageExpressionDTDomain;
 import org.vstu.compprehension.businesslogic.domains.ProgrammingLanguageExpressionDomain;
 import org.vstu.compprehension.businesslogic.domains.helpers.meaningtree.MeaningTreeOrderQuestionBuilder;
@@ -66,13 +68,14 @@ public final class Reclassify {
 
     private final Options options;
     private final ProgrammingLanguageExpressionDTDomain domain;
+    private final @NotNull DecisionTreeReasonerBackend backend = new DecisionTreeReasonerBackend();
     private final Set<String> lawsKnownToTrees;
     private final Map<String, Long> lawBits;
     private int scanned, changed, unchanged, invalid, failed;
 
-    private Reclassify(Options options) {
+    Reclassify(@NotNull Options options, @NotNull ProgrammingLanguageExpressionDTDomain domain) {
         this.options = options;
-        this.domain = newDomain();
+        this.domain = domain;
         this.lawsKnownToTrees = lawsKnownToTrees(domain);
         this.lawBits = domain.getNegativeLaws().stream().collect(Collectors.toMap(Law::getName, Law::getBitmask));
     }
@@ -87,7 +90,7 @@ public final class Reclassify {
             System.exit(1);
             return;
         }
-        var tool = new Reclassify(options);
+        var tool = new Reclassify(options, newDomain());
         try (var connection = DriverManager.getConnection(options.url, options.user, options.password)) {
             connection.setAutoCommit(false);
             tool.run(connection);
@@ -162,10 +165,7 @@ public final class Reclassify {
         scanned++;
         QuestionMetadataData fresh;
         try {
-            fresh = MeaningTreeOrderQuestionBuilder.metadataRecalculate(domain, record);
-            if (fresh != null && options.solver) {
-                applySolver(record, fresh);
-            }
+            fresh = recalculate(record);
         } catch (Exception e) {
             failed++;
             System.out.printf("FAILED   %d %s: %s%s%n", record.getId(), record.getName(), e, options.deleteInvalid ? " -> delete" : "");
@@ -216,10 +216,19 @@ public final class Reclassify {
         }
     }
 
+    @Nullable QuestionMetadataData recalculate(@NotNull QuestionMetadataWithData record) {
+        var fresh = MeaningTreeOrderQuestionBuilder.metadataRecalculate(domain, record);
+        if (fresh != null && options.solver) {
+            applySolver(record, fresh);
+        }
+        return fresh;
+    }
+
     private void applySolver(QuestionMetadataWithData record, QuestionMetadataData fresh) {
         var language = MeaningTreeUtils.detectLanguageFromTags(record.getTagBits(), domain);
         var tags = List.of(domain.getTag(tagOf(language)));
         var question = QuestionData.of(domain.makeQuestion(record, tags, Language.ENGLISH).getContent());
+        DecisionTreeReasonerBackend.Interface adapter = domain.getBackendInterface();
         var laws = new HashSet<String>();
         var skills = new HashSet<String>();
         var remaining = new ArrayList<>(question.getContent().getAnswerObjects());
@@ -230,12 +239,18 @@ public final class Reclassify {
             for (var candidate : remaining) {
                 var attempt = new ArrayList<>(prefix);
                 attempt.add(candidate);
-                var result = domain.judgeQuestion(question, responses(attempt), tags, Language.ENGLISH);
-                laws.addAll(result.domainNegativeLaws);
-                skills.addAll(result.domainSkills);
-                if (result.isAnswerCorrect && next == null) {
+                var output = backend.judge(adapter.prepareBackendInfoForJudge(question, responses(attempt), tags));
+                var result = adapter.interpretJudgeOutput(question, output, attempt.size(), Language.ENGLISH);
+                // Для классификации нужны все посещённые узлы, включая вложенные ветви и неверные варианты ответа.
+                if (output.isReasoningDone()) {
+                    for (var element : DecisionTreeReasonerBackend.nestedTraceElements(output.results())) {
+                        collectNames(element.getNode(), "law", laws);
+                        collectNames(element.getNode(), "skill", skills);
+                    }
+                }
+                if (result.isAnswerCorrect() && next == null) {
                     next = candidate;
-                    finished = result.IterationsLeft == 0;
+                    finished = result.stepsLeft() == 0;
                 }
             }
             if (next == null) {
@@ -331,14 +346,18 @@ public final class Reclassify {
         if (!seen.add(element)) {
             return;
         }
-        var law = element.getMetadata().getString("law");
-        if (law != null) {
-            into.addAll(Arrays.asList(law.split(";")));
-        }
+        collectNames(element, "law", into);
         element.getLinkedElements().forEach(linked -> collectLaws(linked, into, seen));
     }
 
-    private static ProgrammingLanguageExpressionDTDomain newDomain() {
+    private static void collectNames(@NotNull DecisionTreeElement element, @NotNull String key, @NotNull Set<String> into) {
+        var names = element.getMetadata().getString(key);
+        if (names != null) {
+            into.addAll(Arrays.asList(names.split(";")));
+        }
+    }
+
+    static @NotNull ProgrammingLanguageExpressionDTDomain newDomain() {
         return new ProgrammingLanguageExpressionDTDomain(
                 new ProgrammingLanguageExpressionDomain(
                         new KeyLocalizationService(),
@@ -372,7 +391,7 @@ public final class Reclassify {
         }
     }
 
-    private static final class Options {
+    static final class Options {
         static final String USAGE = """
                 Usage: java -jar reclassify.jar [--url jdbc:mysql://host:3306/db] [--user U] [--password P] [--env FILE]
                                                 [--dry-run] [--solver] [--delete-invalid] [--ids 1,2,3] [--shard K/N]

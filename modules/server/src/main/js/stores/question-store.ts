@@ -2,11 +2,11 @@ import * as E from "fp-ts/lib/Either";
 import { makeAutoObservable, toJS } from "mobx";
 import { questionController } from "../controllers";
 import { Answer } from "../types/answer";
-import { Feedback } from "../types/feedback";
-import { Interaction } from "../types/interaction";
+import { AnswerResult, Clarification, ClarificationChoice, EvaluatedAnswer, Feedback } from "../types/feedback";
 import { Question } from "../types/question";
 import { RequestError } from "../types/request-error";
-import { isNullOrUndefined } from "../utils/helpers";
+import { PromiseEither } from "../utils/ajax";
+import { notifications } from "./notifications-store";
 import { SupplementaryQuestionStore } from "./sup-question-store";
 
 /**
@@ -14,17 +14,32 @@ import { SupplementaryQuestionStore } from "./sup-question-store";
  */
 export class QuestionStore {
     isFeedbackVisible: boolean = true;
-    isQuestionFreezed: boolean = false;
     feedback?: Feedback = undefined;
+    /**
+     * Evaluation of an answer that waits for the student to name the reason behind it. Knowing whether the answer
+     * is right would bias the choice, so nothing of the evaluation is shown or applied until then.
+     */
+    clarification?: Clarification = undefined;
     question?: Question = undefined;
     lastAnswer: ReadonlyArray<Answer> = [];
-    answersHistory: Array<ReadonlyArray<Answer>> = [];
     supplementaryQuestion?: SupplementaryQuestionStore;
     questionState: 'INITIAL' | 'LOADING' | 'LOADED' | 'ANSWER_EVALUATING' | 'COMPLETED' = 'INITIAL';
     storeState: { tag: 'VALID' } | { tag: 'ERROR', error: RequestError, } = { tag: 'VALID' };
 
-    constructor() {
+    constructor(
+        private readonly isAttemptClosed: () => boolean = () => false,
+        private readonly onEvaluated?: (result: EvaluatedAnswer) => void,
+    ) {
         makeAutoObservable(this);
+    }
+
+    get isRequestPending() {
+        return this.questionState === 'ANSWER_EVALUATING' || this.questionState === 'LOADING';
+    }
+
+    /** The student answers the clarifying question before going on with the question. */
+    get isQuestionFreezed() {
+        return !!this.clarification || this.isRequestPending || this.isAttemptClosed();
     }
 
     private onQuestionLoaded = (question: Question) => {
@@ -42,28 +57,30 @@ export class QuestionStore {
 
         this.question = question;
         this.supplementaryQuestion = new SupplementaryQuestionStore(question.questionId);
-        this.feedback = question.feedback ?? undefined;
+        const result = question.feedback;
+        this.feedback = result && 'isCorrect' in result ? result : undefined;
+        this.clarification = result && 'clarification' in result && !this.isAttemptClosed() ? result.clarification : undefined;
         this.isFeedbackVisible = true;
-        this.answersHistory = [];
         this.lastAnswer = question.responses ?? [];
-
-        if (question.feedback && question.feedback.stepsLeft === 0) {
-            this.setQuestionState('COMPLETED');
-        }
+        this.setQuestionState(this.feedback?.stepsLeft === 0 ? 'COMPLETED' : 'LOADED');
     }
 
-    private onAnswerEvaluated(feedback: Feedback) {
-        this.feedback = feedback;
+    private applyResult(result: AnswerResult) {
         this.isFeedbackVisible = true;
-        if (feedback && feedback.correctAnswers) {
-            this.setFullAnswer(feedback.correctAnswers, false);
-            if (!isNullOrUndefined(feedback.stepsLeft) && feedback.stepsLeft === 0) {
-                this.setQuestionState('COMPLETED');
-            }
+        if ('clarification' in result) {
+            this.clarification = result.clarification;
+            this.setQuestionState('LOADED');
+            return;
         }
+
+        this.clarification = undefined;
+        this.feedback = result.feedback;
+        this.lastAnswer = result.feedback.correctAnswers ?? this.lastAnswer;
+        this.setQuestionState(result.feedback.stepsLeft === 0 ? 'COMPLETED' : 'LOADED');
+        this.onEvaluated?.(result);
     }
 
-    setQuestionState = (newState: QuestionStore['questionState']) => {
+    private setQuestionState = (newState: QuestionStore['questionState']) => {
         if (this.questionState !== newState)
             this.questionState = newState;
     }
@@ -78,141 +95,89 @@ export class QuestionStore {
         this.storeState = { tag: 'ERROR', error: error };
     }
 
-    loadQuestion = async (questionId: number) => {
-        this.setValidStoreState();
+    loadQuestion = (questionId: number) =>
+        this.requestQuestion(() => questionController.getQuestion(questionId));
 
-        this.setQuestionState('LOADING');
-        const dataEither = await questionController.getQuestion(questionId);
-        this.setQuestionState('LOADED');
+    generateQuestion = (attemptId: number) =>
+        this.requestQuestion(() => questionController.generateQuestionByAttempt(attemptId));
 
-        if (E.isLeft(dataEither)) {
-            this.setErrorStoreState(dataEither.left);
+    generateQuestionByMetadata = (metadataId: number) =>
+        this.requestQuestion(() => questionController.generateQuestionByMetadata(metadataId));
+
+    private async requestQuestion(request: () => PromiseEither<RequestError, Question>) {
+        if (this.isRequestPending) {
             return;
         }
-
-        this.onQuestionLoaded(dataEither.right);
-    }
-
-    generateQuestion = async (attemptId: number) => {
+        const previousState = this.questionState;
         this.setValidStoreState();
-
         this.setQuestionState('LOADING');
-        const dataEither = await questionController.generateQuestionByAttempt(attemptId);
-        this.setQuestionState('LOADED');
-
-        if (E.isLeft(dataEither)) {
-            this.setErrorStoreState(dataEither.left);
+        const result = await request();
+        if (E.isLeft(result)) {
+            this.setQuestionState(previousState);
+            this.setErrorStoreState(result.left);
             return;
         }
-
-        this.onQuestionLoaded(dataEither.right);
-    }
-
-    generateQuestionByMetadata = async (metadataId: number) => {
-        this.setValidStoreState();
-
-        this.setQuestionState('LOADING');
-        const dataEither = await questionController.generateQuestionByMetadata(metadataId);
-        this.setQuestionState('LOADED');
-
-        if (E.isLeft(dataEither)) {
-            this.setErrorStoreState(dataEither.left);
-            return;
-        }
-
-        this.onQuestionLoaded(dataEither.right);
+        this.onQuestionLoaded(result.right);
+        return result.right.questionId;
     }
 
     generateNextCorrectAnswer = async () => {
         const { question } = this;
-        if (!question) {
-            throw new Error("Current question not found");
-        }
-
-        this.setValidStoreState();
-
-        this.setQuestionState('ANSWER_EVALUATING');
-        const feedbackEither = await questionController.generateNextCorrectAnswer(question.questionId);
-        this.setQuestionState('LOADED');
-
-        if (E.isLeft(feedbackEither)) {
-            this.setErrorStoreState(feedbackEither.left);
+        if (!question || this.isQuestionFreezed) {
             return;
         }
-
-        this.onAnswerEvaluated(feedbackEither.right);
+        await this.requestFeedback(() => questionController.generateNextCorrectAnswer(question.questionId));
     }
 
-    private sendAnswersImpl = async (questionId: number, answers: readonly Answer[]): Promise<boolean> => {
-        const body: Interaction = toJS({
-            questionId,
-            answers: toJS([...answers]),
-        })
-
-        this.setValidStoreState();
-
-        this.setQuestionState('ANSWER_EVALUATING');
-        const feedbackEither = await questionController.addQuestionAnswer(body);
-        this.setQuestionState('LOADED');
-
-        if (E.isLeft(feedbackEither)) {
-            this.setErrorStoreState(feedbackEither.left);
-            return false;
-        }
-
-        this.onAnswerEvaluated(feedbackEither.right);
-        return true;
-    }
-
-    sendAnswers = async (): Promise<boolean> => {
-        const { question, lastAnswer } = this;
-        if (!question) {
-            return false;
-        }
-        return await this.sendAnswersImpl(question.questionId, toJS(lastAnswer));
-    }
-
-    onAnswersChanged = async (answer: Answer[], sendAnswers: boolean = true) => {
-        this.answersHistory.push(answer);
-        if (!sendAnswers) {
+    answerClarification = async (choice: ClarificationChoice) => {
+        const { question, clarification } = this;
+        if (!question || !clarification || this.isRequestPending || this.isAttemptClosed()) {
             return;
         }
-
-        try {
-            await this.sendAnswers();
-        } catch {
-            this.answersHistory.pop();
+        const submitted = await this.requestFeedback(() => questionController.answerClarification({
+            questionId: question.questionId,
+            interactionId: clarification.interactionId,
+            ...choice,
+        }));
+        if (!submitted && this.storeState.tag === 'ERROR' && this.storeState.error.status === 409) {
+            // Another tab may already have answered this clarification.
+            notifications.handled(this.storeState.error);
+            await this.loadQuestion(question.questionId);
         }
     }
 
-    setFullAnswer = async (fullAnswer: Answer[], sendAnswers: boolean = true) => {
-        if (!this.isAnswerChanged(fullAnswer)) {
-            return false;
-        }
-
-        const prevLastAnswer = this.lastAnswer;
-        this.lastAnswer = fullAnswer;
-        if (prevLastAnswer.length > 0) {
-            this.answersHistory.push(prevLastAnswer);
-        }
-
-        if (!sendAnswers) {
-            return true;
-        }
-
+    private async requestFeedback(request: () => PromiseEither<RequestError, AnswerResult>): Promise<boolean> {
+        this.setValidStoreState();
+        this.setQuestionState('ANSWER_EVALUATING');
         try {
-            if (await this.sendAnswers()) {
+            const result = await request();
+            if (E.isRight(result)) {
+                this.applyResult(result.right);
                 return true;
             }
+            this.setErrorStoreState(result.left);
         } catch (error: unknown) {
             // rollback asnwer if found unexpected error
             this.setErrorStoreState({ message: error instanceof Error ? error.message : String(error) });
         }
-        this.lastAnswer = prevLastAnswer;
-        if (prevLastAnswer.length > 0) {
-            this.answersHistory.pop();
-        }
+        this.setQuestionState('LOADED');
         return false;
+    }
+
+    setFullAnswer = async (fullAnswer: Answer[]) => {
+        const { question, lastAnswer } = this;
+        if (!question || this.isQuestionFreezed || !this.isAnswerChanged(fullAnswer)) {
+            return false;
+        }
+        this.lastAnswer = fullAnswer;
+        const submitted = await this.requestFeedback(() => questionController.addQuestionAnswer({
+            questionId: question.questionId,
+            answers: toJS(fullAnswer),
+        }));
+        if (!submitted) {
+            this.lastAnswer = lastAnswer;
+        }
+        return submitted;
     }
 
     isAnswerChanged = (newAnswer: Answer[]): boolean => {

@@ -4,23 +4,26 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.vstu.compprehension.enums.Language;
 import org.vstu.compprehension.frontend.dto.*;
-import org.vstu.compprehension.frontend.dto.feedback.FeedbackDto;
+import org.vstu.compprehension.frontend.dto.feedback.AnswerResultDto;
+import org.vstu.compprehension.frontend.dto.feedback.ClarificationAnswerDto;
 import org.vstu.compprehension.frontend.dto.question.QuestionDto;
 
 public interface ExerciseAttemptFrontendService {
     @NotNull SupplementaryFeedbackDto addSupplementaryQuestionAnswer(@NotNull InteractionDto interaction);
 
-    @NotNull FeedbackDto addQuestionAnswer(@NotNull InteractionDto interaction);
+    @NotNull AnswerResultDto addQuestionAnswer(@NotNull InteractionDto interaction);
 
     @NotNull QuestionDto generateQuestion(@NotNull Long exAttemptId);
 
     @NotNull QuestionDto generateQuestionByMetadata(Integer metadataId, Language lang);
 
-    @NotNull SupplementaryQuestionDto generateSupplementaryQuestion(@NotNull Long questionId, @NotNull String[] violationLaws);
+    @NotNull SupplementaryQuestionDto generateSupplementaryQuestion(@NotNull Long questionId, @NotNull String[] violatedKnowledge);
 
     @NotNull QuestionDto getQuestion(@NotNull Long questionId);
 
-    @NotNull FeedbackDto generateNextCorrectAnswer(@NotNull Long questionId);
+    @NotNull AnswerResultDto.Evaluated generateNextCorrectAnswer(@NotNull Long questionId);
+
+    @NotNull AnswerResultDto.Evaluated answerClarification(@NotNull ClarificationAnswerDto answer);
 
     @Nullable ExerciseAttemptDto getExerciseAttempt(@NotNull Long attemptId);
 

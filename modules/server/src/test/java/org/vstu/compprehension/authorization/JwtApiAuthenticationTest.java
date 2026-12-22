@@ -207,13 +207,13 @@ class JwtApiAuthenticationTest extends AbstractIntegrationTest {
 
         // Act.
         var change = mvc.perform(post("/api/users/language").header(AUTHORIZATION, bearer)
-                .contentType(APPLICATION_JSON).content("{\"language\":\"pl\"}"));
+                .contentType(APPLICATION_JSON).content("{\"language\":\"ru\"}"));
 
         // Assert.
-        change.andExpect(status().isOk()).andExpect(content().string("PL"));
+        change.andExpect(status().isOk()).andExpect(content().string("RU"));
         assertNull(change.andReturn().getRequest().getSession(false));
         mvc.perform(get(WHOAMI).session(session))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.language").value("PL"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.language").value("RU"));
     }
 
     /** Группы из access token не дают прав на редактирование курса. */
@@ -243,15 +243,15 @@ class JwtApiAuthenticationTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.language").value("EN"));
 
         // Act.
-        // Выполнить POST /api/users/language в этой же сессии с Content-Type application/json и телом {"language":"pl"}.
+        // Выполнить POST /api/users/language в этой же сессии с Content-Type application/json и телом {"language":"ru"}.
         var change = mvc.perform(post("/api/users/language").session(session)
-                .contentType(APPLICATION_JSON).content("{\"language\":\"pl\"}"));
+                .contentType(APPLICATION_JSON).content("{\"language\":\"ru\"}"));
 
         // Assert.
-        // Ответ 200 OK с телом "PL"; следующий GET WHOAMI в той же сессии возвращает 200 OK и $.language == "PL".
-        change.andExpect(status().isOk()).andExpect(content().string("PL"));
+        // Ответ 200 OK с телом "RU"; следующий GET WHOAMI в той же сессии возвращает 200 OK и $.language == "RU".
+        change.andExpect(status().isOk()).andExpect(content().string("RU"));
         mvc.perform(get(WHOAMI).session(session))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.language").value("PL"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.language").value("RU"));
     }
 
     /** Запрос с неподходящим Bearer отклоняется даже при действующей cookie. */

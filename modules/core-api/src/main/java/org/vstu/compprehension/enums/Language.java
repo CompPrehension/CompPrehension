@@ -10,11 +10,7 @@ import java.util.Locale;
 @Log4j2
 public enum Language {
     RUSSIAN,
-    ENGLISH,
-    POLISH;
-
-    Language() {
-    }
+    ENGLISH;
 
     public static Language fromString(String input) {
         if (StringHelper.startsWithIgnoreCase(input, "ru")) {
@@ -22,9 +18,6 @@ public enum Language {
         }
         if (StringHelper.startsWithIgnoreCase(input, "en")) {
             return Language.ENGLISH;
-        }
-        if (StringHelper.startsWithIgnoreCase(input, "pl")) {
-            return Language.POLISH;
         }
 
         log.warn("Couldn't recognize language '{}'. Using default instead (ENGLISH)", input);
@@ -37,17 +30,10 @@ public enum Language {
             return Locale.ENGLISH;
         }
 
-        switch (language) {
-            case ENGLISH:
-                return Locale.ENGLISH;
-            case RUSSIAN:
-                return Locale.of("ru", "RU");
-            case POLISH:
-                return Locale.of("pl", "PL");
-            default:
-                log.warn("Couldn't map language '{}' to locale. Using default instead (ENGLISH)", language);
-                return Locale.ENGLISH;
-        }
+        return switch (language) {
+            case ENGLISH -> Locale.ENGLISH;
+            case RUSSIAN -> Locale.of("ru", "RU");
+        };
     }
 
     public String toLocaleString() {

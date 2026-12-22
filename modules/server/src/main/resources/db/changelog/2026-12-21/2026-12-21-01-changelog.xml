@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                       http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.5.xsd">
+
+    <changeSet id="2026-12-21-01-interaction-reasonings" author="CompPrehension">
+        <sql>
+            alter table interaction
+                add column is_correct tinyint(1) null,
+                add column reasonings json null;
+
+            -- Вердикт раньше не хранился: ответ считался верным, если у него нет нарушений.
+            -- Ход мысли неизвестен, поэтому все знания ответа относятся к одному рассуждению без допущений.
+            -- Порядок законов и нарушений сохраняется и при повторном переходе после отката.
+            with templates as (
+                select distinct t.violation_id,
+                       json_arrayagg(json_object('id', t.id, 'fieldName', t.field_name, 'value', t.value))
+                           over (partition by t.violation_id order by t.id
+                                 rows between unbounded preceding and unbounded following) as explanations
+                from explanation_template_info t
+            ), errors as (
+                select distinct v.interaction_id,
+                       json_arrayagg(json_object(
+                           'knowledgeName', v.law_name,
+                           'violationFacts', v.violation_facts,
+                           'explanationTemplateInfo', coalesce(t.explanations, json_array())))
+                           over (partition by v.interaction_id order by v.id
+                                 rows between unbounded preceding and unbounded following) as violations
+                from violation v left join templates t on t.violation_id = v.id
+            ), laws as (
+                select distinct interaction_id,
+                       json_arrayagg(law_name)
+                           over (partition by interaction_id order by id
+                                 rows between unbounded preceding and unbounded following) as applied
+                from correct_law
+            )
+            update interaction i
+                left join errors on errors.interaction_id = i.id
+                left join laws on laws.interaction_id = i.id
+            set i.is_correct = errors.interaction_id is null,
+                i.reasonings = json_array(json_object(
+                    'id', 0,
+                    'assumptions', json_array(),
+                    'isProbable', cast('true' as json),
+                    'isCorrect', if(errors.interaction_id is null, cast('true' as json), cast('false' as json)),
+                    'reason', null,
+                    'violations', coalesce(errors.violations, json_array()),
+                    'appliedKnowledge', coalesce(laws.applied, json_array())));
+
+            alter table interaction
+                modify column is_correct tinyint(1) not null,
+                modify column reasonings json not null;
+
+            create table interaction_clarification
+            (
+                id                bigint   not null auto_increment primary key,
+                interaction_id    bigint   not null,
+                content           json     not null,
+                answered_at       datetime null,
+                chosen_reasoning  int      null,
+                constraint ux_interaction_clarification_interaction unique (interaction_id),
+                constraint fk_interaction_clarification_interaction
+                    foreign key (interaction_id) references interaction (id)
+            );
+
+            drop table explanation_template_info, violation, correct_law;
+        </sql>
+        <rollback>
+            <sql>
+                create table violation
+                (
+                    id                bigint       not null auto_increment primary key,
+                    interaction_id    bigint       not null,
+                    law_name          varchar(255) not null,
+                    violation_facts   json         not null,
+                    tmp_explanations  json         null,
+                    constraint FK_VIOLATION_ON_INTERACTION foreign key (interaction_id) references interaction (id)
+                );
+
+                create table explanation_template_info
+                (
+                    id           bigint       not null auto_increment primary key,
+                    field_name   varchar(255) null,
+                    value        varchar(255) null,
+                    violation_id bigint       not null,
+                    constraint FK_EXPLANATIONTEMPLATEINFO_ON_VIOLATION foreign key (violation_id) references violation (id)
+                );
+
+                create table correct_law
+                (
+                    id             bigint       not null auto_increment primary key,
+                    interaction_id bigint       not null,
+                    law_name       varchar(255) not null,
+                    constraint FK_CORRECTLAW_ON_INTERACTION foreign key (interaction_id) references interaction (id)
+                );
+
+                -- Одинаковое нарушение в разных рассуждениях одного ответа восстанавливаем один раз.
+                insert into violation (interaction_id, law_name, violation_facts, tmp_explanations)
+                select interaction_id, law_name, facts, explanations
+                from (
+                    select i.id as interaction_id, v.reasoning_index, v.violation_index,
+                           v.law_name, coalesce(v.facts, json_array()) as facts, v.explanations,
+                           dense_rank() over (partition by i.id, v.law_name, md5(coalesce(v.facts, json_array()))
+                                              order by v.reasoning_index) as reasoning_rank
+                    from interaction i,
+                         json_table(i.reasonings, '$[*]' columns (
+                             reasoning_index for ordinality,
+                             is_correct tinyint(1) path '$.isCorrect',
+                             nested path '$.violations[*]' columns (
+                                 violation_index for ordinality,
+                                 law_name varchar(255) path '$.knowledgeName',
+                                 facts json path '$.violationFacts',
+                                 explanations json path '$.explanationTemplateInfo'))) v
+                    where v.law_name is not null and v.is_correct = i.is_correct
+                ) restored
+                where reasoning_rank = 1
+                order by interaction_id, reasoning_index, violation_index;
+
+                -- Сначала возвращаем прежние id, чтобы автоинкремент не занял их для новых пояснений.
+                insert into explanation_template_info (id, field_name, value, violation_id)
+                select t.id, t.field_name, t.value, v.id
+                from violation v,
+                     json_table(v.tmp_explanations, '$[*]' columns (
+                         id bigint path '$.id',
+                         field_name varchar(255) path '$.fieldName',
+                         value varchar(255) path '$.value')) t
+                order by t.id is null, t.id;
+
+                alter table violation drop column tmp_explanations;
+
+                -- В одном рассуждении закон может применяться несколько раз.
+                insert into correct_law (interaction_id, law_name)
+                select interaction_id, law_name
+                from (
+                    select i.id as interaction_id, k.reasoning_index, k.law_index, k.law_name,
+                           dense_rank() over (partition by i.id, k.law_name order by k.reasoning_index) as reasoning_rank
+                    from interaction i,
+                         json_table(i.reasonings, '$[*]' columns (
+                             reasoning_index for ordinality,
+                             nested path '$.appliedKnowledge[*]' columns (
+                                 law_index for ordinality, law_name varchar(255) path '$'))) k
+                    where k.law_name is not null
+                ) restored
+                where reasoning_rank = 1
+                order by interaction_id, reasoning_index, law_index;
+
+                drop table interaction_clarification;
+                alter table interaction drop column is_correct, drop column reasonings;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

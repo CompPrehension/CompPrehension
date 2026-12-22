@@ -28,7 +28,7 @@ public class Explanation {
 
     @Setter private @NotNull HyperText rawMessage;
 
-    @Setter private String currentDomainLawName;
+    @Setter private String currentKnowledgeName;
 
     public Explanation(Type t, @NotNull String message) {
         this(t, new HyperText(message));
@@ -57,6 +57,10 @@ public class Explanation {
         return rawMessage.getText().isEmpty() && children.isEmpty();
     }
 
+    public @NotNull Collection<Explanation> splitMessages() {
+        return rawMessage.isEmpty() ? children : List.of(this);
+    }
+
     public boolean containsAggregated() {
         return !children.isEmpty();
     }
@@ -68,18 +72,20 @@ public class Explanation {
     @Override
     public boolean equals(Object o) {
         if (!(o instanceof Explanation that)) return false;
-        return Objects.equals(rawMessage, that.rawMessage) && type == that.type && Objects.equals(children, that.children) && Objects.equals(currentDomainLawName, that.currentDomainLawName);
+        return Objects.equals(rawMessage, that.rawMessage) && type == that.type && Objects.equals(children, that.children) && Objects.equals(currentKnowledgeName, that.currentKnowledgeName);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(rawMessage, type, children, currentDomainLawName);
+        return Objects.hash(rawMessage, type, children, currentKnowledgeName);
     }
 
-    public Set<String> getDomainLawNames() {
+    public Set<String> getKnowledgeNames() {
         return Stream.concat(
-                Stream.of(currentDomainLawName),
-                children.stream().map(Explanation::getDomainLawNames).flatMap(Set<String>::stream)
+                Stream.ofNullable(currentKnowledgeName)
+                        .flatMap(name -> name.indexOf(';') < 0 ? Stream.of(name) : Arrays.stream(name.split(";")))
+                        .map(String::trim).filter(name -> !name.isEmpty()),
+                children.stream().map(Explanation::getKnowledgeNames).flatMap(Set<String>::stream)
         ).filter(Objects::nonNull).collect(Collectors.toSet());
     }
 
@@ -241,14 +247,18 @@ public class Explanation {
         }
         Set<String> denied = new HashSet<>(deniedSkills);
         muteDeniedLeaves(denied);
-        if (denied.containsAll(getDomainLawNames())) {
+        if (allLeavesMuted()) {
             removeAllMute();
         }
     }
 
+    private boolean allLeavesMuted() {
+        return children.isEmpty() ? muted : children.stream().allMatch(Explanation::allLeavesMuted);
+    }
+
     private void muteDeniedLeaves(Set<String> deniedSkills) {
         if (children.isEmpty()) {
-            if (!Collections.disjoint(getDomainLawNames(), deniedSkills)) {
+            if (!Collections.disjoint(getKnowledgeNames(), deniedSkills)) {
                 setMuted(true);
             }
             return;

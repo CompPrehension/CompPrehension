@@ -1,15 +1,27 @@
 import { HttpResponse, delay, http } from 'msw';
 import { ExerciseCard } from '../types/exercise-settings';
 import { Interaction } from '../types/interaction';
+import type { AnswerResult, ClarificationAnswer, QuestionFeedback } from '../types/feedback';
 import type { SupplementaryQuestionRequest } from '../types/supplementary-question';
 import { readApiDelayMs } from './api-delay';
-import { mockBackends, mockCard, mockDomains, mockStrategies, saveMockCard } from './exercise-settings';
-import { Grade, gradeAnswers, mockAttempt, mockQuestions, nextCorrectAnswer, recordAnswers, resetAnswers } from './questions';
+import { mockBackends, mockCard, mockDomains, mockGradingStrategies, mockStrategies, saveMockCard } from './exercise-settings';
+import { answerClarification, gradeAnswers, mockAttempt, mockQuestions, nextCorrectAnswer, recordAnswers, resetAnswers } from './questions';
 import { expressionFollowUp, gradeExpressionFollowUp } from './supplementary-question';
+
+function startAttempt() {
+    mockAttempt.grade = null;
+    return HttpResponse.json(mockAttempt);
+}
 
 // stepsLeft counts steps of this question; FINISH would mean the whole attempt is over,
 // which makes the exercise page latch to 'completed' for every other question
-const feedback = (grade: Grade) => ({ ...grade, strategyDecision: 'CONTINUE' });
+function answerResult(questionId: number, result: QuestionFeedback): AnswerResult {
+    if ('clarification' in result)
+        return result;
+    const steps = mockQuestions[questionId]?.correctAnswers.length ?? 0;
+    mockAttempt.grade = steps === 0 ? 1 : (result.correctAnswers?.length ?? 0) / steps;
+    return { feedback: { ...result, strategyDecision: 'CONTINUE' }, attemptGrade: mockAttempt.grade };
+}
 
 /** RFC 7807 ProblemDetail, the same shape `GlobalExceptionHandler` returns. */
 const problem = (status: number, title: string, detail: string) =>
@@ -57,6 +69,7 @@ export const handlers = [
     // ---- exercise settings page ----
 
     http.get('/api/refTables/domains', () => HttpResponse.json(mockDomains)),
+    http.get('/api/refTables/gradingStrategies', () => HttpResponse.json(mockGradingStrategies)),
     http.get('/api/refTables/strategies', () => HttpResponse.json(mockStrategies)),
     http.get('/api/refTables/backends', () => HttpResponse.json(mockBackends)),
     http.get('/api/refTables/domainLaws', () => HttpResponse.json(mockDomains[0].laws.map(l => l.name))),
@@ -92,6 +105,7 @@ export const handlers = [
             correctAnswerGenerationEnabled: true,
             newQuestionGenerationEnabled: true,
             supplementaryQuestionsEnabled: true,
+            gradingStrategyId: 'Accuracy',
             maxExpectedConcurrentStudents: 7,
         },
     })),
@@ -99,9 +113,9 @@ export const handlers = [
     // no attempt in progress: the backend answers 200 with an empty body
     http.get('/api/exercise/getExistingExerciseAttempt', () => new HttpResponse(null, { status: 200 })),
 
-    http.get('/api/exercise/createExerciseAttempt', () => HttpResponse.json(mockAttempt)),
+    http.get('/api/exercise/createExerciseAttempt', startAttempt),
 
-    http.get('/api/exercise/createDebugExerciseAttempt', () => HttpResponse.json(mockAttempt)),
+    http.get('/api/exercise/createDebugExerciseAttempt', startAttempt),
 
     http.get('/api/exercise/getExerciseAttempt', () => HttpResponse.json(mockAttempt)),
 
@@ -123,7 +137,6 @@ export const handlers = [
         if (!fixture) {
             return problem(404, 'Not Found', `No mocked question with id ${questionId}`);
         }
-        resetAnswers(questionId);
         return HttpResponse.json(fixture.question);
     }),
 
@@ -142,16 +155,26 @@ export const handlers = [
     http.get('/api/question/generateNextCorrectAnswer', ({ request }) => {
         const questionId = Number(new URL(request.url).searchParams.get('questionId'));
         const answers = nextCorrectAnswer(questionId);
-        const graded = gradeAnswers(questionId, answers);
-        recordAnswers(questionId, answers);
-        return HttpResponse.json(feedback(graded));
+        const graded = gradeAnswers(questionId, answers, true);
+        recordAnswers(questionId, answers, graded);
+        return HttpResponse.json(answerResult(questionId, graded));
     }),
 
     http.post('/api/question/addQuestionAnswer', async ({ request }) => {
         const interaction = await request.json() as Interaction;
         const graded = gradeAnswers(interaction.questionId, interaction.answers);
-        recordAnswers(interaction.questionId, interaction.answers);
-        return HttpResponse.json(feedback(graded));
+        recordAnswers(interaction.questionId, interaction.answers, graded);
+        return HttpResponse.json(answerResult(interaction.questionId, graded));
+    }),
+
+    http.post('/api/question/answerClarification', async ({ request }) => {
+        const answer = await request.json() as ClarificationAnswer;
+        const result = answerClarification(answer);
+        if (!result) {
+            return problem(409, 'Conflict', 'Unknown clarification');
+        }
+        recordAnswers(answer.questionId, result.correctAnswers ?? [], result);
+        return HttpResponse.json(answerResult(answer.questionId, result));
     }),
 
     http.post('/api/question/generateSupplementaryQuestion', async ({ request }) => {

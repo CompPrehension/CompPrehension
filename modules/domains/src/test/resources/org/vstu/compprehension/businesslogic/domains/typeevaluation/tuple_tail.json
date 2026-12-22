@@ -1,0 +1,82 @@
+{
+  "id": 19,
+  "data": {
+    "tags": [
+      "Python"
+    ],
+    "concepts": [
+      "slicing",
+      "tuples"
+    ],
+    "negativeLaws": [],
+    "questionData": {
+      "options": {
+        "requireContext": true,
+        "displayMode": "INLINE",
+        "multipleSelectionEnabled": true,
+        "showSupplementaryQuestions": false,
+        "showTrace": true
+      },
+      "questionName": "tuple_tail",
+      "questionText": "<div class=\"comp-ph-code\"><pre><code><span class=\"n\">row</span> <span class=\"o\">=</span> (<span class=\"mi\">7</span>, <span class=\"s2\">&quot;x&quot;</span>, <span class=\"mi\">7</span>)</code></pre></div><div class=\"comp-ph-typed-expr\" style=\"--depth:1\"><span class=\"comp-ph-expr-part\" style=\"--lvl:1\"><span class=\"comp-ph-expr-slot\" id=\"answer_0\"></span><span class=\"comp-ph-expr-token\">row[-2:]</span></span></div>",
+      "questionType": "MATCHING",
+      "answerObjects": [
+        {
+          "answerId": 0,
+          "hyperText": "row[-2:]",
+          "domainInfo": "op_slice",
+          "isRightCol": false,
+          "concept": "operation"
+        },
+        {
+          "answerId": 100,
+          "hyperText": "tuple[int, str, int]",
+          "domainInfo": "t_row",
+          "isRightCol": true,
+          "concept": "type"
+        },
+        {
+          "answerId": 101,
+          "hyperText": "tuple[str, int]",
+          "domainInfo": "t_tail",
+          "isRightCol": true,
+          "concept": "type"
+        },
+        {
+          "answerId": 102,
+          "hyperText": "tuple[int, str]",
+          "domainInfo": "t_reversed",
+          "isRightCol": true,
+          "concept": "type"
+        },
+        {
+          "answerId": 103,
+          "hyperText": "int",
+          "domainInfo": "t_int",
+          "isRightCol": true,
+          "concept": "type"
+        }
+      ],
+      "statementFacts": [
+        {
+          "subjectType": "owl:NamedIndividual",
+          "subject": "question",
+          "verb": "hasLoqi",
+          "objectType": "xsd:string",
+          "object": "obj t_int : py_int {}\nobj t_str : py_str { elementType(t_str); }\nobj p0 : TuplePosition { index = 0; }\nobj p1 : TuplePosition { index = 1; }\nobj p2 : TuplePosition { index = 2; }\nobj p3 : TuplePosition { index = 3; }\nobj t_row : py_tuple { endPosition(p3); itemType<0>(t_int); itemType<1>(t_str); itemType<2>(t_int); }\nobj t_tail : py_tuple { endPosition(p2); itemType<0>(t_str); itemType<1>(t_int); }\nobj t_reversed : py_tuple { endPosition(p2); itemType<0>(t_int); itemType<1>(t_str); }\nobj row : Variable { hasType(t_row); } [ text = \"row\" ]\nobj minus_two : Literal { hasType(t_int); }\nobj last_two : UnitStepSlice { start<-2>(minus_two); }\nobj op_slice : py_slice { hasOperand<OperandPlacement:left>(row); bounds(last_two); } [ text = \"row[-2:]\"; expectedType = \"t_tail\" ]"
+        }
+      ],
+      "questionDomainType": "ExpressionTypes"
+    }
+  },
+  "name": "tuple_tail",
+  "origin": "manual",
+  "version": 1,
+  "domainShortname": "type_eval_dt",
+  "tagBits": 1,
+  "conceptBits": 4224,
+  "skillBits": 4096,
+  "lawBits": 0,
+  "violationBits": 0,
+  "solutionSteps": 1
+}

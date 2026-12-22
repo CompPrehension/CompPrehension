@@ -1,6 +1,6 @@
 import { MatchingQuestionOptions, MultiChoiceQuestionOptions, OrderQuestionOptions, QuestionOptions, SingleChoiceQuestionOptions, TMatchingQuestionOptions, TMultiChoiceQuestionOptions, TOrderQuestionOptions, TQuestionOptions, TSingleChoiceQuestionOptions } from "./question-options";
 import * as io from 'io-ts'
-import { Feedback, OrderQuestionFeedback, TFeedback, TOrderQuestionFeedback } from "./feedback";
+import { QuestionFeedback, TQuestionFeedback } from "./feedback";
 import { MergeIntersectionsDeep } from "./utils";
 import { TOptionalRequestResult } from "../utils/helpers";
 import { Answer, TAnswer } from "./answer";
@@ -28,39 +28,40 @@ export const TQuestionAnswer : io.Type<QuestionAnswer> = io.type({
 type QuestionBase = {
     questionId: number,
     questionMetadataId: number,
+    domainId: string,
+    hasDomainStyle: boolean,
     type: QuestionType,
     options: QuestionOptions,
     text: Html,
     answers: QuestionAnswer[],
     responses: Answer[] | null,
-    feedback: Feedback | null,
+    feedback: QuestionFeedback | null,
+    initialTrace?: string[] | null,
 }
-const TQuestionBase : io.Type<QuestionBase> = io.type({
+const TQuestionBase : io.Type<QuestionBase> = io.intersection([io.type({
     questionId: io.number,
     questionMetadataId: io.number,
+    domainId: io.string,
+    hasDomainStyle: io.boolean,
     type: TQuestionType,
     options: TQuestionOptions,
     text: THtml,
     answers: io.array(TQuestionAnswer),
     responses: io.union([io.array(TAnswer), io.null]),
-    feedback: io.union([TFeedback, io.null]),
-}, 'QuestionBase');
+    feedback: io.union([TQuestionFeedback, io.null]),
+}), io.partial({
+    initialTrace: io.union([io.array(io.string), io.null]),
+})], 'QuestionBase');
 
 export type OrderQuestion = MergeIntersectionsDeep<QuestionBase & {
     type: 'ORDER',
     options: OrderQuestionOptions,
-    initialTrace?: string[] | null,
-    feedback: OrderQuestionFeedback | null,
 }>
 const TOrderQuestion : io.Type<OrderQuestion> = io.intersection([
     TQuestionBase,
     io.type({
         type: io.literal("ORDER"),
         options: TOrderQuestionOptions,
-        feedback: io.union([TOrderQuestionFeedback, io.null]),
-    }),
-    io.partial({
-        initialTrace: io.union([io.array(io.string), io.null]),
     }),
 ], 'OrderQuestion')
 

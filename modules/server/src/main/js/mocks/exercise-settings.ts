@@ -46,13 +46,25 @@ export const mockStrategies: Strategy[] = [
         id: 'StaticStrategy',
         displayName: 'Static strategy',
         description: 'Hands out questions in a fixed order',
-        options: { multiStagesEnabled: true },
     },
     {
         id: 'GradeConfidenceBaseStrategy',
         displayName: 'Grade confidence strategy',
         description: null,
-        options: { multiStagesEnabled: false },
+    },
+];
+
+export const mockGradingStrategies: Strategy[] = [
+    {
+        id: 'Accuracy',
+        displayName: 'По правильности ответов',
+        description: 'Учитываются верные шаги во всех вопросах упражнения. Для полного балла за вопрос нужно не менее четырёх верных шагов без ошибок и подсказок.',
+    },
+    mockStrategies[1],
+    {
+        id: 'BktStrategy',
+        displayName: 'Стратегия на основе BKT',
+        description: 'Модель BKT обновляет прогноз верного ответа по целевым навыкам после каждого ответа студента.',
     },
 ];
 
@@ -62,7 +74,6 @@ const initialCard: ExerciseCard = {
     id: 1,
     name: 'Mocked exercise',
     domainId: mockDomains[0].id,
-    strategyId: mockStrategies[0].id,
     backendId: mockBackends[0],
     isPublic: false,
     tags: ['C++'],
@@ -72,6 +83,7 @@ const initialCard: ExerciseCard = {
         supplementaryQuestionsEnabled: true,
         correctAnswerGenerationEnabled: true,
         debugButtonEnabled: true,
+        gradingStrategyId: 'Accuracy',
         maxExpectedConcurrentStudents: 7,
     },
     permissions: {
@@ -83,6 +95,7 @@ const initialCard: ExerciseCard = {
     },
     stages: [
         {
+            strategyId: mockStrategies[0].id,
             numberOfQuestions: 10,
             complexity: 0.5,
             concepts: [{ name: 'operator_binary_+', kind: 'TARGETED' }],
