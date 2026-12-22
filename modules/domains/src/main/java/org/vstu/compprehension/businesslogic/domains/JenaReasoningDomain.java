@@ -12,12 +12,10 @@ import org.vstu.compprehension.data.question.AnswerData;
 import org.vstu.compprehension.data.question.AnswerObjectData;
 import org.vstu.compprehension.data.questionoptions.MultiChoiceOptionsData;
 import org.vstu.compprehension.enums.QuestionType;
-import org.vstu.compprehension.services.ExerciseAttemptDataService;
 import org.vstu.compprehension.data.question.QuestionContentData;
 import org.vstu.compprehension.data.question.QuestionData;
 import org.vstu.compprehension.businesslogic.Tag;
 import org.vstu.compprehension.businesslogic.backend.Fact;
-import org.vstu.compprehension.businesslogic.backend.FactBackend;
 import org.vstu.compprehension.businesslogic.backend.JenaBackend;
 import org.vstu.compprehension.enums.Language;
 
@@ -31,18 +29,17 @@ import java.util.Objects;
 
 public abstract class JenaReasoningDomain extends DomainBase {
 
+    private final @NotNull JenaDomainAdapter backendAdapter = new JenaDomainAdapter(this);
+
     // Ответ оценивается по отрицательным законам: нарушенные — допущенные ошибки, применённые — ошибки, которых студент
     // избежал.
     @Override
     public @NotNull Collection<? extends DomainKnowledge> getKnowledge() {
         return getNegativeLaws();
     }
-    private final FactBackend.Interface<JenaBackend> backendInterface;
 
     protected JenaReasoningDomain(String domainId, RandomProvider randomProvider, DomainStructure structure) {
         super(domainId, randomProvider, structure);
-
-        this.backendInterface = new FactBackend.Interface<>(this, this::interpretViolations);
     }
 
     protected static @NotNull AnswerData toCorrectAnswer(@NotNull QuestionContentData content,
@@ -74,17 +71,17 @@ public abstract class JenaReasoningDomain extends DomainBase {
 
     public QuestionContentData solveQuestion(QuestionContentData question, List<Tag> tags) {
         var backend = new JenaBackend();
-        return backendInterface.updateQuestionAfterSolve(
+        return backendAdapter.updateQuestionAfterSolve(
                 question,
-                backend.solve(backendInterface.prepareBackendInfoForSolve(question, tags))
+                backend.solve(backendAdapter.prepareBackendInfoForSolve(question, tags))
         );
     }
 
     @Override
     public @NotNull Judgement judgeAnswer(@NotNull QuestionData question, @NotNull List<? extends AnswerData> responses,
                                           @NotNull List<Tag> tags, @NotNull Language language) {
-        var output = new JenaBackend().judge(backendInterface.prepareBackendInfoForJudge(question, responses, tags));
-        return backendInterface.interpretJudgeOutput(question, output, responses.size(), language);
+        var output = new JenaBackend().judge(backendAdapter.prepareBackendInfoForJudge(question, responses, tags));
+        return backendAdapter.interpretJudgeOutput(question, output, responses.size(), language);
     }
 
     /** Вердикт по нарушениям, которые ризонер нашёл в ответе. */
