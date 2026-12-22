@@ -94,11 +94,11 @@ class AttemptStageServiceImpl implements AttemptStageService {
 
             // После учёта пропусков тот же завершённый вопрос ещё допускает досрочный переход,
             // но новые наблюдения могут изменить предварительное решение стратегии.
-            boolean canFinish = completedQuestion || passed.containsKey(stage.getIndex());
-            var result = strategy.evaluate(stage, canFinish);
+            boolean canFinishEarly = completedQuestion || passed.containsKey(stage.getIndex());
+            var result = strategy.evaluate(stage, canFinishEarly);
             weightedGrade += result.grade() * planned;
             if (alreadyPassed || completedCount(stage) >= planned
-                    || canFinish && result.decision() == Decision.FINISH) {
+                    || canFinishEarly && result.decision() == Decision.FINISH) {
                 passed.put(stage.getIndex(), result.grade());
             } else {
                 passed.remove(stage.getIndex());

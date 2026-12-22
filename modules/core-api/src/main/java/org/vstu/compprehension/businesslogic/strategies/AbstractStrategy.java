@@ -25,7 +25,7 @@ public interface AbstractStrategy {
 
     /**
      * Оценка этапа и решение о досрочном завершении по одному состоянию знаний.
-     * @param canFinish последний шаг вопроса или пересчёт уже пройденного этапа
+     * @param canFinishEarly последний шаг вопроса или пересчёт уже пройденного этапа
      */
-    @NotNull StrategyDecision evaluate(@NotNull AttemptStageData stage, boolean canFinish);
+    @NotNull StrategyDecision evaluate(@NotNull AttemptStageData stage, boolean canFinishEarly);
 }

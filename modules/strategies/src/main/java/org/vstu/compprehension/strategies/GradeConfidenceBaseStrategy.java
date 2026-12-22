@@ -144,12 +144,12 @@ public class GradeConfidenceBaseStrategy extends StrategyBase {
     }
 
     @Override
-    public @NotNull StrategyDecision evaluate(@NotNull AttemptStageData attemptStage, boolean canFinish) {
+    public @NotNull StrategyDecision evaluate(@NotNull AttemptStageData attemptStage, boolean canFinishEarly) {
         var domain = domainFactory.getDomain(attemptStage.getAttempt().exercise().domainId());
         var knowledge = getStageKnowledge(attemptStage.getStage(), domain);
         var usage = collectUsage(attemptStage.getQuestions(), knowledge);
         float grade = gradeStage(gradeTargets(usage));
-        boolean mastered = canFinish && !usage.isEmpty() && grade >= countTargetGrade()
+        boolean mastered = canFinishEarly && !usage.isEmpty() && grade >= countTargetGrade()
                 && usage.values().stream().allMatch(history -> history.size() >= countGradeWindow());
         return new StrategyDecision(grade, mastered ? Decision.FINISH : Decision.CONTINUE);
     }

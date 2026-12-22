@@ -114,7 +114,7 @@ public class BktStrategy extends StrategyBase {
     }
 
     @Override
-    public @NotNull StrategyDecision evaluate(@NotNull AttemptStageData stage, boolean canFinish) {
+    public @NotNull StrategyDecision evaluate(@NotNull AttemptStageData stage, boolean canFinishEarly) {
         var attempt = stage.getAttempt();
         // Общая модель навыков уже могла измениться из-за ответов на следующих этапах.
         var savedGrade = attempt.passedStageGrades().get(stage.getIndex());
@@ -162,7 +162,7 @@ public class BktStrategy extends StrategyBase {
 
         // Если стратегия уже решила FINISH, назначаем полный балл за оставшиеся вопросы
         // Этап заканчивается только на завершённом вопросе.
-        boolean finished = canFinish && mastered;
+        boolean finished = canFinishEarly && mastered;
         if (finished) {
             cumulative += Math.max(0, planned - answered); // Считаем, что все не выданные вопросы решены верно
         }

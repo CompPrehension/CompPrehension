@@ -80,8 +80,8 @@ public class StaticStrategy extends StrategyBase {
     }
 
     @Override
-    public @NotNull StrategyDecision evaluate(@NotNull AttemptStageData stage, boolean canFinish) {
-        return new StrategyDecision(grade(stage), canFinish ? decide(stage) : Decision.CONTINUE);
+    public @NotNull StrategyDecision evaluate(@NotNull AttemptStageData stage, boolean canFinishEarly) {
+        return new StrategyDecision(grade(stage), canFinishEarly ? decide(stage) : Decision.CONTINUE);
     }
 
     private float grade(@NotNull AttemptStageData stage) {
