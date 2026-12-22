@@ -48,38 +48,30 @@ class QuestionDtoMapperImpl implements Mapper<QuestionViewData, QuestionDto> {
             }
         }
 
-        var text = question.styleDomainId() == null ? question.questionText()
-                : "<link rel=\"stylesheet\" href=\"/api/domains/" + question.styleDomainId() + "/question-style\">" + question.questionText();
         List<AnswerObjectData> answers = content.getAnswerObjects();
         Integer metadataId = content.getMetadata() == null ? -1 : content.getMetadata().getId();
 
-        return switch (content.getQuestionType()) {
+        var builder = switch (content.getQuestionType()) {
             case ORDER, MULTI_CHOICE, SINGLE_CHOICE -> QuestionDto.builder()
-                    .questionId(question.questionId())
-                    .questionMetadataId(metadataId)
-                    .type(content.getQuestionType().toString())
-                    .answers(toAnswerDtos(answers))
-                    .text(text)
-                    .options(content.getOptions())
-                    .responses(responses)
-                    .feedback(feedback)
-                    .initialTrace(initialTrace)
-                    .build();
+                    .answers(toAnswerDtos(answers));
             case MATCHING -> MatchingQuestionDto.builder()
-                    .questionId(question.questionId())
-                    .questionMetadataId(metadataId)
-                    .type(content.getQuestionType().toString())
                     .answers(toAnswerDtos(answers.stream().filter(a -> !a.isRightCol()).toList()))
-                    .groups(toAnswerDtos(answers.stream().filter(AnswerObjectData::isRightCol).toList()))
-                    .text(text)
-                    .options(content.getOptions())
-                    .responses(responses)
-                    .feedback(feedback)
-                    .initialTrace(initialTrace)
-                    .build();
+                    .groups(toAnswerDtos(answers.stream().filter(AnswerObjectData::isRightCol).toList()));
             default -> throw new UnsupportedOperationException(
                     "No DTO shape for question type " + content.getQuestionType());
         };
+        return builder
+                .questionId(question.questionId())
+                .questionMetadataId(metadataId)
+                .domainId(content.getDomainId())
+                .hasDomainStyle(question.hasDomainStyle())
+                .type(content.getQuestionType().toString())
+                .text(content.getQuestionText())
+                .options(content.getOptions())
+                .responses(responses)
+                .feedback(feedback)
+                .initialTrace(initialTrace)
+                .build();
     }
 
     private @NotNull QuestionAnswerDto[] toAnswerDtos(@NotNull List<AnswerObjectData> answers) {

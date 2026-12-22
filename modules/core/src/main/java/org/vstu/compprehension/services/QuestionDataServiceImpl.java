@@ -135,7 +135,7 @@ class QuestionDataServiceImpl implements QuestionDataService {
                 boolean hasAnswers = content.getAnswerObjects().stream()
                         .anyMatch(answer -> content.getQuestionType() != QuestionType.MATCHING || !answer.isRightCol());
                 if (!hasAnswers) {
-                    var message = domain.getQuestionText(content).replaceAll("<[^>]*>", "");
+                    var message = content.getQuestionText().replaceAll("<[^>]*>", "");
                     yield supplementaryQuestionDtoMapper.map(message);
                 }
                 yield supplementaryQuestionDtoMapper.map(presentation.prepareQuestion(supplementary, lang));

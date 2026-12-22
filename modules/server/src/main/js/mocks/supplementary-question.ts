@@ -16,6 +16,8 @@ export const expressionFollowUp: MatchingQuestion = {
     type: 'MATCHING',
     questionId: 101,
     questionMetadataId: -1,
+    domainId: 'expression_dt',
+    hasDomainStyle: false,
     text: 'В выражении <code>a.b ? ~c.d &amp; e : f.g &gt;&gt; h</code> уже вычислено только условие ' +
         '<code>a.b</code>, и оно ложно. Отметьте, верно ли каждое утверждение.',
     answers: statements.map(({ position, operator }) => ({

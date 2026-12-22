@@ -45,6 +45,8 @@ class QuestionFeedbackControllerTest extends AbstractAuthorizationTest {
                 .content(objectMapper.writeValueAsString(Map.of("questionId", question.getQuestionId(),
                         "violatedKnowledge", new String[] { violated }))));
         result.andExpect(status().isOk())
-                .andExpect(jsonPath("$.kind").value("QUESTION"));
+                .andExpect(jsonPath("$.kind").value("QUESTION"))
+                .andExpect(jsonPath("$.question.domainId").value(TestData.Exercises.DOMAIN_ID))
+                .andExpect(jsonPath("$.question.hasDomainStyle").value(false));
     }
 }

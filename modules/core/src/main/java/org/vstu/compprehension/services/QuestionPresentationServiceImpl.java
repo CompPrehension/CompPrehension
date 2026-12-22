@@ -29,8 +29,7 @@ class QuestionPresentationServiceImpl implements QuestionPresentationService {
     @Override
     public @NotNull QuestionViewData prepareQuestion(@NotNull QuestionData question, @NotNull Language language) {
         var content = question.getContent();
-        var domain = domainFactory.getDomain(content.getDomainId());
-        var styleDomainId = domain.getQuestionStyle() == null ? null : domain.getDomainId();
+        boolean hasDomainStyle = domainFactory.getDomain(content.getDomainId()).getQuestionStyle() != null;
         var history = question.getInteractions();
         QuestionViewData.Progress progress;
         if (history.isEmpty()) {
@@ -47,7 +46,7 @@ class QuestionPresentationServiceImpl implements QuestionPresentationService {
         } else {
             progress = restoreFeedback(question, language);
         }
-        return new QuestionViewData(question.getId(), content, domain.getQuestionText(content), styleDomainId, progress);
+        return new QuestionViewData(question.getId(), content, hasDomainStyle, progress);
     }
 
     @Override

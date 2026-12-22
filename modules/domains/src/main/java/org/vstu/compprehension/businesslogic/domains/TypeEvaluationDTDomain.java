@@ -454,19 +454,6 @@ public class TypeEvaluationDTDomain extends DecisionTreeReasoningDomain {
     }
 
     @Override
-    public @NotNull String getQuestionText(@NotNull QuestionContentData content) {
-        var text = content.getQuestionText();
-        // В сохранённых вопросах встроенная копия CSS перекрыла бы актуальные стили домена.
-        if (text.startsWith("<style>")) {
-            int end = text.indexOf("</style>");
-            if (end > 0 && text.indexOf(".comp-ph-typed-expr", 0, end) >= 0) {
-                return text.substring(end + "</style>".length());
-            }
-        }
-        return text;
-    }
-
-    @Override
     public @NotNull String getQuestionStyle() {
         return QUESTION_STYLE;
     }

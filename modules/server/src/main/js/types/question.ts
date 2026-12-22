@@ -28,6 +28,8 @@ export const TQuestionAnswer : io.Type<QuestionAnswer> = io.type({
 type QuestionBase = {
     questionId: number,
     questionMetadataId: number,
+    domainId: string,
+    hasDomainStyle: boolean,
     type: QuestionType,
     options: QuestionOptions,
     text: Html,
@@ -39,6 +41,8 @@ type QuestionBase = {
 const TQuestionBase : io.Type<QuestionBase> = io.intersection([io.type({
     questionId: io.number,
     questionMetadataId: io.number,
+    domainId: io.string,
+    hasDomainStyle: io.boolean,
     type: TQuestionType,
     options: TQuestionOptions,
     text: THtml,

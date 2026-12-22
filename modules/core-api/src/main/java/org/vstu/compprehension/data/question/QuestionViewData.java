@@ -6,8 +6,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /** Вопрос с доступной студенту частью решения. */
-public record QuestionViewData(long questionId, @NotNull QuestionContentData content, @NotNull String questionText,
-                               @Nullable String styleDomainId, @NotNull Progress progress) {
+public record QuestionViewData(long questionId, @NotNull QuestionContentData content,
+                               boolean hasDomainStyle, @NotNull Progress progress) {
     public sealed interface Progress permits Initial, AwaitingClarification, AnswerFeedbackData {}
 
     public record Initial(@Nullable String[] trace) implements Progress {}

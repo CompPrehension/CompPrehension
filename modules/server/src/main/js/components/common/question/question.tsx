@@ -1,6 +1,7 @@
 import {absurd} from "fp-ts/lib/function";
 import {observer} from "mobx-react";
 import React from "react";
+import {API_URL} from "../../../appconfig";
 import {Answer} from "../../../types/answer";
 import {Feedback} from "../../../types/feedback";
 import {Question} from "../../../types/question"
@@ -55,6 +56,9 @@ export const QuestionComponent = observer((props: QuestionComponentProps) => {
 
     return (
         <fieldset className={wrapperClassName} disabled={isQuestionFreezed || isFeedbackLoading}>
+            {question.hasDomainStyle && (
+                <link rel="stylesheet" href={`${API_URL}/api/domains/${encodeURIComponent(question.domainId)}/question-style`} />
+            )}
             {questonComponent}
             {question.options.showTrace && <SolutionTraceComponent trace={trace} />}
         </fieldset>

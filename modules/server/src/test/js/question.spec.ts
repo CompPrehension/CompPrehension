@@ -9,12 +9,42 @@ test.beforeEach(async ({ page }) => {
     } }));
 });
 
+/** Браузер запрашивает CSS только для домена со стилями и применяет его к тексту вопроса. */
+test('оформление вопроса зависит от домена', async ({ page }) => {
+    // Arrange.
+    const question = {
+        type: 'SINGLE_CHOICE', text: '<span class="term">Переменная</span>',
+        options: { requireContext: false, showSupplementaryQuestions: false, displayMode: 'radio' },
+        answers: [], responses: [], feedback: null,
+    };
+    await page.route('**/api/question/generateByMetadata?metadataId=1', route => route.fulfill({ json: {
+        ...question, questionId: 1, questionMetadataId: 1, domainId: 'plain', hasDomainStyle: false,
+    } }));
+    await page.route('**/api/question/generateByMetadata?metadataId=2', route => route.fulfill({ json: {
+        ...question, questionId: 2, questionMetadataId: 2, domainId: 'terms', hasDomainStyle: true,
+    } }));
+    const styles: string[] = [];
+    await page.route('**/api/domains/*/question-style', route => {
+        styles.push(new URL(route.request().url()).pathname);
+        return route.fulfill({ contentType: 'text/css', body: '.term { font-style: italic; }' });
+    });
+
+    // Act & Assert.
+    await page.goto('/pages/question?metadataId=1');
+    await expect(page.getByText('Переменная')).toBeVisible();
+    expect(styles).toEqual([]);
+    await page.goto('/pages/question?metadataId=2');
+    await expect(page.getByText('Переменная')).toHaveCSS('font-style', 'italic');
+    expect(styles).toEqual(['/api/domains/terms/question-style']);
+});
+
 /** При выходе из функции студент выбирает значение из трассы текущего вызова. */
 test('выбор возвращаемого значения вложенного вызова', async ({ page }) => {
     // Arrange.
     const bankQuestion = nestedCalls.data.questionData;
     await page.route('**/api/question/generateByMetadata?metadataId=1', route => route.fulfill({ json: {
         questionId: 17, questionMetadataId: 1, type: 'ORDER', options: bankQuestion.options,
+        domainId: 'ctrl_flow_dt25', hasDomainStyle: false,
         text: bankQuestion.questionText, responses: [], feedback: null,
         answers: bankQuestion.answerObjects.map(a => ({ id: a.answerId, text: a.hyperText })),
         initialTrace: ['<span class="trace-act" data-action="func_call_structure_action_BEGIN_ast25"><span class="value-hint">square(2)</span></span>'],
@@ -36,6 +66,7 @@ test('повторная отправка причины после ошибки
     // Arrange.
     await page.route('**/api/question/generateByMetadata?metadataId=2', route => route.fulfill({ json: {
         questionId: 19, questionMetadataId: 2, type: 'SINGLE_CHOICE', text: 'Вопрос',
+        domainId: 'expression_dt', hasDomainStyle: false,
         options: { requireContext: false, showSupplementaryQuestions: false, displayMode: 'radio' },
         answers: [], responses: [],
         feedback: { clarification: {
@@ -66,8 +97,9 @@ test('повторная отправка причины после ошибки
 const expression = gradeCount.data.questionData;
 const typeQuestion = {
     questionId: 20, questionMetadataId: gradeCount.id, type: 'MATCHING',
+    domainId: 'type_eval_dt', hasDomainStyle: true,
     options: { ...expression.options, displayMode: 'inline', showSupplementaryQuestions: true },
-    text: '<link rel="stylesheet" href="/api/domains/type_eval_dt/question-style">' + expression.questionText,
+    text: expression.questionText,
     answers: expression.answerObjects.filter(a => !a.isRightCol).map(a => ({ id: a.answerId, text: a.hyperText })),
     groups: expression.answerObjects.filter(a => a.isRightCol).map(a => ({ id: a.answerId, text: a.hyperText })),
 };

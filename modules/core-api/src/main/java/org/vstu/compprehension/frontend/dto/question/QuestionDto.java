@@ -9,6 +9,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 @Data
@@ -17,6 +18,8 @@ import org.jetbrains.annotations.Nullable;
 public class QuestionDto {
     private Long questionId;
     private Integer questionMetadataId;
+    private @NotNull String domainId;
+    private boolean hasDomainStyle;
     private String type;
     private String text;
     private QuestionOptionsData options;

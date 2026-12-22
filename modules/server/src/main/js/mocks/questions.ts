@@ -5,6 +5,7 @@ import { MatchingQuestion, Question } from '../types/question';
 import { expressionFollowUp } from './supplementary-question';
 
 const longAnswer = 'answer1 answer1 answer1answer1answer1answer1answer1 answer1answer1 answer1 answer1 answer1answer1answer1answer1answer1 answer1answer1 answer1 answer1 answer1answer1answer1answer1answer1 answer1answer1 answer1 answer1 answer1answer1answer1answer1answer1 answer1answer1 answer1 answer1 answer1answer1answer1answer1answer1 answer1answer1 ';
+const expressionDomain = { domainId: 'expression_dt', hasDomainStyle: false };
 const dragStyles = {
     dropzoneStyle: '{ "display": "inline-block", "minHeight": "40px", "minWidth": "80px" }',
     dropzoneHtml: 'drop',
@@ -35,6 +36,7 @@ export const mockQuestions: Record<number, MockQuestion> = {
             type: 'SINGLE_CHOICE',
             questionId: 1,
             questionMetadataId: 1,
+            ...expressionDomain,
             text: 'question text. Choose answer 1.',
             answers: [
                 { id: 0, text: longAnswer },
@@ -53,6 +55,7 @@ export const mockQuestions: Record<number, MockQuestion> = {
             type: 'MULTI_CHOICE',
             questionId: 2,
             questionMetadataId: 2,
+            ...expressionDomain,
             text: 'question text. Switch answers 0 and 2 to yes, answer 1 to no.',
             answers: [
                 { id: 0, text: longAnswer },
@@ -70,6 +73,7 @@ export const mockQuestions: Record<number, MockQuestion> = {
             type: 'SINGLE_CHOICE',
             questionId: 3,
             questionMetadataId: 3,
+            ...expressionDomain,
             text: 'question text with <span id="answer_0">select1</span> and <span id="answer_1">select2</span>. Choose select2.',
             answers: [],
             responses: [],
@@ -83,6 +87,7 @@ export const mockQuestions: Record<number, MockQuestion> = {
             type: 'MULTI_CHOICE',
             questionId: 4,
             questionMetadataId: 4,
+            ...expressionDomain,
             text: 'question text with <span id="answer_0"></span> and <span id="answer_1"></span>. Switch the first answer to yes and the second one to no.',
             answers: [],
             responses: [],
@@ -96,6 +101,7 @@ export const mockQuestions: Record<number, MockQuestion> = {
             type: 'MATCHING',
             questionId: 5,
             questionMetadataId: 5,
+            ...expressionDomain,
             text: 'question text. Drag group1 onto test1 and test3, group2 onto test2.',
             answers: [
                 { id: 0, text: 'test1' },
@@ -120,6 +126,7 @@ export const mockQuestions: Record<number, MockQuestion> = {
             type: 'MATCHING',
             questionId: 6,
             questionMetadataId: 6,
+            ...expressionDomain,
             text: 'question text with <span id="answer_0">drop</span> and <span id="answer_1">drop</span>. Drop group2 into the first slot and group1 into the second one.',
             answers: [],
             groups,
@@ -140,6 +147,7 @@ export const mockQuestions: Record<number, MockQuestion> = {
             type: 'MULTI_CHOICE',
             questionId: 7,
             questionMetadataId: 7,
+            ...expressionDomain,
             text: 'question text with <span id="answer_0"></span> and <span id="answer_1"></span>. Mark the first answer with the check and the second one with the cross.',
             answers: [],
             responses: [],
@@ -160,6 +168,7 @@ export const mockQuestions: Record<number, MockQuestion> = {
             type: 'MATCHING',
             questionId: 8,
             questionMetadataId: 8,
+            ...expressionDomain,
             text: 'question text with <span id="answer_0">pick one</span> and <span id="answer_1">pick another</span>. Choose group2 for pick one and group1 for pick another.',
             answers: [],
             groups,
@@ -174,6 +183,7 @@ export const mockQuestions: Record<number, MockQuestion> = {
             type: 'MATCHING',
             questionId: 9,
             questionMetadataId: 9,
+            ...expressionDomain,
             text: 'question text. Choose group1 for test1 and group2 for test2.',
             answers: [
                 { id: 0, text: 'test1' },
@@ -191,7 +201,9 @@ export const mockQuestions: Record<number, MockQuestion> = {
             type: 'MATCHING',
             questionId: 10,
             questionMetadataId: 10,
-            text: "<link rel=\"stylesheet\" href=\"/api/domains/type_eval_dt/question-style\"><p>The program has stopped at the marked place. Choose the result type of every part of the expression, starting from the innermost ones: click the label above a part. If a part causes an error, choose the error.</p><div class=\"comp-ph-code\"><pre><code><span class=\"n\">student</span> <span class=\"o\">=</span> <span class=\"p\">{</span><span class=\"s2\">&quot;grades&quot;</span><span class=\"p\">:</span> <span class=\"p\">[</span><span class=\"mi\">5</span><span class=\"p\">,</span> <span class=\"mi\">4</span><span class=\"p\">,</span> <span class=\"mi\">5</span><span class=\"p\">]}</span>\n<span class=\"c1\"># ... вы находитесь здесь ...</span></code></pre></div><div class=\"comp-ph-typed-expr\" style=\"--depth:2\"><span class=\"comp-ph-expr-part\" style=\"--lvl:2\"><span class=\"comp-ph-expr-slot\" id=\"answer_1\"></span><span class=\"comp-ph-expr-part\" style=\"--lvl:1\"><span class=\"comp-ph-expr-slot\" id=\"answer_0\"></span><span class=\"comp-ph-expr-token\">student</span><span class=\"comp-ph-expr-token\">[</span><span class=\"comp-ph-expr-token\">&quot;grades&quot;</span><span class=\"comp-ph-expr-token\">]</span></span><span class=\"comp-ph-expr-token\">[</span><span class=\"comp-ph-expr-token\">0</span><span class=\"comp-ph-expr-token\">]</span></span></div>",
+            domainId: 'type_eval_dt',
+            hasDomainStyle: true,
+            text: "<p>The program has stopped at the marked place. Choose the result type of every part of the expression, starting from the innermost ones: click the label above a part. If a part causes an error, choose the error.</p><div class=\"comp-ph-code\"><pre><code><span class=\"n\">student</span> <span class=\"o\">=</span> <span class=\"p\">{</span><span class=\"s2\">&quot;grades&quot;</span><span class=\"p\">:</span> <span class=\"p\">[</span><span class=\"mi\">5</span><span class=\"p\">,</span> <span class=\"mi\">4</span><span class=\"p\">,</span> <span class=\"mi\">5</span><span class=\"p\">]}</span>\n<span class=\"c1\"># ... вы находитесь здесь ...</span></code></pre></div><div class=\"comp-ph-typed-expr\" style=\"--depth:2\"><span class=\"comp-ph-expr-part\" style=\"--lvl:2\"><span class=\"comp-ph-expr-slot\" id=\"answer_1\"></span><span class=\"comp-ph-expr-part\" style=\"--lvl:1\"><span class=\"comp-ph-expr-slot\" id=\"answer_0\"></span><span class=\"comp-ph-expr-token\">student</span><span class=\"comp-ph-expr-token\">[</span><span class=\"comp-ph-expr-token\">&quot;grades&quot;</span><span class=\"comp-ph-expr-token\">]</span></span><span class=\"comp-ph-expr-token\">[</span><span class=\"comp-ph-expr-token\">0</span><span class=\"comp-ph-expr-token\">]</span></span></div>",
             answers: [],
             groups: [{"id": 100, "text": "int"}, {"id": 101, "text": "str"}, {"id": 102, "text": "list[int]"}, {"id": 103, "text": "dict[str, list[int]]"}, {"id": 104, "text": "TypeError"}],
             responses: [],

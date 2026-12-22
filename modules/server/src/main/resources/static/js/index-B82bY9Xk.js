@@ -1301,6 +1301,8 @@ var TQuestionAnswer = type({
 var TQuestionBase = intersection([type({
 	questionId: number,
 	questionMetadataId: number,
+	domainId: string,
+	hasDomainStyle: boolean,
 	type: TQuestionType,
 	options: TQuestionOptions,
 	text: THtml,
@@ -2703,7 +2705,14 @@ var QuestionComponent = observer((props) => {
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("fieldset", {
 		className: wrapperClassName,
 		disabled: isQuestionFreezed || isFeedbackLoading,
-		children: [questonComponent, question.options.showTrace && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SolutionTraceComponent, { trace })]
+		children: [
+			question.hasDomainStyle && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("link", {
+				rel: "stylesheet",
+				href: `/api/domains/${encodeURIComponent(question.domainId)}/question-style`
+			}),
+			questonComponent,
+			question.options.showTrace && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SolutionTraceComponent, { trace })
+		]
 	});
 });
 //#endregion
